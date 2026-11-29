@@ -1,0 +1,19 @@
+# Kết quả build — không đưa lên Git
+bin/
+obj/
+publish/
+
+# File riêng của IDE
+.vs/
+.idea/
+*.user
+*.suo
+*.DotSettings.user
+
+# Thư mục cất tạm phần đang làm dở
+_wip_mvp_mo_rong/
+
+# Linh tinh
+*.log
+Thumbs.db
+.DS_Store
