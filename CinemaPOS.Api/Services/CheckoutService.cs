@@ -11,7 +11,7 @@ namespace CinemaPOS.Api.Services;
 public class CheckoutException(string message) : Exception(message);
 
 // POS-16, POS-17, POS-18: kiểm tra giỏ, tính lại giá, nhận thanh toán, phát hành vé
-public class CheckoutService(AppDbContext db, PricingService pricing)
+public class CheckoutService(AppDbContext db, PricingService pricing, BenefitService benefits)
 {
     public async Task<CheckoutResultDto> CheckoutAsync(int cinemaId, int terminalId, int employeeId, CheckoutRequest req)
     {
@@ -109,15 +109,45 @@ public class CheckoutService(AppDbContext db, PricingService pricing)
                 need[p.Id] = need.GetValueOrDefault(p.Id) + line.Quantity;
         }
 
-        // 4. Tổng tiền (giảm giá làm ở bước ưu đãi)
+        // 4. Thành viên (tích điểm sau khi Paid)
+        Member? member = null;
+        if (req.MemberId is int memberId)
+        {
+            member = await db.Members.FindAsync(memberId) ?? throw new CheckoutException("Thành viên không tồn tại.");
+            order.MemberId = member.Id;
+        }
+
+        // 5. Mã ưu đãi: tối đa 1 mã / đơn; API tự kiểm tra lại và tính tiền giảm (BR-07)
+        BenefitCode? benefit = null;
+        if (!string.IsNullOrWhiteSpace(req.BenefitCode))
+        {
+            try
+            {
+                benefit = await benefits.ValidateAsync(req.BenefitCode, employeeId, order.BusinessDate);
+                var priced = order.Items.Select(i => new PricedLine(i.Kind, i.TicketTypeId, i.ProductId, i.Quantity, i.UnitPrice)).ToList();
+                var (discount, targets, _) = benefits.Calculate(benefit, priced);
+                var perLine = BenefitService.Allocate(discount, priced, targets);
+                for (int i = 0; i < order.Items.Count; i++)
+                {
+                    order.Items[i].Discount = perLine[i];
+                    order.Items[i].LineTotal = order.Items[i].UnitPrice * order.Items[i].Quantity - perLine[i];
+                }
+                order.BenefitCodeId = benefit.Id;
+            }
+            catch (BenefitException ex) { throw new CheckoutException(ex.Message); }
+        }
+
+        // 6. Tổng tiền: doanh thu vé / F&B đã trừ phần giảm phân bổ cho từng dòng
         order.TicketAmount = order.Items.Where(i => i.Kind == OrderItemKind.Ticket).Sum(i => i.LineTotal);
         order.ProductAmount = order.Items.Where(i => i.Kind == OrderItemKind.Product).Sum(i => i.LineTotal);
-        order.GrossAmount = order.TicketAmount + order.ProductAmount;
-        order.DiscountAmount = 0;
+        order.DiscountAmount = order.Items.Sum(i => i.Discount);
+        order.GrossAmount = order.Items.Sum(i => i.UnitPrice * i.Quantity);
         order.NetAmount = order.GrossAmount - order.DiscountAmount;
 
-        // 5. Thanh toán: tổng các khoản phải đúng bằng số tiền phải thu (POS-16)
-        if (req.Payments.Count == 0) throw new CheckoutException("Chưa chọn hình thức thanh toán.");
+        // 7. Thanh toán: tổng các khoản phải đúng bằng số tiền phải thu (POS-16)
+        if (req.Payments.Count == 0 && order.NetAmount > 0) throw new CheckoutException("Chưa chọn hình thức thanh toán.");
+        if (req.Payments.Count(p => p.Method == PaymentMethods.Cash) > 1) throw new CheckoutException("Chỉ nhận 1 khoản tiền mặt.");
+        var giftCards = new List<(string Code, decimal Amount)>();
         if (req.Payments.Sum(p => p.Amount) != order.NetAmount)
             throw new CheckoutException($"Số tiền thanh toán ({req.Payments.Sum(p => p.Amount):N0}) khác số phải thu ({order.NetAmount:N0}).");
         foreach (var p in req.Payments)
@@ -140,16 +170,41 @@ public class CheckoutService(AppDbContext db, PricingService pricing)
                     payment.ProviderReference = p.ProviderReference;
                     payment.IsSimulated = true;
                     break;
+                case PaymentMethods.GiftCard:
+                    // Trừ số dư thật sự ở bước 8 (trong transaction); không trừ vượt số dư
+                    if (string.IsNullOrWhiteSpace(p.ProviderReference)) throw new CheckoutException("Thiếu mã Gift Card.");
+                    payment.ProviderReference = p.ProviderReference.Trim().ToUpper();
+                    giftCards.Add((payment.ProviderReference, p.Amount));
+                    break;
                 default:
                     throw new CheckoutException($"Hình thức {p.Method} chưa hỗ trợ.");
             }
             order.Payments.Add(payment);
         }
 
-        // 6. Ghi tất cả trong 1 transaction: trừ kho, bỏ giữ ghế, lưu đơn + vé (POS-17)
+        // 8. Ghi tất cả trong 1 transaction: trừ thẻ, trừ lượt mã, trừ kho, bỏ giữ ghế, lưu đơn + vé, cộng điểm (POS-17)
         await using var tx = await db.Database.BeginTransactionAsync();
         try
         {
+            foreach (var (code, amount) in giftCards)
+            {
+                // Chỉ trừ khi thẻ còn hiệu lực và đủ số dư; 0 dòng = không đủ
+                var rows = await db.GiftCards
+                    .Where(g => g.Code == code && g.IsActive && g.Balance >= amount
+                                && (g.ExpiresAtUtc == null || g.ExpiresAtUtc > now))
+                    .ExecuteUpdateAsync(g => g.SetProperty(x => x.Balance, x => x.Balance - amount));
+                if (rows == 0) throw new CheckoutException($"Gift Card {code} không hợp lệ hoặc không đủ số dư.");
+            }
+
+            if (benefit is not null)
+            {
+                // Tăng lượt dùng có điều kiện → 2 máy dùng cùng 1 mã 1 lượt thì chỉ 1 máy thành công
+                var rows = await db.BenefitCodes
+                    .Where(b => b.Id == benefit.Id && (b.MaxUses == null || b.UsedCount < b.MaxUses))
+                    .ExecuteUpdateAsync(b => b.SetProperty(x => x.UsedCount, x => x.UsedCount + 1));
+                if (rows == 0) throw new CheckoutException($"Mã {benefit.Code} vừa được dùng hết lượt.");
+            }
+
             foreach (var (productId, qty) in need)
             {
                 // Chỉ trừ khi còn đủ hàng; 0 dòng bị cập nhật = không đủ hàng
@@ -172,6 +227,26 @@ public class CheckoutService(AppDbContext db, PricingService pricing)
 
             db.Orders.Add(order);
             await db.SaveChangesAsync();   // UNIQUE trên TicketSeats chặn bán trùng ghế
+
+            if (benefit is not null)
+                db.BenefitUses.Add(new BenefitUse
+                {
+                    BenefitCodeId = benefit.Id, OrderId = order.Id, MemberId = order.MemberId, EmployeeId = employeeId,
+                    BusinessDate = order.BusinessDate, DiscountAmount = order.DiscountAmount, UsedAtUtc = now,
+                });
+
+            // Tích điểm: 1 điểm / 10.000 đ thanh toán sau giảm giá
+            if (member is not null && PointsFor(order.NetAmount) is var pts and > 0)
+            {
+                db.MemberPointEntries.Add(new MemberPointEntry
+                {
+                    MemberId = member.Id, OrderId = order.Id, Points = pts,
+                    Reason = $"Mua hàng đơn {order.OrderCode}", CreatedAtUtc = now,
+                });
+                await db.Members.Where(m => m.Id == member.Id)
+                    .ExecuteUpdateAsync(m => m.SetProperty(x => x.Points, x => x.Points + pts));
+            }
+            await db.SaveChangesAsync();
             await tx.CommitAsync();
         }
         catch (DbUpdateException)
@@ -217,6 +292,12 @@ public class CheckoutService(AppDbContext db, PricingService pricing)
         }).ToList();
 
         var cash = o.Payments.Where(p => p.Method == PaymentMethods.Cash).ToList();
+        var member = o.MemberId is int mid ? await db.Members.AsNoTracking().FirstOrDefaultAsync(m => m.Id == mid) : null;
+        var earned = o.MemberId is null ? 0
+            : await db.MemberPointEntries.Where(e => e.OrderId == o.Id).SumAsync(e => e.Points);
+        var benefitName = o.BenefitCodeId is int bid
+            ? await db.BenefitCodes.Where(b => b.Id == bid).Select(b => b.Code + " · " + b.Name).FirstOrDefaultAsync()
+            : null;
         return new CheckoutResultDto(
             o.Id, o.OrderCode, o.CreatedAtUtc + SeedData.VnOffset,
             cinema?.Name ?? "", terminal?.Code ?? "", emp?.FullName ?? "",
@@ -225,8 +306,11 @@ public class CheckoutService(AppDbContext db, PricingService pricing)
             tickets,
             o.Items.Select(i => new ReceiptLineDto(i.Description, i.Quantity, i.UnitPrice, i.LineTotal)).ToList(),
             o.Payments.Select(p => new PaymentLineDto(p.Method, p.Amount, p.ProviderReference)).ToList(),
-            o.Payments.Any(p => p.IsSimulated));
+            o.Payments.Any(p => p.IsSimulated),
+            member?.FullName, earned, member?.Points ?? 0, benefitName);
     }
+
+    public static int PointsFor(decimal netAmount) => (int)Math.Floor(netAmount / 10000);
 
     // Ngày nghiệp vụ: 06:00 hôm nay → 05:59 hôm sau (giờ VN), để suất khuya tính vào ngày trước
     public static DateOnly BusinessDateOf(DateTime utc) =>

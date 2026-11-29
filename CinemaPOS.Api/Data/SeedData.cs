@@ -18,6 +18,7 @@ public static class SeedData
         if (!await db.TicketTypes.AnyAsync()) await SeedPricesAsync(db);
         if (!await db.Products.AnyAsync()) await SeedProductsAsync(db);
         if (!await db.Orders.AnyAsync(o => o.OrderCode.StartsWith("DEMO-"))) await SeedDemoCinemasAsync(db);
+        if (!await db.BenefitCodes.AnyAsync()) await SeedBenefitsAsync(db);
     }
 
     private static async Task SeedCinemaDataAsync(AppDbContext db)
@@ -265,5 +266,53 @@ public static class SeedData
             }
             await db.SaveChangesAsync();
         }
+    }
+
+    // Thành viên, mã ưu đãi và Gift Card mẫu — có cả mã hết hạn / hết lượt để test TC-08
+    private static async Task SeedBenefitsAsync(AppDbContext db)
+    {
+        var now = DateTime.UtcNow;
+        db.Members.AddRange(
+            new Member { Code = "TV0001", FullName = "Nguyễn Văn An", Phone = "0912345678", Points = 120, CreatedAtUtc = now },
+            new Member { Code = "TV0002", FullName = "Trần Thị Bình", Phone = "0987654321", Email = "binh@example.com", Points = 40, CreatedAtUtc = now });
+
+        var adult = await db.TicketTypes.FirstAsync(t => t.Code == "ADULT");
+        var bapM = await db.Products.FirstAsync(p => p.Code == "BAP-M");
+        var nv01 = await db.Employees.FirstAsync(e => e.Code == "NV01");
+        DateTime from = now.AddDays(-30), to = now.AddDays(90);
+
+        BenefitCode B(string code, string type, string name, string kind, decimal value, string target) =>
+            new() { Code = code, BenefitType = type, Name = name, DiscountKind = kind, Value = value,
+                    AppliesTo = target, ValidFromUtc = from, ValidToUtc = to };
+
+        var km20 = B("KM20VE", BenefitTypes.Coupon, "Giảm 20% tiền vé", DiscountKinds.Percent, 20, BenefitTargets.Ticket);
+        km20.MaxDiscount = 60000; km20.MaxUses = 500;
+
+        var bapFree = B("BAPFREE", BenefitTypes.Coupon, "Tặng 1 bắp ngọt M", DiscountKinds.FreeItem, 0, BenefitTargets.Product);
+        bapFree.ProductId = bapM.Id; bapFree.MaxUses = 200;
+
+        var vcAdult = B("VCADULT01", BenefitTypes.Voucher, "Đổi 1 vé Adult", DiscountKinds.FreeItem, 0, BenefitTargets.Ticket);
+        vcAdult.TicketTypeId = adult.Id; vcAdult.MaxUses = 1;
+
+        var vc50 = B("VC50K", BenefitTypes.Voucher, "Giảm 50.000 cho đơn từ 150.000", DiscountKinds.Amount, 50000, BenefitTargets.Order);
+        vc50.MinOrderAmount = 150000; vc50.MaxUses = 1;
+
+        var expired = B("KMHETHAN", BenefitTypes.Coupon, "Giảm 10% (đã hết hạn)", DiscountKinds.Percent, 10, BenefitTargets.Order);
+        expired.ValidFromUtc = now.AddDays(-60); expired.ValidToUtc = now.AddDays(-1);
+
+        var used = B("VCDADUNG", BenefitTypes.Voucher, "Giảm 30.000 (đã dùng)", DiscountKinds.Amount, 30000, BenefitTargets.Order);
+        used.MaxUses = 1; used.UsedCount = 1;
+
+        var pp = B("PP-NV01", BenefitTypes.PPCard, "PP-Card nhân viên: giảm 15% bắp nước", DiscountKinds.Percent, 15, BenefitTargets.Product);
+        pp.EmployeeId = nv01.Id; pp.MaxUsesPerDay = 2;
+
+        db.BenefitCodes.AddRange(km20, bapFree, vcAdult, vc50, expired, used, pp);
+
+        db.GiftCards.AddRange(
+            new GiftCard { Code = "GC500K", InitialValue = 500000, Balance = 500000, ExpiresAtUtc = now.AddYears(1) },
+            new GiftCard { Code = "GC100K", InitialValue = 100000, Balance = 100000, ExpiresAtUtc = now.AddYears(1) },
+            new GiftCard { Code = "GCHETHAN", InitialValue = 200000, Balance = 200000, ExpiresAtUtc = now.AddDays(-1) });
+
+        await db.SaveChangesAsync();
     }
 }

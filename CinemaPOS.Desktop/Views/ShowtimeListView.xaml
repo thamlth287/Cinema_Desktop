@@ -322,6 +322,31 @@
                         FontWeight="Bold" FontSize="18" Background="#B91C1C" Foreground="White"
                         Command="{Binding DataContext.PayCommand, ElementName=Root}"/>
 
+                <!-- Mã ưu đãi: Coupon / Voucher / PP-Card -->
+                <StackPanel DockPanel.Dock="Bottom" Margin="12,4">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Áp dụng" Padding="12,0" Height="34" Margin="6,0,0,0"
+                                Command="{Binding ApplyBenefitCommand}"/>
+                        <TextBox Text="{Binding BenefitCodeInput, UpdateSourceTrigger=PropertyChanged}" Height="34"
+                                 VerticalContentAlignment="Center" Padding="6,0" CharacterCasing="Upper"
+                                 ToolTip="Mã Coupon / Voucher / PP-Card"/>
+                    </DockPanel>
+                    <DockPanel Margin="0,4,0,0" Visibility="{Binding HasBenefit, Converter={StaticResource BoolToVis}}">
+                        <Button DockPanel.Dock="Right" Content="Bỏ mã" Padding="8,0" Command="{Binding RemoveBenefitCommand}"/>
+                        <TextBlock Text="{Binding BenefitText}" Foreground="#15803D" FontWeight="SemiBold" TextWrapping="Wrap" FontSize="13"/>
+                    </DockPanel>
+                </StackPanel>
+
+                <!-- Thành viên (phím Member) -->
+                <DockPanel DockPanel.Dock="Bottom" Margin="12,4">
+                    <Button DockPanel.Dock="Right" Content="Member" Padding="12,0" Height="34" Margin="6,0,0,0"
+                            Command="{Binding DataContext.OpenMemberCommand, ElementName=Root}"/>
+                    <Button DockPanel.Dock="Right" Content="✕" Width="30" Height="34" Margin="6,0,0,0"
+                            Command="{Binding ClearMemberCommand}"
+                            Visibility="{Binding HasMember, Converter={StaticResource BoolToVis}}"/>
+                    <TextBlock Text="{Binding MemberText}" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="13"/>
+                </DockPanel>
+
                 <!-- Tổng tiền -->
                 <Grid DockPanel.Dock="Bottom" Margin="12,0">
                     <Grid.ColumnDefinitions>

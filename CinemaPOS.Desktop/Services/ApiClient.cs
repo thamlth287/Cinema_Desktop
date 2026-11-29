@@ -98,6 +98,27 @@ public class ApiClient
         return await resp.Content.ReadFromJsonAsync<CheckoutResultDto>();
     }
 
+    // ===== Thành viên & ưu đãi =====
+    public Task<List<MemberDto>> SearchMembersAsync(string q) =>
+        GetAsync<List<MemberDto>>($"api/members/search?q={Uri.EscapeDataString(q)}");
+
+    public async Task<MemberDto> QuickMemberAsync(QuickMemberRequest req)
+    {
+        var resp = await _http.PostAsJsonAsync("api/members/quick", req);
+        await EnsureOkAsync(resp, isLogin: false);
+        return (await resp.Content.ReadFromJsonAsync<MemberDto>())!;
+    }
+
+    public async Task<BenefitPreviewDto> PreviewBenefitAsync(BenefitPreviewRequest req)
+    {
+        var resp = await _http.PostAsJsonAsync("api/benefits/preview", req);
+        await EnsureOkAsync(resp, isLogin: false);
+        return (await resp.Content.ReadFromJsonAsync<BenefitPreviewDto>())!;
+    }
+
+    public Task<GiftCardDto> GetGiftCardAsync(string code) =>
+        GetAsync<GiftCardDto>($"api/giftcards/{Uri.EscapeDataString(code.Trim())}");
+
     // ===== Máy POS =====
     public async Task<HeartbeatResultDto> HeartbeatAsync()
     {

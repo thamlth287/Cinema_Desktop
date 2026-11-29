@@ -21,6 +21,8 @@ public class Order {
     public decimal NetAmount { get; set; }
     public decimal TicketAmount { get; set; }           // doanh thu vé (để báo cáo)
     public decimal ProductAmount { get; set; }          // doanh thu F&B
+    public int? MemberId { get; set; }
+    public int? BenefitCodeId { get; set; }
     public DateTime CreatedAtUtc { get; set; }
     public List<OrderItem> Items { get; set; } = new();
     public List<Payment> Payments { get; set; } = new();

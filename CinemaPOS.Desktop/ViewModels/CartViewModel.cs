@@ -69,8 +69,92 @@ public partial class CartViewModel : ObservableObject
 
     public decimal TicketTotal => Lines.Where(l => l.Kind == CartLineKind.Ticket).Sum(l => l.UnitPrice * l.Quantity);
     public decimal ProductTotal => Lines.Where(l => l.Kind == CartLineKind.Product).Sum(l => l.UnitPrice * l.Quantity);
-    public decimal DiscountTotal => Lines.Sum(l => l.Discount);
-    public decimal GrandTotal => Lines.Sum(l => l.LineTotal);
+    public decimal DiscountTotal => Lines.Sum(l => l.Discount) + BenefitDiscount;
+    public decimal GrandTotal => Math.Max(0, Lines.Sum(l => l.LineTotal) - BenefitDiscount);
+
+    // ===== Thành viên (phím Member) =====
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MemberText), nameof(HasMember))]
+    private MemberDto? member;
+    public bool HasMember => Member is not null;
+    public string MemberText => Member is null ? "Chưa gắn thành viên"
+        : $"{Member.FullName} · {Member.Code} · {Member.Points:N0} điểm";
+
+    [RelayCommand] private void ClearMember() => Member = null;
+
+    // ===== Mã ưu đãi: Coupon / Voucher / PP-Card (tối đa 1 mã / đơn) =====
+    [ObservableProperty] private string benefitCodeInput = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBenefit), nameof(BenefitText), nameof(BenefitDiscount))]
+    private BenefitPreviewDto? appliedBenefit;
+    public bool HasBenefit => AppliedBenefit is not null;
+    public decimal BenefitDiscount => AppliedBenefit?.DiscountAmount ?? 0;
+    public string BenefitText => AppliedBenefit is null ? ""
+        : $"{AppliedBenefit.BenefitType} {AppliedBenefit.Code}: {AppliedBenefit.Description}";
+    partial void OnAppliedBenefitChanged(BenefitPreviewDto? value) => RaiseTotals();
+
+    [RelayCommand]
+    private async Task ApplyBenefitAsync()
+    {
+        var code = BenefitCodeInput.Trim();
+        if (code.Length == 0) { Message = "Nhập mã Coupon / Voucher / PP-Card."; return; }
+        if (IsEmpty) { Message = "Giỏ hàng trống, chưa áp dụng mã được."; return; }
+        try
+        {
+            AppliedBenefit = await _api.PreviewBenefitAsync(new BenefitPreviewRequest(code, BuildTicketLines(), BuildProductLines()));
+            Message = $"Đã áp dụng {AppliedBenefit.Code}: giảm {AppliedBenefit.DiscountAmount:N0} đ.";
+            BenefitCodeInput = "";
+        }
+        catch (ApiException ex) { Message = ex.Message; }          // TC-08: hiện lý do không áp dụng được
+        catch (HttpRequestException) { Message = "Mất kết nối API."; }
+    }
+
+    [RelayCommand]
+    private void RemoveBenefit()
+    {
+        AppliedBenefit = null;
+        Message = "Đã bỏ mã ưu đãi.";
+    }
+
+    // Giỏ thay đổi → tính lại tiền giảm của mã đang áp dụng; không còn hợp lệ thì tự bỏ
+    private int _revalidateVersion;
+    private async void RevalidateBenefit()
+    {
+        if (AppliedBenefit is null) return;
+        var version = ++_revalidateVersion;
+        await Task.Delay(300);                         // gom nhiều thay đổi liên tiếp
+        if (version != _revalidateVersion || AppliedBenefit is null) return;
+        if (IsEmpty) { AppliedBenefit = null; return; }
+        var code = AppliedBenefit.Code;
+        try
+        {
+            AppliedBenefit = await _api.PreviewBenefitAsync(new BenefitPreviewRequest(code, BuildTicketLines(), BuildProductLines()));
+        }
+        catch (ApiException ex)
+        {
+            AppliedBenefit = null;
+            Message = $"Đã bỏ mã {code}: {ex.Message}";
+        }
+        catch (HttpRequestException) { /* giữ nguyên, API sẽ kiểm tra lại khi thanh toán */ }
+    }
+
+    // Dữ liệu gửi API: chỉ loại vé, ghế, sản phẩm, số lượng — không gửi giá
+    public List<CheckoutTicketLine> BuildTicketLines() =>
+        Lines.Where(l => l.Kind == CartLineKind.Ticket)
+             .Select(l => new CheckoutTicketLine(l.ShowtimeId, l.TicketTypeId, l.SeatIds)).ToList();
+
+    public List<CheckoutProductLine> BuildProductLines() =>
+        Lines.Where(l => l.Kind == CartLineKind.Product)
+             .Select(l => new CheckoutProductLine(l.ProductId, l.Quantity)).ToList();
+
+    // Sau khi thanh toán: làm trống giỏ, bỏ mã, giữ thành viên nhưng cập nhật điểm
+    public void ResetAfterCheckout(int memberPoints)
+    {
+        Lines.Clear();
+        AppliedBenefit = null;
+        if (Member is not null) Member = Member with { Points = memberPoints };
+    }
     public int TicketCount => Lines.Where(l => l.Kind == CartLineKind.Ticket).Sum(l => l.SeatIds.Count);
     public bool IsEmpty => Lines.Count == 0;
 
@@ -83,7 +167,7 @@ public partial class CartViewModel : ObservableObject
     {
         _api = api;
         _session = session;
-        Lines.CollectionChanged += (_, _) => RaiseTotals();
+        Lines.CollectionChanged += (_, _) => { RaiseTotals(); RevalidateBenefit(); };
     }
 
     public void AddTicket(SeatMapDto map, List<SeatDto> seats, TicketTypeDto type, decimal price)
@@ -122,6 +206,7 @@ public partial class CartViewModel : ObservableObject
         {
             line.Available = p.Available;
             line.Quantity++;
+            RevalidateBenefit();
         }
         SelectedLine = line;
         RaiseTotals();
@@ -140,6 +225,7 @@ public partial class CartViewModel : ObservableObject
         if (line.Quantity + 1 > line.Available) { Message = $"Chỉ còn {line.Available} phần."; return; }
         line.Quantity++;
         RaiseTotals();
+        RevalidateBenefit();
     }
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
@@ -150,6 +236,7 @@ public partial class CartViewModel : ObservableObject
         if (line.Quantity <= 1) { Lines.Remove(line); return; }
         line.Quantity--;
         RaiseTotals();
+        RevalidateBenefit();
     }
 
     // Ghế được bỏ giữ từ sơ đồ ghế → bỏ dòng vé tương ứng
@@ -215,6 +302,7 @@ public partial class CartViewModel : ObservableObject
         line.UnitPrice = price.Value;
         Message = $"Đã đổi ghế {line.SeatLabels} sang vé {type.Name}.";
         RaiseTotals();
+        RevalidateBenefit();
     }
 
     private void RaiseTotals()

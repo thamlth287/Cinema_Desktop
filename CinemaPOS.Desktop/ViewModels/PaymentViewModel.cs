@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Net.Http;
 using CinemaPOS.Desktop.Services;
@@ -8,7 +9,8 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CinemaPOS.Desktop.ViewModels;
 
-// Hộp thoại thanh toán (mục 3.6 spec): Cash / QR (mô phỏng) / Credit (mô phỏng)
+// Hộp thoại thanh toán (mục 3.6 spec): Gift Card + Cash / QR (mô phỏng) / Credit (mô phỏng)
+// POS-16: có thể dùng Gift Card trước, phần còn lại trả bằng hình thức khác
 public partial class PaymentViewModel : ObservableObject
 {
     private readonly ApiClient _api;
@@ -17,10 +19,56 @@ public partial class PaymentViewModel : ObservableObject
     // Tạo 1 lần khi mở hộp thoại; bấm Xác nhận lại nhiều lần vẫn dùng cùng key → không thu 2 lần
     public Guid IdempotencyKey { get; } = Guid.NewGuid();
 
-    public decimal Amount { get; }
+    public decimal Amount { get; }                 // tổng phải thu (đã trừ ưu đãi)
     public CheckoutResultDto? Result { get; private set; }
     public event Action<bool>? RequestClose;
 
+    // ===== Gift Card =====
+    [ObservableProperty] private string giftCardCodeInput = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasGiftCard), nameof(GiftCardText), nameof(Remaining), nameof(RemainingText),
+        nameof(ChangeText), nameof(CanConfirm), nameof(NeedsOtherMethod))]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
+    private decimal giftCardAmount;
+
+    [ObservableProperty] private GiftCardDto? giftCard;
+    public bool HasGiftCard => GiftCardAmount > 0;
+    public string GiftCardText => GiftCard is null ? ""
+        : $"Thẻ {GiftCard.Code}: dùng {GiftCardAmount:N0} đ / số dư {GiftCard.Balance:N0} đ";
+
+    // Phần còn lại phải trả bằng hình thức khác
+    public decimal Remaining => Amount - GiftCardAmount;
+    public string RemainingText => $"{Remaining:N0} đ";
+    public bool NeedsOtherMethod => Remaining > 0;
+
+    [RelayCommand]
+    private async Task CheckGiftCardAsync()
+    {
+        ErrorMessage = null;
+        if (GiftCardCodeInput.Trim().Length == 0) { ErrorMessage = "Nhập mã Gift Card."; return; }
+        try
+        {
+            var g = await _api.GetGiftCardAsync(GiftCardCodeInput);
+            if (!g.IsUsable) { ErrorMessage = g.Reason; return; }
+            GiftCard = g;
+            GiftCardAmount = Math.Min(g.Balance, Amount);   // không trừ vượt số dư
+            GiftCardCodeInput = "";
+        }
+        catch (ApiException ex) { ErrorMessage = ex.Message; }
+        catch (HttpRequestException) { ErrorMessage = "Mất kết nối API."; }
+    }
+
+    [RelayCommand]
+    private void RemoveGiftCard()
+    {
+        GiftCard = null;
+        GiftCardAmount = 0;
+    }
+
+    partial void OnGiftCardAmountChanged(decimal value) => RebuildQuickCash();
+
+    // ===== Hình thức cho phần còn lại =====
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsCash), nameof(IsSimulated), nameof(CanConfirm))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
@@ -39,11 +87,22 @@ public partial class PaymentViewModel : ObservableObject
         decimal.TryParse(CashReceivedText.Replace(".", "").Replace(",", "").Replace(" ", ""),
             NumberStyles.Number, CultureInfo.InvariantCulture, out var v) ? v : 0;
 
-    public string ChangeText => CashReceived >= Amount
-        ? $"Tiền thừa trả khách: {CashReceived - Amount:N0} đ"
-        : CashReceived > 0 ? $"Còn thiếu: {Amount - CashReceived:N0} đ" : "";
+    public string ChangeText => CashReceived >= Remaining
+        ? $"Tiền thừa trả khách: {CashReceived - Remaining:N0} đ"
+        : CashReceived > 0 ? $"Còn thiếu: {Remaining - CashReceived:N0} đ" : "";
 
-    public List<decimal> QuickCashOptions { get; }
+    public ObservableCollection<decimal> QuickCashOptions { get; } = new();
+
+    private void RebuildQuickCash()
+    {
+        QuickCashOptions.Clear();
+        if (Remaining <= 0) return;
+        foreach (var v in new[] { Remaining, RoundUp(Remaining, 10000), RoundUp(Remaining, 50000),
+                                  RoundUp(Remaining, 100000), RoundUp(Remaining, 500000) }.Distinct())
+            QuickCashOptions.Add(v);
+    }
+
+    private static decimal RoundUp(decimal v, decimal step) => Math.Ceiling(v / step) * step;
 
     // ----- QR / Credit (mô phỏng) -----
     [ObservableProperty]
@@ -52,9 +111,9 @@ public partial class PaymentViewModel : ObservableObject
     private string? providerReference;
 
     [ObservableProperty] private string simulationStatus = "";
-    public string DemoQrText => $"DEMO-PAY|{IdempotencyKey.ToString()[..8].ToUpper()}|{Amount:0}";
+    public string DemoQrText => $"DEMO-PAY|{IdempotencyKey.ToString()[..8].ToUpper()}|{Remaining:0}";
 
-    // ----- Trạng thái -----
+    // ===== Trạng thái =====
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
     private bool isProcessing;
@@ -64,19 +123,16 @@ public partial class PaymentViewModel : ObservableObject
     private string? errorMessage;
     public bool HasError => !string.IsNullOrEmpty(ErrorMessage);
 
-    public bool CanConfirm => !IsProcessing && (IsCash ? CashReceived >= Amount : ProviderReference is not null);
+    public bool CanConfirm => !IsProcessing && (Remaining <= 0
+        || (IsCash ? CashReceived >= Remaining : ProviderReference is not null));
 
     public PaymentViewModel(ApiClient api, CheckoutRequest template, decimal amount)
     {
         _api = api;
         _template = template;
         Amount = amount;
-        // Nút tiền nhanh: đúng số tiền + làm tròn lên các mệnh giá
-        QuickCashOptions = new[] { amount, RoundUp(amount, 10000), RoundUp(amount, 50000), RoundUp(amount, 100000), RoundUp(amount, 500000) }
-            .Distinct().ToList();
+        RebuildQuickCash();
     }
-
-    private static decimal RoundUp(decimal v, decimal step) => Math.Ceiling(v / step) * step;
 
     [RelayCommand]
     private void SelectMethod(string m)
@@ -85,6 +141,7 @@ public partial class PaymentViewModel : ObservableObject
         ProviderReference = null;
         SimulationStatus = "";
         ErrorMessage = null;
+        OnPropertyChanged(nameof(DemoQrText));
     }
 
     [RelayCommand]
@@ -110,10 +167,15 @@ public partial class PaymentViewModel : ObservableObject
     {
         IsProcessing = true;
         ErrorMessage = null;
-        var payment = IsCash
-            ? new PaymentInput(PaymentMethods.Cash, Amount, CashReceived, null)
-            : new PaymentInput(Method, Amount, null, ProviderReference);
-        var req = _template with { IdempotencyKey = IdempotencyKey, Payments = [payment] };
+
+        var payments = new List<PaymentInput>();
+        if (GiftCardAmount > 0)
+            payments.Add(new PaymentInput(PaymentMethods.GiftCard, GiftCardAmount, null, GiftCard!.Code));
+        if (Remaining > 0)
+            payments.Add(IsCash
+                ? new PaymentInput(PaymentMethods.Cash, Remaining, CashReceived, null)
+                : new PaymentInput(Method, Remaining, null, ProviderReference));
+        var req = _template with { IdempotencyKey = IdempotencyKey, Payments = payments };
 
         try
         {
@@ -122,7 +184,7 @@ public partial class PaymentViewModel : ObservableObject
         }
         catch (ApiException ex)
         {
-            ErrorMessage = ex.Message;   // lỗi nghiệp vụ: ghế hết hạn giữ, hết hàng...
+            ErrorMessage = ex.Message;   // lỗi nghiệp vụ: ghế hết hạn giữ, hết hàng, thẻ không đủ số dư...
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {

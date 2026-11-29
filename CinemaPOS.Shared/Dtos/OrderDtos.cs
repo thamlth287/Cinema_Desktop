@@ -10,7 +10,9 @@ public record CheckoutRequest(
     Guid CartId,
     List<CheckoutTicketLine> Tickets,
     List<CheckoutProductLine> Products,
-    List<PaymentInput> Payments);
+    List<PaymentInput> Payments,
+    int? MemberId = null,         // thành viên được tích điểm
+    string? BenefitCode = null);  // tối đa 1 mã Coupon / Voucher / PP-Card mỗi đơn
 
 // ===== Kết quả: đủ để in vé và hóa đơn =====
 public record IssuedTicketDto(
@@ -36,4 +38,8 @@ public record CheckoutResultDto(
     List<IssuedTicketDto> Tickets,
     List<ReceiptLineDto> Lines,
     List<PaymentLineDto> Payments,
-    bool IsDemoPayment);
+    bool IsDemoPayment,
+    string? MemberName = null,
+    int PointsEarned = 0,
+    int MemberPoints = 0,
+    string? BenefitName = null);

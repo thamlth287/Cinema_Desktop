@@ -1,0 +1,49 @@
+<Window x:Class="CinemaPOS.Desktop.Views.MemberWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Thành viên" Width="820" Height="460" WindowStartupLocation="CenterOwner" FontSize="15">
+    <DockPanel Margin="20">
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding Message}" Foreground="#B91C1C" TextWrapping="Wrap" Margin="0,12,0,0"/>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition/><ColumnDefinition Width="24"/><ColumnDefinition Width="300"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Tra cứu (phím Member) -->
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="TRA CỨU THÀNH VIÊN" FontWeight="Bold" Margin="0,0,0,8"/>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Button DockPanel.Dock="Right" Content="Tìm" Width="80" Margin="8,0,0,0" IsDefault="True" Command="{Binding SearchCommand}"/>
+                    <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Height="38"
+                             VerticalContentAlignment="Center" Padding="8,0" ToolTip="Số điện thoại hoặc mã TV"/>
+                </DockPanel>
+                <Button DockPanel.Dock="Bottom" Content="Chọn thành viên này" Height="44" FontWeight="Bold" Margin="0,8,0,0"
+                        Command="{Binding ChooseCommand}"/>
+                <ListBox ItemsSource="{Binding Results}" SelectedItem="{Binding SelectedResult}" MouseDoubleClick="Results_DoubleClick">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="4">
+                                <TextBlock FontWeight="SemiBold"><Run Text="{Binding FullName, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Code, Mode=OneWay}"/></TextBlock>
+                                <TextBlock Foreground="#6B7280" FontSize="13"><Run Text="{Binding Phone, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Points, Mode=OneWay}"/><Run Text=" điểm"/></TextBlock>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+
+            <!-- Quick Membership -->
+            <Border Grid.Column="2" Background="#F9FAFB" BorderBrush="#E5E7EB" BorderThickness="1" Padding="16">
+                <StackPanel>
+                    <TextBlock Text="QUICK MEMBERSHIP" FontWeight="Bold" Margin="0,0,0,12"/>
+                    <TextBlock Text="Họ tên *"/>
+                    <TextBox Text="{Binding NewName}" Height="36" Margin="0,4,0,10" VerticalContentAlignment="Center"/>
+                    <TextBlock Text="Số điện thoại *"/>
+                    <TextBox Text="{Binding NewPhone}" Height="36" Margin="0,4,0,10" VerticalContentAlignment="Center"/>
+                    <TextBlock Text="Email (có thể bổ sung sau)"/>
+                    <TextBox Text="{Binding NewEmail}" Height="36" Margin="0,4,0,16" VerticalContentAlignment="Center"/>
+                    <Button Content="Tạo và gắn vào đơn" Height="44" FontWeight="Bold" Command="{Binding CreateCommand}"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>

@@ -26,6 +26,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<TicketSeat> TicketSeats => Set<TicketSeat>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<PosCommand> PosCommands => Set<PosCommand>();
+    public DbSet<Member> Members => Set<Member>();
+    public DbSet<MemberPointEntry> MemberPointEntries => Set<MemberPointEntry>();
+    public DbSet<BenefitCode> BenefitCodes => Set<BenefitCode>();
+    public DbSet<BenefitUse> BenefitUses => Set<BenefitUse>();
+    public DbSet<GiftCard> GiftCards => Set<GiftCard>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -86,5 +91,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         foreach (var prop in new[] { "Amount", "CashReceived", "ChangeAmount" })
             b.Entity<Payment>().Property(prop).HasPrecision(18, 0);
+
+        // ===== Thành viên & ưu đãi =====
+        b.Entity<Member>().HasIndex(m => m.Phone).IsUnique();
+        b.Entity<Member>().HasIndex(m => m.Code).IsUnique();
+        b.Entity<BenefitCode>().HasIndex(c => c.Code).IsUnique();
+        foreach (var prop in new[] { "Value", "MaxDiscount", "MinOrderAmount" })
+            b.Entity<BenefitCode>().Property(prop).HasPrecision(18, 2);
+        b.Entity<BenefitUse>().Property(u => u.DiscountAmount).HasPrecision(18, 0);
+        b.Entity<BenefitUse>().HasIndex(u => new { u.BenefitCodeId, u.BusinessDate });
+        b.Entity<GiftCard>().HasIndex(g => g.Code).IsUnique();
+        b.Entity<GiftCard>().Property(g => g.Balance).HasPrecision(18, 0);
+        b.Entity<GiftCard>().Property(g => g.InitialValue).HasPrecision(18, 0);
     }
 }

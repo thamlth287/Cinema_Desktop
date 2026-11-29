@@ -227,24 +227,34 @@ public partial class ShowtimeListViewModel : ObservableObject, IDisposable
 
         // Gửi giỏ lên API; API tự tính lại giá, app chỉ gửi loại vé, ghế, sản phẩm, số lượng
         var template = new CheckoutRequest(
-            Guid.Empty, _session.CartId,
-            Cart.Lines.Where(l => l.Kind == CartLineKind.Ticket)
-                .Select(l => new CheckoutTicketLine(l.ShowtimeId, l.TicketTypeId, l.SeatIds)).ToList(),
-            Cart.Lines.Where(l => l.Kind == CartLineKind.Product)
-                .Select(l => new CheckoutProductLine(l.ProductId, l.Quantity)).ToList(),
-            []);
+            Guid.Empty, _session.CartId, Cart.BuildTicketLines(), Cart.BuildProductLines(), [],
+            Cart.Member?.Id, Cart.AppliedBenefit?.Code);
 
         var vm = new PaymentViewModel(_api, template, Cart.GrandTotal);
         var dlg = new PaymentWindow(vm) { Owner = Application.Current.MainWindow };
         if (dlg.ShowDialog() != true || vm.Result is null) return;
 
         // Thành công: làm trống giỏ, bắt đầu giỏ mới, cập nhật ghế (đỏ) và tồn kho
-        Cart.Lines.Clear();
-        Cart.Message = $"Đã thanh toán đơn {vm.Result.OrderCode}.";
+        Cart.ResetAfterCheckout(vm.Result.MemberPoints);
+        Cart.Message = $"Đã thanh toán đơn {vm.Result.OrderCode}."
+            + (vm.Result.PointsEarned > 0 ? $" Cộng {vm.Result.PointsEarned} điểm cho {vm.Result.MemberName}." : "");
         _session.NewCart();
         await Task.WhenAll(SeatMap.RefreshNowAsync(), Con.LoadAsync());
 
         new ReceiptWindow(vm.Result) { Owner = Application.Current.MainWindow }.ShowDialog();
+    }
+
+    // Phím Member: tra cứu hoặc tạo nhanh thành viên rồi gắn vào đơn
+    [RelayCommand]
+    private void OpenMember()
+    {
+        var vm = new MemberViewModel(_api);
+        var dlg = new MemberWindow(vm) { Owner = Application.Current.MainWindow };
+        if (dlg.ShowDialog() == true && vm.Selected is not null)
+        {
+            Cart.Member = vm.Selected;
+            Cart.Message = $"Đã gắn thành viên {vm.Selected.FullName}.";
+        }
     }
 
     // Rời màn hình (đăng xuất) → dừng tự tải lại sơ đồ ghế

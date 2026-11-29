@@ -17,7 +17,29 @@
         <TextBlock Text="SỐ TIỀN PHẢI THU" Foreground="#6B7280"/>
         <TextBlock Text="{Binding Amount, StringFormat={}{0:N0} đ}" FontSize="34" FontWeight="Bold" Foreground="#B91C1C"/>
 
-        <!-- Hình thức thanh toán -->
+        <!-- Gift Card (dùng trước, phần còn lại trả bằng hình thức khác) -->
+        <Border Margin="0,12,0,0" Padding="12" Background="#F0FDF4" BorderBrush="#86EFAC" BorderThickness="1">
+            <StackPanel>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Dùng thẻ" Padding="14,0" Height="36" Margin="8,0,0,0"
+                            Command="{Binding CheckGiftCardCommand}"/>
+                    <TextBlock DockPanel.Dock="Left" Text="Gift Card:" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="SemiBold"/>
+                    <TextBox Text="{Binding GiftCardCodeInput, UpdateSourceTrigger=PropertyChanged}" Height="36"
+                             VerticalContentAlignment="Center" Padding="6,0"/>
+                </DockPanel>
+                <DockPanel Margin="0,8,0,0" Visibility="{Binding HasGiftCard, Converter={StaticResource BoolToVis}}">
+                    <Button DockPanel.Dock="Right" Content="Bỏ thẻ" Padding="10,0" Command="{Binding RemoveGiftCardCommand}"/>
+                    <TextBlock Text="{Binding GiftCardText}" FontWeight="SemiBold" Foreground="#15803D" VerticalAlignment="Center"/>
+                </DockPanel>
+            </StackPanel>
+        </Border>
+
+        <TextBlock Margin="0,12,0,0" FontSize="18" Visibility="{Binding HasGiftCard, Converter={StaticResource BoolToVis}}">
+            <Run Text="Còn phải trả: "/><Run Text="{Binding RemainingText, Mode=OneWay}" FontWeight="Bold" Foreground="#B91C1C"/>
+        </TextBlock>
+
+        <!-- Hình thức cho phần còn lại -->
+        <StackPanel Visibility="{Binding NeedsOtherMethod, Converter={StaticResource BoolToVis}}">
         <UniformGrid Columns="3" Margin="0,16,0,0">
             <Button Style="{StaticResource MethodButton}" Content="Tiền mặt" Command="{Binding SelectMethodCommand}" CommandParameter="Cash"/>
             <Button Style="{StaticResource MethodButton}" Content="QR" Command="{Binding SelectMethodCommand}" CommandParameter="QR"/>
@@ -63,6 +85,8 @@
                 <TextBlock Text="{Binding SimulationStatus}" TextWrapping="Wrap" Margin="0,8,0,0" FontWeight="SemiBold"/>
             </StackPanel>
         </Border>
+
+        </StackPanel>
 
         <!-- Lỗi -->
         <Border Background="#FEF2F2" BorderBrush="#FCA5A5" BorderThickness="1" Padding="12" Margin="0,16,0,0"

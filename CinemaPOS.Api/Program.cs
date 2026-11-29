@@ -47,6 +47,7 @@ builder.Services.AddScoped<PricingService>();
 builder.Services.AddScoped<ProductService>();
 builder.Services.AddScoped<CheckoutService>();
 builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<BenefitService>();
 builder.Services.AddHostedService<ReleaseExpiredHoldsJob>();
 
 var app = builder.Build();
