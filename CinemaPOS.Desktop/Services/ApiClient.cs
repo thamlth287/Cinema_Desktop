@@ -1,0 +1,183 @@
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using CinemaPOS.Shared.Dtos;
+
+namespace CinemaPOS.Desktop.Services;
+
+// Lỗi nghiệp vụ API trả về (sai mật khẩu, máy bị khóa...)
+public class ApiException(string message, HttpStatusCode status) : Exception(message)
+{
+    public HttpStatusCode Status { get; } = status;
+}
+
+// Mọi lời gọi API của app WPF đi qua lớp này
+public class ApiClient
+{
+    private readonly HttpClient _http;
+
+    // Bắn ra khi token hết hạn/không hợp lệ để quay về màn đăng nhập
+    public event Action? SessionExpired;
+    // Bắn ra khi API báo máy POS đã bị khóa (423)
+    public event Action<string>? TerminalLocked;
+
+    public ApiClient(PosSettings settings)
+    {
+        _http = new HttpClient
+        {
+            BaseAddress = new Uri(settings.ApiBaseUrl),
+            Timeout = TimeSpan.FromSeconds(10),
+        };
+    }
+
+    public void SetToken(string? token) =>
+        _http.DefaultRequestHeaders.Authorization =
+            token is null ? null : new AuthenticationHeaderValue("Bearer", token);
+
+    // ===== Auth =====
+    public async Task<LoginResponse> LoginAsync(LoginRequest req)
+    {
+        var resp = await _http.PostAsJsonAsync("api/auth/login", req);
+        await EnsureOkAsync(resp, isLogin: true);
+        return (await resp.Content.ReadFromJsonAsync<LoginResponse>())!;
+    }
+
+    // ===== Dữ liệu =====
+    public Task<List<MovieDto>> GetMoviesAsync() =>
+        GetAsync<List<MovieDto>>("api/movies");
+
+    public Task<List<ShowtimeDto>> GetShowtimesAsync(DateTime date) =>
+        GetAsync<List<ShowtimeDto>>($"api/showtimes?date={date:yyyy-MM-dd}");
+
+    // ===== Giá vé =====
+    public Task<PriceListDto> GetPriceListAsync(int showtimeId) =>
+        GetAsync<PriceListDto>($"api/showtimes/{showtimeId}/prices");
+
+    // ===== Bắp nước =====
+    public Task<List<ProductDto>> GetProductsAsync() =>
+        GetAsync<List<ProductDto>>("api/products");
+
+    // ===== Ghế =====
+    public Task<SeatMapDto> GetSeatMapAsync(int showtimeId, Guid cartId) =>
+        GetAsync<SeatMapDto>($"api/showtimes/{showtimeId}/seats?cartId={cartId}");
+
+    public async Task<HoldResultDto> HoldAsync(HoldRequest req)
+    {
+        var resp = await _http.PostAsJsonAsync("api/holds", req);
+        await EnsureOkAsync(resp, isLogin: false);
+        return (await resp.Content.ReadFromJsonAsync<HoldResultDto>())!;
+    }
+
+    public async Task ReleaseAsync(HoldRequest req)
+    {
+        var resp = await _http.PostAsJsonAsync("api/holds/release", req);
+        await EnsureOkAsync(resp, isLogin: false);
+    }
+
+    public async Task ReleaseCartAsync(Guid cartId)
+    {
+        var resp = await _http.PostAsJsonAsync("api/holds/release-cart", new ReleaseCartRequest(cartId));
+        await EnsureOkAsync(resp, isLogin: false);
+    }
+
+    // ===== Thanh toán =====
+    public async Task<CheckoutResultDto> CheckoutAsync(CheckoutRequest req)
+    {
+        var resp = await _http.PostAsJsonAsync("api/orders/checkout", req);
+        await EnsureOkAsync(resp, isLogin: false);
+        return (await resp.Content.ReadFromJsonAsync<CheckoutResultDto>())!;
+    }
+
+    // Tra đơn theo IdempotencyKey; null nếu chưa có đơn
+    public async Task<CheckoutResultDto?> FindOrderByKeyAsync(Guid key)
+    {
+        var resp = await _http.GetAsync($"api/orders/by-key/{key}");
+        if (resp.StatusCode == HttpStatusCode.NotFound) return null;
+        await EnsureOkAsync(resp, isLogin: false);
+        return await resp.Content.ReadFromJsonAsync<CheckoutResultDto>();
+    }
+
+    // ===== Máy POS =====
+    public async Task<HeartbeatResultDto> HeartbeatAsync()
+    {
+        var resp = await _http.PostAsync("api/terminals/heartbeat", null);
+        await EnsureOkAsync(resp, isLogin: false);
+        return (await resp.Content.ReadFromJsonAsync<HeartbeatResultDto>())!;
+    }
+
+    public async Task LogoutAsync()
+    {
+        var resp = await _http.PostAsync("api/auth/logout", null);
+        await EnsureOkAsync(resp, isLogin: false);
+    }
+
+    // ===== Quản lý rạp =====
+    public Task<CinemaDashboardDto> GetDashboardAsync(DateTime date) =>
+        GetAsync<CinemaDashboardDto>($"api/manage/dashboard?date={date:yyyy-MM-dd}");
+
+    public Task<List<TerminalDto>> GetTerminalsAsync() => GetAsync<List<TerminalDto>>("api/manage/terminals");
+
+    public Task LockTerminalAsync(int id) => PostAsync($"api/manage/terminals/{id}/lock", null);
+    public Task UnlockTerminalAsync(int id) => PostAsync($"api/manage/terminals/{id}/unlock", null);
+
+    public Task<List<RoomDto>> GetRoomsAsync() => GetAsync<List<RoomDto>>("api/manage/rooms");
+
+    public Task<List<ManagerShowtimeDto>> GetManagerShowtimesAsync(DateTime date) =>
+        GetAsync<List<ManagerShowtimeDto>>($"api/manage/showtimes?date={date:yyyy-MM-dd}");
+
+    public Task CreateShowtimeAsync(CreateShowtimeRequest req) => PostAsync("api/manage/showtimes", req);
+
+    public async Task DeleteShowtimeAsync(int id)
+    {
+        var resp = await _http.DeleteAsync($"api/manage/showtimes/{id}");
+        await EnsureOkAsync(resp, isLogin: false);
+    }
+
+    // ===== Quản lý khu vực =====
+    public Task<RegionOverviewDto> GetRegionOverviewAsync(DateTime from, DateTime to) =>
+        GetAsync<RegionOverviewDto>($"api/region/overview?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}");
+
+    private async Task PostAsync(string url, object? body)
+    {
+        var resp = body is null ? await _http.PostAsync(url, null) : await _http.PostAsJsonAsync(url, body);
+        await EnsureOkAsync(resp, isLogin: false);
+    }
+
+    // ===== Dùng chung =====
+    private async Task<T> GetAsync<T>(string url)
+    {
+        var resp = await _http.GetAsync(url);
+        await EnsureOkAsync(resp, isLogin: false);
+        return (await resp.Content.ReadFromJsonAsync<T>())!;
+    }
+
+    private async Task EnsureOkAsync(HttpResponseMessage resp, bool isLogin)
+    {
+        if (resp.IsSuccessStatusCode) return;
+
+        string? message = null;
+        try { message = (await resp.Content.ReadFromJsonAsync<ApiError>())?.Message; }
+        catch { /* body rỗng hoặc không phải JSON */ }
+
+        if (resp.StatusCode == HttpStatusCode.Unauthorized && !isLogin)
+        {
+            SessionExpired?.Invoke();
+            message ??= "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+        }
+
+        if (resp.StatusCode == HttpStatusCode.Locked)
+        {
+            message ??= "Máy POS đã bị khóa.";
+            TerminalLocked?.Invoke(message);
+        }
+
+        message ??= resp.StatusCode switch
+        {
+            HttpStatusCode.Forbidden => "Bạn không có quyền thực hiện thao tác này.",
+            HttpStatusCode.NotFound => "Không tìm thấy dữ liệu.",
+            _ => $"Lỗi máy chủ ({(int)resp.StatusCode}).",
+        };
+        throw new ApiException(message, resp.StatusCode);
+    }
+}

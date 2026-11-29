@@ -1,0 +1,244 @@
+using System.Security.Cryptography;
+using CinemaPOS.Api.Data;
+using CinemaPOS.Api.Entities;
+using CinemaPOS.Shared;
+using CinemaPOS.Shared.Dtos;
+using Microsoft.EntityFrameworkCore;
+
+namespace CinemaPOS.Api.Services;
+
+// Lỗi nghiệp vụ khi chốt đơn → controller trả 409 kèm thông báo
+public class CheckoutException(string message) : Exception(message);
+
+// POS-16, POS-17, POS-18: kiểm tra giỏ, tính lại giá, nhận thanh toán, phát hành vé
+public class CheckoutService(AppDbContext db, PricingService pricing)
+{
+    public async Task<CheckoutResultDto> CheckoutAsync(int cinemaId, int terminalId, int employeeId, CheckoutRequest req)
+    {
+        // 1. Đã có đơn với IdempotencyKey này → trả lại đơn cũ, KHÔNG thu tiền lần 2
+        if (await FindByKeyAsync(cinemaId, req.IdempotencyKey) is { } existing) return existing;
+
+        if (req.Tickets.Count == 0 && req.Products.Count == 0)
+            throw new CheckoutException("Giỏ hàng trống.");
+
+        var now = DateTime.UtcNow;
+        var order = new Order
+        {
+            OrderCode = NewCode(10),
+            IdempotencyKey = req.IdempotencyKey,
+            CinemaId = cinemaId, TerminalId = terminalId, EmployeeId = employeeId,
+            BusinessDate = BusinessDateOf(now),
+            CreatedAtUtc = now,
+        };
+
+        // 2. Vé: kiểm tra ghế đang được giỏ này giữ, loại vé hợp ghế, tính lại giá từ bảng giá
+        var allSeatIds = new List<(int ShowtimeId, int SeatId)>();
+        foreach (var group in req.Tickets.GroupBy(t => t.ShowtimeId))
+        {
+            var st = await db.Showtimes.Include(s => s.Movie).Include(s => s.Room)
+                .FirstOrDefaultAsync(s => s.Id == group.Key && s.CinemaId == cinemaId)
+                ?? throw new CheckoutException("Suất chiếu không tồn tại.");
+            var prices = await pricing.GetPriceListAsync(cinemaId, st.Id)
+                ?? throw new CheckoutException("Không có bảng giá cho suất chiếu.");
+
+            var seatIds = group.SelectMany(t => t.SeatIds).ToList();
+            if (seatIds.Count != seatIds.Distinct().Count()) throw new CheckoutException("Một ghế xuất hiện 2 lần trong giỏ.");
+            var seats = await db.Seats.Where(s => s.RoomId == st.RoomId && seatIds.Contains(s.Id))
+                .ToDictionaryAsync(s => s.Id);
+            var held = await db.SeatHolds
+                .Where(h => h.ShowtimeId == st.Id && h.CartId == req.CartId && h.ExpiresAtUtc > now)
+                .Select(h => h.SeatId).ToListAsync();
+
+            foreach (var line in group)
+            {
+                var type = prices.TicketTypes.FirstOrDefault(t => t.Id == line.TicketTypeId)
+                    ?? throw new CheckoutException("Loại vé không hợp lệ.");
+                var lineSeats = line.SeatIds.Select(id => seats.GetValueOrDefault(id)
+                    ?? throw new CheckoutException("Ghế không thuộc phòng chiếu.")).ToList();
+                var label = string.Join("-", lineSeats.OrderBy(s => s.Number).Select(s => $"{s.Row}{s.Number}"));
+
+                if (line.SeatIds.Any(id => !held.Contains(id)))
+                    throw new CheckoutException($"Ghế {label} đã hết thời gian giữ. Vui lòng chọn lại.");
+
+                // BR-03: vé đôi đúng 2 ghế cùng cặp; vé thường đúng 1 ghế không phải ghế đôi
+                if (type.IsCouple)
+                {
+                    if (lineSeats.Count != 2 || lineSeats.Any(s => s.SeatType != "Couple")
+                        || lineSeats[0].CoupleGroup != lineSeats[1].CoupleGroup)
+                        throw new CheckoutException($"Vé {type.Name} phải gồm đúng 1 cặp ghế đôi ({label}).");
+                }
+                else if (lineSeats.Count != 1 || lineSeats[0].SeatType == "Couple")
+                    throw new CheckoutException($"Vé {type.Name} không áp dụng cho ghế {label}.");
+
+                var price = prices.Prices.FirstOrDefault(p => p.TicketTypeId == type.Id && p.SeatType == lineSeats[0].SeatType)?.Price
+                    ?? throw new CheckoutException($"Chưa có giá {type.Name} cho ghế {lineSeats[0].SeatType}.");
+
+                var item = new OrderItem
+                {
+                    Kind = OrderItemKind.Ticket,
+                    Description = $"{st.Movie.Title} ({st.Movie.Format}) {(st.StartAt + SeedData.VnOffset):HH:mm dd/MM} · {st.Room.Name} · {type.Name} · {label}",
+                    ShowtimeId = st.Id, TicketTypeId = type.Id,
+                    Quantity = 1, UnitPrice = price, LineTotal = price,
+                };
+                order.Items.Add(item);
+                var ticket = new Ticket { ShowtimeId = st.Id, TicketTypeId = type.Id, Price = price, TicketCode = NewCode(8), OrderItem = item };
+                foreach (var s in lineSeats)
+                {
+                    ticket.Seats.Add(new TicketSeat { ShowtimeId = st.Id, SeatId = s.Id });
+                    allSeatIds.Add((st.Id, s.Id));
+                }
+                order.Tickets.Add(ticket);
+            }
+        }
+
+        // 3. Bắp nước: giá lấy từ DB; gom số lượng cần trừ kho (combo → từng thành phần)
+        var need = new Dictionary<int, int>();
+        foreach (var line in req.Products.Where(p => p.Quantity > 0))
+        {
+            var p = await db.Products.Include(x => x.ComboItems)
+                .FirstOrDefaultAsync(x => x.Id == line.ProductId && x.IsActive)
+                ?? throw new CheckoutException("Sản phẩm không còn bán.");
+            order.Items.Add(new OrderItem
+            {
+                Kind = OrderItemKind.Product, Description = p.Name, ProductId = p.Id,
+                Quantity = line.Quantity, UnitPrice = p.Price, LineTotal = p.Price * line.Quantity,
+            });
+            if (p.IsCombo)
+                foreach (var ci in p.ComboItems) need[ci.ProductId] = need.GetValueOrDefault(ci.ProductId) + ci.Quantity * line.Quantity;
+            else
+                need[p.Id] = need.GetValueOrDefault(p.Id) + line.Quantity;
+        }
+
+        // 4. Tổng tiền (giảm giá làm ở bước ưu đãi)
+        order.TicketAmount = order.Items.Where(i => i.Kind == OrderItemKind.Ticket).Sum(i => i.LineTotal);
+        order.ProductAmount = order.Items.Where(i => i.Kind == OrderItemKind.Product).Sum(i => i.LineTotal);
+        order.GrossAmount = order.TicketAmount + order.ProductAmount;
+        order.DiscountAmount = 0;
+        order.NetAmount = order.GrossAmount - order.DiscountAmount;
+
+        // 5. Thanh toán: tổng các khoản phải đúng bằng số tiền phải thu (POS-16)
+        if (req.Payments.Count == 0) throw new CheckoutException("Chưa chọn hình thức thanh toán.");
+        if (req.Payments.Sum(p => p.Amount) != order.NetAmount)
+            throw new CheckoutException($"Số tiền thanh toán ({req.Payments.Sum(p => p.Amount):N0}) khác số phải thu ({order.NetAmount:N0}).");
+        foreach (var p in req.Payments)
+        {
+            if (p.Amount <= 0) throw new CheckoutException("Số tiền thanh toán phải lớn hơn 0.");
+            var payment = new Payment { Method = p.Method, Amount = p.Amount, CreatedAtUtc = now };
+            switch (p.Method)
+            {
+                case PaymentMethods.Cash:
+                    var received = p.CashReceived ?? p.Amount;
+                    if (received < p.Amount) throw new CheckoutException("Tiền khách đưa chưa đủ.");
+                    payment.CashReceived = received;
+                    payment.ChangeAmount = received - p.Amount;
+                    break;
+                case PaymentMethods.QR:
+                case PaymentMethods.Credit:
+                    // MVP: chỉ chấp nhận khi app đã nhận "callback thành công" mô phỏng và có mã tham chiếu
+                    if (string.IsNullOrWhiteSpace(p.ProviderReference))
+                        throw new CheckoutException($"Thanh toán {p.Method} chưa được xác nhận thành công.");
+                    payment.ProviderReference = p.ProviderReference;
+                    payment.IsSimulated = true;
+                    break;
+                default:
+                    throw new CheckoutException($"Hình thức {p.Method} chưa hỗ trợ.");
+            }
+            order.Payments.Add(payment);
+        }
+
+        // 6. Ghi tất cả trong 1 transaction: trừ kho, bỏ giữ ghế, lưu đơn + vé (POS-17)
+        await using var tx = await db.Database.BeginTransactionAsync();
+        try
+        {
+            foreach (var (productId, qty) in need)
+            {
+                // Chỉ trừ khi còn đủ hàng; 0 dòng bị cập nhật = không đủ hàng
+                var rows = await db.ProductStocks
+                    .Where(s => s.CinemaId == cinemaId && s.ProductId == productId && s.Quantity >= qty)
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.Quantity, x => x.Quantity - qty));
+                if (rows == 0)
+                {
+                    var name = await db.Products.Where(x => x.Id == productId).Select(x => x.Name).FirstAsync();
+                    throw new CheckoutException($"{name} không còn đủ hàng.");
+                }
+            }
+
+            foreach (var g in allSeatIds.GroupBy(x => x.ShowtimeId))
+            {
+                var ids = g.Select(x => x.SeatId).ToList();
+                await db.SeatHolds.Where(h => h.ShowtimeId == g.Key && h.CartId == req.CartId && ids.Contains(h.SeatId))
+                    .ExecuteDeleteAsync();
+            }
+
+            db.Orders.Add(order);
+            await db.SaveChangesAsync();   // UNIQUE trên TicketSeats chặn bán trùng ghế
+            await tx.CommitAsync();
+        }
+        catch (DbUpdateException)
+        {
+            await tx.RollbackAsync();
+            db.ChangeTracker.Clear();
+            // Cùng IdempotencyKey vừa được ghi bởi yêu cầu khác → trả đơn đó
+            if (await FindByKeyAsync(cinemaId, req.IdempotencyKey) is { } again) return again;
+            throw new CheckoutException("Có ghế vừa được bán ở máy khác. Vui lòng kiểm tra lại giỏ.");
+        }
+
+        return (await FindByKeyAsync(cinemaId, req.IdempotencyKey))!;
+    }
+
+    // POS-18: tra cứu theo IdempotencyKey trước khi thử lại
+    public async Task<CheckoutResultDto?> FindByKeyAsync(int cinemaId, Guid key)
+    {
+        var o = await db.Orders.AsNoTracking()
+            .Include(x => x.Items).Include(x => x.Payments).Include(x => x.Tickets).ThenInclude(t => t.Seats)
+            .FirstOrDefaultAsync(x => x.IdempotencyKey == key && x.CinemaId == cinemaId);
+        return o is null ? null : await ToResultAsync(o);
+    }
+
+    private async Task<CheckoutResultDto> ToResultAsync(Order o)
+    {
+        var cinema = await db.Cinemas.FindAsync(o.CinemaId);
+        var terminal = await db.PosTerminals.FindAsync(o.TerminalId);
+        var emp = await db.Employees.FindAsync(o.EmployeeId);
+
+        var showtimeIds = o.Tickets.Select(t => t.ShowtimeId).Distinct().ToList();
+        var shows = await db.Showtimes.Include(s => s.Movie).Include(s => s.Room)
+            .Where(s => showtimeIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id);
+        var seatIds = o.Tickets.SelectMany(t => t.Seats).Select(s => s.SeatId).ToList();
+        var seats = await db.Seats.Where(s => seatIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id);
+        var types = await db.TicketTypes.ToDictionaryAsync(t => t.Id, t => t.Name);
+
+        var tickets = o.Tickets.Select(t =>
+        {
+            var st = shows[t.ShowtimeId];
+            var label = string.Join("-", t.Seats.Select(s => seats[s.SeatId]).OrderBy(s => s.Number).Select(s => $"{s.Row}{s.Number}"));
+            return new IssuedTicketDto(t.TicketCode, st.Movie.Title, st.Movie.Format, st.Room.Name,
+                st.StartAt + SeedData.VnOffset, label, types[t.TicketTypeId], t.Price);
+        }).ToList();
+
+        var cash = o.Payments.Where(p => p.Method == PaymentMethods.Cash).ToList();
+        return new CheckoutResultDto(
+            o.Id, o.OrderCode, o.CreatedAtUtc + SeedData.VnOffset,
+            cinema?.Name ?? "", terminal?.Code ?? "", emp?.FullName ?? "",
+            o.GrossAmount, o.DiscountAmount, o.NetAmount,
+            cash.Sum(p => p.CashReceived ?? 0), cash.Sum(p => p.ChangeAmount ?? 0),
+            tickets,
+            o.Items.Select(i => new ReceiptLineDto(i.Description, i.Quantity, i.UnitPrice, i.LineTotal)).ToList(),
+            o.Payments.Select(p => new PaymentLineDto(p.Method, p.Amount, p.ProviderReference)).ToList(),
+            o.Payments.Any(p => p.IsSimulated));
+    }
+
+    // Ngày nghiệp vụ: 06:00 hôm nay → 05:59 hôm sau (giờ VN), để suất khuya tính vào ngày trước
+    public static DateOnly BusinessDateOf(DateTime utc) =>
+        DateOnly.FromDateTime(utc + SeedData.VnOffset - TimeSpan.FromHours(6));
+
+    // Mã ngẫu nhiên dễ đọc (bỏ ký tự dễ nhầm 0/O, 1/I)
+    private static string NewCode(int length)
+    {
+        const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        return string.Create(length, chars, (span, c) =>
+        {
+            for (int i = 0; i < span.Length; i++) span[i] = c[RandomNumberGenerator.GetInt32(c.Length)];
+        });
+    }
+}

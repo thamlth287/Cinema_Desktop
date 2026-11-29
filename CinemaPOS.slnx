@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="CinemaPOS.Api/CinemaPOS.Api.csproj" />
+  <Project Path="CinemaPOS.Desktop/CinemaPOS.Desktop.csproj" />
+  <Project Path="CinemaPOS.Shared/CinemaPOS.Shared.csproj" />
+  <Project Path="CinemaPOS.Tests/CinemaPOS.Tests.csproj" />
+</Solution>

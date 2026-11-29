@@ -1,0 +1,28 @@
+using CinemaPOS.Api.Data;
+using CinemaPOS.Api.Entities;
+using CinemaPOS.Shared.Dtos;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.EntityFrameworkCore;
+
+namespace CinemaPOS.Api.Auth;
+
+// TC-13: máy POS bị khóa thì mọi giao dịch mới bị chặn ngay ở API (trả 423 Locked)
+public class TerminalActiveAttribute : Attribute, IAsyncActionFilter
+{
+    public async Task OnActionExecutionAsync(ActionExecutingContext ctx, ActionExecutionDelegate next)
+    {
+        if (ctx.HttpContext.User.GetTerminalId() is int terminalId)
+        {
+            var db = ctx.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+            var status = await db.PosTerminals.Where(t => t.Id == terminalId).Select(t => t.Status).FirstOrDefaultAsync();
+            if (status == TerminalStatus.Locked)
+            {
+                ctx.Result = new ObjectResult(new ApiError("Máy POS đã bị quản lý rạp khóa. Không thể tạo giao dịch mới."))
+                    { StatusCode = StatusCodes.Status423Locked };
+                return;
+            }
+        }
+        await next();
+    }
+}

@@ -1,0 +1,34 @@
+<UserControl x:Class="CinemaPOS.Desktop.Views.LoginView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="#F3F4F6">
+    <Border Width="400" VerticalAlignment="Center" HorizontalAlignment="Center"
+            Background="White" CornerRadius="8" Padding="32" BorderBrush="#E5E7EB" BorderThickness="1">
+        <StackPanel>
+            <TextBlock Text="Đăng nhập" FontSize="24" FontWeight="Bold" Margin="0,0,0,4"/>
+            <TextBlock Foreground="#6B7280" Margin="0,0,0,24">
+                <Run Text="Máy POS: "/><Run Text="{Binding TerminalCode, Mode=OneWay}" FontWeight="SemiBold"/>
+            </TextBlock>
+
+            <TextBlock Text="Mã nhân viên" Margin="0,0,0,4"/>
+            <TextBox x:Name="CodeBox" Text="{Binding EmployeeCode, UpdateSourceTrigger=PropertyChanged}"
+                     Height="40" Padding="8,0" VerticalContentAlignment="Center" Margin="0,0,0,16"/>
+
+            <TextBlock Text="Mật khẩu" Margin="0,0,0,4"/>
+            <PasswordBox x:Name="PwdBox" PasswordChanged="PwdBox_PasswordChanged"
+                         Height="40" Padding="8,0" VerticalContentAlignment="Center" Margin="0,0,0,16"/>
+
+            <Border Background="#FEF2F2" BorderBrush="#FCA5A5" BorderThickness="1" Padding="12" Margin="0,0,0,16"
+                    Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="{Binding ErrorMessage}" Foreground="#991B1B" TextWrapping="Wrap"/>
+            </Border>
+
+            <Button Content="Đăng nhập" Height="48" FontWeight="SemiBold" IsDefault="True"
+                    Background="#B91C1C" Foreground="White" BorderThickness="0"
+                    Command="{Binding LoginCommand}"/>
+
+            <TextBlock Margin="0,16,0,0" Foreground="#9CA3AF" FontSize="12" TextWrapping="Wrap"
+                       Text="Tài khoản demo: NV01 (nhân viên) · QLR01 (quản lý rạp) · QLKV01 (quản lý khu vực) · mật khẩu 123456"/>
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -1,0 +1,54 @@
+@host = http://localhost:5298
+
+### 1. Đăng nhập NV01 tại POS-01 (thành công) — lưu token để dùng cho các request sau
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "employeeCode": "NV01", "password": "123456", "terminalCode": "POS-01" }
+
+> {% client.global.set("token", response.body.token); %}
+
+### 2. Xem token chứa gì
+GET {{host}}/api/auth/me
+Authorization: Bearer {{token}}
+
+### 3. Suất chiếu hôm nay (rạp lấy từ token)
+GET {{host}}/api/showtimes
+Authorization: Bearer {{token}}
+
+### 4. Danh sách phim
+GET {{host}}/api/movies
+Authorization: Bearer {{token}}
+
+### 5. Không có token → 401
+GET {{host}}/api/showtimes
+
+### TC-01a. Sai mật khẩu → 401
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "employeeCode": "NV01", "password": "sai", "terminalCode": "POS-01" }
+
+### TC-01b. Nhân viên rạp khác (NV03) tại POS-01 → 403
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "employeeCode": "NV03", "password": "123456", "terminalCode": "POS-01" }
+
+### TC-01c. Máy bị khóa (POS-03) → 403
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "employeeCode": "NV01", "password": "123456", "terminalCode": "POS-03" }
+
+### TC-01d. Chưa được cấp quyền (NV02 tại POS-01) → 403
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "employeeCode": "NV02", "password": "123456", "terminalCode": "POS-01" }
+
+### Quản lý rạp đăng nhập (không cần máy POS)
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "employeeCode": "QLR01", "password": "123456" }

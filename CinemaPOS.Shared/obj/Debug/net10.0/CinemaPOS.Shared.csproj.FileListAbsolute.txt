@@ -1,0 +1,12 @@
+C:\Users\thaml\CinemaProject\Cinema_Desktop\CinemaPOS.Shared\bin\Debug\net10.0\CinemaPOS.Shared.deps.json
+C:\Users\thaml\CinemaProject\Cinema_Desktop\CinemaPOS.Shared\bin\Debug\net10.0\CinemaPOS.Shared.dll
+C:\Users\thaml\CinemaProject\Cinema_Desktop\CinemaPOS.Shared\bin\Debug\net10.0\CinemaPOS.Shared.pdb
+C:\Users\thaml\CinemaProject\Cinema_Desktop\CinemaPOS.Shared\obj\Debug\net10.0\CinemaPOS.Shared.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\thaml\CinemaProject\Cinema_Desktop\CinemaPOS.Shared\obj\Debug\net10.0\CinemaPOS.Shared.AssemblyInfoInputs.cache
+C:\Users\thaml\CinemaProject\Cinema_Desktop\CinemaPOS.Shared\obj\Debug\net10.0\CinemaPOS.Shared.AssemblyInfo.cs
+C:\Users\thaml\CinemaProject\Cinema_Desktop\CinemaPOS.Shared\obj\Debug\net10.0\CinemaPOS.Shared.csproj.CoreCompileInputs.cache
+C:\Users\thaml\CinemaProject\Cinema_Desktop\CinemaPOS.Shared\obj\Debug\net10.0\CinemaPOS.Shared.dll
+C:\Users\thaml\CinemaProject\Cinema_Desktop\CinemaPOS.Shared\obj\Debug\net10.0\refint\CinemaPOS.Shared.dll
+C:\Users\thaml\CinemaProject\Cinema_Desktop\CinemaPOS.Shared\obj\Debug\net10.0\CinemaPOS.Shared.pdb
+C:\Users\thaml\CinemaProject\Cinema_Desktop\CinemaPOS.Shared\obj\Debug\net10.0\ref\CinemaPOS.Shared.dll
+C:\Users\thaml\CinemaProject\Cinema_Desktop\CinemaPOS.Shared\obj\Debug\net10.0\CinemaPOS.Shared.sourcelink.json

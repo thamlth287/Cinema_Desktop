@@ -1,0 +1,100 @@
+<Window x:Class="CinemaPOS.Desktop.Views.ReceiptWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Vé và hóa đơn" Width="480" Height="760"
+        WindowStartupLocation="CenterOwner" FontSize="14">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+    </Window.Resources>
+    <DockPanel>
+        <UniformGrid DockPanel.Dock="Bottom" Columns="2" Margin="16">
+            <Button Content="In (máy in Windows)" Height="44" Margin="0,0,8,0" Click="Print_Click"/>
+            <Button Content="Xong" Height="44" FontWeight="Bold" IsDefault="True" Click="Close_Click"/>
+        </UniformGrid>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <!-- Vùng được in -->
+            <StackPanel x:Name="PrintArea" Margin="24" Background="White">
+                <TextBlock Text="{Binding CinemaName}" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center"/>
+                <TextBlock HorizontalAlignment="Center" Foreground="#6B7280">
+                    <Run Text="Đơn "/><Run Text="{Binding OrderCode, Mode=OneWay}" FontWeight="Bold"/>
+                    <Run Text=" · "/><Run Text="{Binding PaidAtLocal, StringFormat=HH:mm dd/MM/yyyy, Mode=OneWay}"/>
+                </TextBlock>
+                <TextBlock HorizontalAlignment="Center" Foreground="#6B7280">
+                    <Run Text="Máy "/><Run Text="{Binding TerminalCode, Mode=OneWay}"/>
+                    <Run Text=" · NV "/><Run Text="{Binding EmployeeName, Mode=OneWay}"/>
+                </TextBlock>
+                <Border Background="#FEF3C7" Padding="6" Margin="0,8,0,0"
+                        Visibility="{Binding IsDemoPayment, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="DEMO PAYMENT — giao dịch mô phỏng" HorizontalAlignment="Center" FontWeight="Bold" Foreground="#92400E"/>
+                </Border>
+
+                <!-- Vé -->
+                <ItemsControl ItemsSource="{Binding Tickets}" Margin="0,12,0,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="#111827" BorderThickness="1" Padding="12" Margin="0,0,0,10"
+                                    CornerRadius="6">
+                                <StackPanel>
+                                    <TextBlock Text="VÉ XEM PHIM" FontSize="11" Foreground="#6B7280"/>
+                                    <TextBlock FontSize="17" FontWeight="Bold">
+                                        <Run Text="{Binding MovieTitle, Mode=OneWay}"/><Run Text=" ("/><Run Text="{Binding Format, Mode=OneWay}"/><Run Text=")"/>
+                                    </TextBlock>
+                                    <TextBlock>
+                                        <Run Text="{Binding StartAtLocal, StringFormat=HH:mm  dd/MM/yyyy, Mode=OneWay}" FontWeight="Bold"/>
+                                        <Run Text=" · "/><Run Text="{Binding RoomName, Mode=OneWay}"/>
+                                    </TextBlock>
+                                    <TextBlock FontSize="20" FontWeight="Bold" Margin="0,4">
+                                        <Run Text="Ghế "/><Run Text="{Binding Seats, Mode=OneWay}"/>
+                                    </TextBlock>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Price, StringFormat={}{0:N0} đ}"/>
+                                        <TextBlock Text="{Binding TicketType}"/>
+                                    </DockPanel>
+                                    <TextBlock Margin="0,6,0,0" FontFamily="Consolas" FontSize="16" HorizontalAlignment="Center">
+                                        <Run Text="▌▌▐ ▌▐▐ ▌ "/><Run Text="{Binding TicketCode, Mode=OneWay}" FontWeight="Bold"/>
+                                    </TextBlock>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- Hóa đơn -->
+                <TextBlock Text="HÓA ĐƠN" FontWeight="Bold" Margin="0,8,0,4"/>
+                <ItemsControl ItemsSource="{Binding Lines}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="0,2">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding LineTotal, StringFormat={}{0:N0} đ}" Margin="8,0,0,0"/>
+                                <TextBlock TextWrapping="Wrap">
+                                    <Run Text="{Binding Quantity, Mode=OneWay}"/><Run Text=" × "/><Run Text="{Binding Description, Mode=OneWay}"/>
+                                </TextBlock>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Separator Margin="0,8"/>
+                <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding GrossAmount, StringFormat={}{0:N0} đ}"/><TextBlock Text="Tạm tính"/></DockPanel>
+                <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding DiscountAmount, StringFormat=- {0:N0} đ}"/><TextBlock Text="Giảm giá"/></DockPanel>
+                <DockPanel Margin="0,4,0,0">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding NetAmount, StringFormat={}{0:N0} đ}" FontSize="18" FontWeight="Bold"/>
+                    <TextBlock Text="TỔNG THANH TOÁN" FontSize="18" FontWeight="Bold"/>
+                </DockPanel>
+                <ItemsControl ItemsSource="{Binding Payments}" Margin="0,6,0,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Amount, StringFormat={}{0:N0} đ}"/>
+                                <TextBlock Foreground="#6B7280"><Run Text="{Binding Method, Mode=OneWay}"/><Run Text=" "/><Run Text="{Binding Reference, Mode=OneWay}"/></TextBlock>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding CashReceived, StringFormat={}{0:N0} đ}"/><TextBlock Text="Tiền khách đưa" Foreground="#6B7280"/></DockPanel>
+                <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding ChangeAmount, StringFormat={}{0:N0} đ}" FontWeight="Bold"/><TextBlock Text="Tiền thừa" Foreground="#6B7280"/></DockPanel>
+                <TextBlock Text="Cảm ơn quý khách!" HorizontalAlignment="Center" Margin="0,12,0,0" FontStyle="Italic"/>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

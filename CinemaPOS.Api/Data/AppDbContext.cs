@@ -1,0 +1,90 @@
+using CinemaPOS.Api.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace CinemaPOS.Api.Data;
+
+public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+    public DbSet<Region> Regions => Set<Region>();
+    public DbSet<Cinema> Cinemas => Set<Cinema>();
+    public DbSet<Movie> Movies => Set<Movie>();
+    public DbSet<Room> Rooms => Set<Room>();
+    public DbSet<Seat> Seats => Set<Seat>();
+    public DbSet<Showtime> Showtimes => Set<Showtime>();
+    public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<PosTerminal> PosTerminals => Set<PosTerminal>();
+    public DbSet<PosAccessGrant> PosAccessGrants => Set<PosAccessGrant>();
+    public DbSet<SeatHold> SeatHolds => Set<SeatHold>();
+    public DbSet<TicketType> TicketTypes => Set<TicketType>();
+    public DbSet<TicketPrice> TicketPrices => Set<TicketPrice>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<ComboItem> ComboItems => Set<ComboItem>();
+    public DbSet<ProductStock> ProductStocks => Set<ProductStock>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+    public DbSet<Ticket> Tickets => Set<Ticket>();
+    public DbSet<TicketSeat> TicketSeats => Set<TicketSeat>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<PosCommand> PosCommands => Set<PosCommand>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        b.Entity<Seat>().HasIndex(s => new { s.RoomId, s.Row, s.Number }).IsUnique();
+        b.Entity<Showtime>().HasOne(s => s.Room).WithMany()
+            .OnDelete(DeleteBehavior.Restrict);   // tránh lỗi "multiple cascade paths"
+
+        b.Entity<Employee>().HasIndex(e => e.Code).IsUnique();
+        b.Entity<Employee>().HasOne(e => e.Cinema).WithMany().HasForeignKey(e => e.CinemaId)
+            .OnDelete(DeleteBehavior.Restrict);
+        b.Entity<Employee>().HasOne(e => e.Region).WithMany().HasForeignKey(e => e.RegionId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        b.Entity<PosTerminal>().HasIndex(t => t.Code).IsUnique();
+
+        b.Entity<PosAccessGrant>().HasOne(g => g.Employee).WithMany()
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // BR-02: mỗi ghế trong 1 suất chỉ có tối đa 1 lượt giữ — database tự từ chối bản ghi trùng
+        b.Entity<SeatHold>().HasIndex(h => new { h.ShowtimeId, h.SeatId }).IsUnique();
+        b.Entity<SeatHold>().HasIndex(h => h.CartId);
+        b.Entity<SeatHold>().HasIndex(h => h.ExpiresAtUtc);
+
+        b.Entity<TicketType>().HasIndex(t => t.Code).IsUnique();
+        b.Entity<TicketPrice>().Property(p => p.Price).HasPrecision(18, 0);   // tiền dùng decimal
+        b.Entity<TicketPrice>()
+            .HasIndex(p => new { p.CinemaId, p.TicketTypeId, p.SeatType, p.DayType }).IsUnique();
+
+        b.Entity<Product>().HasIndex(p => p.Code).IsUnique();
+        b.Entity<Product>().Property(p => p.Price).HasPrecision(18, 0);
+        b.Entity<Product>().HasMany(p => p.ComboItems).WithOne().HasForeignKey(ci => ci.ComboId);
+        b.Entity<ComboItem>().HasOne(ci => ci.Product).WithMany().HasForeignKey(ci => ci.ProductId)
+            .OnDelete(DeleteBehavior.Restrict);
+        b.Entity<ProductStock>().HasIndex(s => new { s.CinemaId, s.ProductId }).IsUnique();
+
+        // ===== Bán hàng =====
+        b.Entity<Order>().HasIndex(o => o.IdempotencyKey).IsUnique();     // chống thanh toán 2 lần (POS-18)
+        b.Entity<Order>().HasIndex(o => o.OrderCode).IsUnique();
+        b.Entity<Order>().HasIndex(o => new { o.CinemaId, o.BusinessDate });
+        foreach (var prop in new[] { "GrossAmount", "DiscountAmount", "NetAmount", "TicketAmount", "ProductAmount" })
+            b.Entity<Order>().Property(prop).HasPrecision(18, 0);
+        b.Entity<Order>().HasMany(o => o.Items).WithOne().HasForeignKey(i => i.OrderId);
+        b.Entity<Order>().HasMany(o => o.Payments).WithOne().HasForeignKey(p => p.OrderId);
+        b.Entity<Order>().HasMany(o => o.Tickets).WithOne().HasForeignKey(t => t.OrderId);
+
+        foreach (var prop in new[] { "UnitPrice", "Discount", "LineTotal" })
+            b.Entity<OrderItem>().Property(prop).HasPrecision(18, 0);
+
+        b.Entity<Ticket>().HasIndex(t => t.TicketCode).IsUnique();
+        b.Entity<Ticket>().Property(t => t.Price).HasPrecision(18, 0);
+        b.Entity<Ticket>().HasOne(t => t.OrderItem).WithMany().HasForeignKey(t => t.OrderItemId)
+            .OnDelete(DeleteBehavior.Restrict);
+        b.Entity<Ticket>().HasMany(t => t.Seats).WithOne().HasForeignKey(s => s.TicketId);
+
+        // BR-02: mỗi ghế trong 1 suất chỉ có 1 vé còn hiệu lực
+        b.Entity<TicketSeat>().HasIndex(t => new { t.ShowtimeId, t.SeatId }).IsUnique()
+            .HasFilter("[IsActive] = 1");
+
+        foreach (var prop in new[] { "Amount", "CashReceived", "ChangeAmount" })
+            b.Entity<Payment>().Property(prop).HasPrecision(18, 0);
+    }
+}
