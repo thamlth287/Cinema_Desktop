@@ -32,6 +32,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<BenefitUse> BenefitUses => Set<BenefitUse>();
     public DbSet<GiftCard> GiftCards => Set<GiftCard>();
 
+    public DbSet<OnlineBooking> OnlineBookings => Set<OnlineBooking>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.Entity<Seat>().HasIndex(s => new { s.RoomId, s.Row, s.Number }).IsUnique();
@@ -65,6 +68,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<ComboItem>().HasOne(ci => ci.Product).WithMany().HasForeignKey(ci => ci.ProductId)
             .OnDelete(DeleteBehavior.Restrict);
         b.Entity<ProductStock>().HasIndex(s => new { s.CinemaId, s.ProductId }).IsUnique();
+
+        b.Entity<OnlineBooking>().HasKey(x => x.OrderId);
+        b.Entity<OnlineBooking>().HasOne(x => x.Order).WithOne().HasForeignKey<OnlineBooking>(x => x.OrderId);
+        b.Entity<OnlineBooking>().Property(x => x.BookingCode).HasMaxLength(64);
+        b.Entity<OnlineBooking>().HasIndex(x => x.BookingCode).IsUnique();
+        b.Entity<AuditLog>().Property(x => x.Action).HasMaxLength(32);
+        b.Entity<AuditLog>().HasIndex(x => new { x.CinemaId, x.OrderId, x.CreatedAtUtc });
 
         // ===== Bán hàng =====
         b.Entity<Order>().HasIndex(o => o.IdempotencyKey).IsUnique();     // chống thanh toán 2 lần (POS-18)

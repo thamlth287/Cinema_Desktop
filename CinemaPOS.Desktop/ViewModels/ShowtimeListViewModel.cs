@@ -244,6 +244,14 @@ public partial class ShowtimeListViewModel : ObservableObject, IDisposable
         new ReceiptWindow(vm.Result) { Owner = Application.Current.MainWindow }.ShowDialog();
     }
 
+    [RelayCommand]
+    private async Task OpenPickupAsync(string mode)
+    {
+        var window = new PickupWindow(_api, Enum.Parse<PickupMode>(mode)) { Owner = Application.Current.MainWindow };
+        window.ShowDialog();
+        if (mode == nameof(PickupMode.Products)) await Con.LoadAsync();
+    }
+
     // Phím Member: tra cứu hoặc tạo nhanh thành viên rồi gắn vào đơn
     [RelayCommand]
     private void OpenMember()

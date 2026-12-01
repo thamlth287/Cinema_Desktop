@@ -119,6 +119,16 @@ public class ApiClient
     public Task<GiftCardDto> GetGiftCardAsync(string code) =>
         GetAsync<GiftCardDto>($"api/giftcards/{Uri.EscapeDataString(code.Trim())}");
 
+    public Task<PickupDetailsDto> LookupPickupAsync(string code) =>
+        GetAsync<PickupDetailsDto>($"api/pickup/lookup?code={Uri.EscapeDataString(code)}");
+
+    public Task CollectTicketsAsync(string bookingCode) =>
+        PostAsync($"api/pickup/{Uri.EscapeDataString(bookingCode)}/tickets", null);
+    public Task CollectProductsAsync(string bookingCode) =>
+        PostAsync($"api/pickup/{Uri.EscapeDataString(bookingCode)}/products", null);
+    public Task AuthorizeReprintAsync(string orderCode) =>
+        PostAsync($"api/pickup/{Uri.EscapeDataString(orderCode)}/reprint", null);
+
     // ===== Máy POS =====
     public async Task<HeartbeatResultDto> HeartbeatAsync()
     {

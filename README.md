@@ -214,9 +214,9 @@ Thành viên: `TV0001` Nguyễn Văn An — 0912345678; `TV0002` Trần Thị B�
 | 3.5 Member, 3.7 Quick Membership | Tra cứu thành viên, tạo nhanh, tích điểm 1 điểm / 10.000 đ sau khi Paid | Đã làm |
 | 3.5 Coupon / Voucher / PP-Card, BR-07 | Áp mã có kiểm tra hiệu lực, lượt, điều kiện; tối đa 1 mã / đơn; giảm giá phân bổ theo dòng | Đã làm |
 | 3.6 Gift Card, POS-16, BR-08 | Gift Card + Cash / QR / Credit cho phần còn lại; không trừ vượt số dư | Đã làm |
-| 3.5 Ticket, 9.2, BR-09, BR-10 | Lấy vé online (mock), đổi bắp nước online | Chưa làm |
-| 3.5 QR | Quét QR xem thông tin vé | Chưa làm |
-| 3.7 Reprint | In lại vé có dấu REPRINT + nhật ký | Chưa làm |
+| 3.5 Ticket, 9.2, BR-09, BR-10 | Lấy vé online đã thanh toán ở BOX, giao bắp nước ở CON | Đã làm |
+| 3.5 QR | Quét QR xem thông tin vé và trạng thái nhận | Đã làm |
+| 3.7 Reprint | In lại vé có dấu REPRINT + nhật ký | Đã làm |
 
 ### Nâng cao — chưa làm
 
@@ -264,6 +264,10 @@ Tất cả cần header `Authorization: Bearer <token>` trừ đăng nhập. Fil
 | GET | `/api/giftcards/{code}` | Staff | Số dư Gift Card |
 | POST | `/api/orders/checkout` | Staff | Thanh toán, phát hành vé |
 | GET | `/api/orders/by-key/{key}` | Staff | Tra đơn theo IdempotencyKey |
+| GET | `/api/pickup/lookup?code=` | Staff | Tra mã booking, mã đơn hoặc QR vé trong rạp |
+| POST | `/api/pickup/{bookingCode}/tickets` | Staff | Xác nhận nhận vé online một lần |
+| POST | `/api/pickup/{bookingCode}/products` | Staff | Giao F&B và trừ tồn thành phần một lần |
+| POST | `/api/pickup/{orderCode}/reprint` | Staff | Cấp phép và ghi nhật ký một lần in lại |
 | POST | `/api/terminals/heartbeat` | Staff | Máy POS báo trạng thái |
 | GET | `/api/manage/dashboard?date=` | QLR | Dashboard rạp |
 | GET | `/api/manage/terminals` | QLR | Danh sách máy POS |
@@ -274,6 +278,10 @@ Tất cả cần header `Authorization: Bearer <token>` trừ đăng nhập. Fil
 | GET | `/api/region/overview?from=&to=` | QLKV | Báo cáo khu vực |
 
 ## 8. Kiểm thử nghiệm thu
+
+Ở môi trường Development, API tạo một đơn online mẫu tại HN01 gồm một vé và một Combo Solo đã thanh toán. Dùng `ONLINE-HN01-01` để nhận tại quầy. Máy quét QR dạng bàn phím có thể nhập mã và gửi Enter. Vé in mang QR chứa chính mã vé. Giao vé và giao bắp nước là hai lần xác nhận độc lập, dùng chung đơn gốc. Trạng thái nhận được giữ qua các lần khởi động lại.
+
+Hộp thoại máy in Windows chỉ gửi yêu cầu nhận vé hoặc Reprint sau khi nhân viên chọn in. API ghi nhận lần cấp phép trước khi gửi bản in cho Windows. Nếu máy in lỗi sau bước đó, tra lại đơn và dùng Reprint để xuất bản có dấu.
 
 | Mã | Kịch bản | Cách thử nhanh |
 | --- | --- | --- |
@@ -287,7 +295,10 @@ Tất cả cần header `Authorization: Bearer <token>` trừ đăng nhập. Fil
 | TC-08 | Mã hết hạn / hết lượt | Nhập `KMHETHAN`, `VCDADUNG`: hiện lý do |
 | TC-13 | Khóa máy POS | QLR01 khóa POS-01 khi NV01 đang bán |
 | TC-14 | Tổng khu vực | QLKV01: tổng = cộng 3 rạp |
-| TC-09 → TC-12 | Vé online, Refund, Reprint | Chưa làm |
+| TC-09 | Nhận vé online | BOX → Lấy vé online → `ONLINE-HN01-01` → in. Tra lại thấy vé đã nhận. |
+| TC-10 | Đổi bắp nước | CON → Đổi bắp nước → cùng mã → xác nhận giao. Lần hai hiển thị đã nhận. |
+| TC-11 | Refund có duyệt | Chưa triển khai |
+| TC-12 | Reprint | Tra QR `TKT-HN01-01`, mở Reprint sau khi nhận vé, kiểm tra dấu REPRINT trên bản in và người/máy/giờ trong AuditLogs. Mở két thủ công còn chờ triển khai. |
 
 ## 9. Quy ước phát triển
 
@@ -306,5 +317,5 @@ Tất cả cần header `Authorization: Bearer <token>` trừ đăng nhập. Fil
 - Quản lý rạp / khu vực đăng nhập được trên mọi máy chạy app (dữ liệu vẫn giới hạn theo tài khoản).
 - Chưa có màn hình quản lý nhân sự, bảng giá, danh mục sản phẩm — dữ liệu sửa trực tiếp trong database.
 - Máy in, máy quét, két tiền đang mô phỏng; in vé qua máy in Windows (có thể chọn Microsoft Print to PDF).
-- Chưa có unit test cho nghiệp vụ; project `CinemaPOS.Tests` mới có khung.
-- Còn lại theo spec: lấy vé / đổi bắp nước online, tra QR, Reprint, Refund có duyệt, Cash Drawer Open, AuditLogs.
+- Chạy `dotnet test CinemaPOS.Tests` để kiểm tra lấy vé, đổi F&B, tra mã và nhật ký in lại trên SQLite.
+- Còn lại trong nhóm nghiệp vụ quầy gồm Refund có duyệt, Cash Drawer Open và nhật ký cho các thao tác này.

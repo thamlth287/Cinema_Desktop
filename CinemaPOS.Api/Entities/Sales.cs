@@ -12,8 +12,8 @@ public class Order {
     public string OrderCode { get; set; } = "";
     public Guid IdempotencyKey { get; set; }            // UNIQUE: gửi lại cùng key → trả đơn cũ, không tạo mới
     public int CinemaId { get; set; }
-    public int TerminalId { get; set; }
-    public int EmployeeId { get; set; }
+    public int? TerminalId { get; set; }
+    public int? EmployeeId { get; set; }
     public DateOnly BusinessDate { get; set; }          // ngày nghiệp vụ 06:00 → 05:59 hôm sau
     public string Status { get; set; } = OrderStatus.Paid;
     public decimal GrossAmount { get; set; }
@@ -62,6 +62,7 @@ public class Ticket {
     public string TicketCode { get; set; } = "";        // in trên vé, dùng làm QR
     public decimal Price { get; set; }
     public string Status { get; set; } = TicketStatus.Valid;
+    public DateTime? CheckedInAtUtc { get; set; }
     public DateTime? PrintedAtUtc { get; set; }
     public OrderItem? OrderItem { get; set; }
     public List<TicketSeat> Seats { get; set; } = new();

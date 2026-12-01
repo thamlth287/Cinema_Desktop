@@ -24,6 +24,17 @@ public class ProductService(AppDbContext db)
             AvailableOf(p, stock))).ToList();
     }
 
+    public static void AddStockRequirements(Dictionary<int, int> need, Product product, int quantity)
+    {
+        if (product.IsCombo)
+        {
+            foreach (var item in product.ComboItems)
+                need[item.ProductId] = need.GetValueOrDefault(item.ProductId) + quantity * item.Quantity;
+        }
+        else
+            need[product.Id] = need.GetValueOrDefault(product.Id) + quantity;
+    }
+
     // Combo: số combo ráp được = min(tồn thành phần / số lượng cần)
     public static int AvailableOf(Product p, IReadOnlyDictionary<int, int> stock)
     {

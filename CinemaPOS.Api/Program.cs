@@ -46,6 +46,7 @@ builder.Services.AddScoped<SeatHoldService>();
 builder.Services.AddScoped<PricingService>();
 builder.Services.AddScoped<ProductService>();
 builder.Services.AddScoped<CheckoutService>();
+builder.Services.AddScoped<PickupService>();
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<BenefitService>();
 builder.Services.AddHostedService<ReleaseExpiredHoldsJob>();
@@ -57,6 +58,7 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await SeedData.InitializeAsync(db);
+    if (app.Environment.IsDevelopment()) await DemoOnlineBooking.SeedAsync(db);
 }
 
 // Configure the HTTP request pipeline.

@@ -22,6 +22,41 @@ namespace CinemaPOS.Api.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("CinemaPOS.Api.Entities.AuditLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int>("CinemaId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TerminalId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CinemaId", "OrderId", "CreatedAtUtc");
+
+                    b.ToTable("AuditLogs");
+                });
+
             modelBuilder.Entity("CinemaPOS.Api.Entities.BenefitCode", b =>
                 {
                     b.Property<int>("Id")
@@ -380,6 +415,30 @@ namespace CinemaPOS.Api.Migrations
                     b.ToTable("Movies");
                 });
 
+            modelBuilder.Entity("CinemaPOS.Api.Entities.OnlineBooking", b =>
+                {
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("BookingCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime?>("ProductsCollectedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("TicketsCollectedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("OrderId");
+
+                    b.HasIndex("BookingCode")
+                        .IsUnique();
+
+                    b.ToTable("OnlineBookings");
+                });
+
             modelBuilder.Entity("CinemaPOS.Api.Entities.Order", b =>
                 {
                     b.Property<int>("Id")
@@ -404,7 +463,7 @@ namespace CinemaPOS.Api.Migrations
                         .HasPrecision(18)
                         .HasColumnType("decimal(18,0)");
 
-                    b.Property<int>("EmployeeId")
+                    b.Property<int?>("EmployeeId")
                         .HasColumnType("int");
 
                     b.Property<decimal>("GrossAmount")
@@ -433,7 +492,7 @@ namespace CinemaPOS.Api.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int>("TerminalId")
+                    b.Property<int?>("TerminalId")
                         .HasColumnType("int");
 
                     b.Property<decimal>("TicketAmount")
@@ -875,6 +934,9 @@ namespace CinemaPOS.Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("CheckedInAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("OrderId")
                         .HasColumnType("int");
 
@@ -1057,6 +1119,17 @@ namespace CinemaPOS.Api.Migrations
                     b.Navigation("Cinema");
 
                     b.Navigation("Region");
+                });
+
+            modelBuilder.Entity("CinemaPOS.Api.Entities.OnlineBooking", b =>
+                {
+                    b.HasOne("CinemaPOS.Api.Entities.Order", "Order")
+                        .WithOne()
+                        .HasForeignKey("CinemaPOS.Api.Entities.OnlineBooking", "OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Order");
                 });
 
             modelBuilder.Entity("CinemaPOS.Api.Entities.OrderItem", b =>

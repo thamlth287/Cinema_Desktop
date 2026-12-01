@@ -4,20 +4,39 @@ using CinemaPOS.Shared.Dtos;
 
 namespace CinemaPOS.Desktop.Views;
 
-// Xem trước vé + hóa đơn; có thể in ra máy in hoặc "Microsoft Print to PDF"
 public partial class ReceiptWindow : Window
 {
-    public ReceiptWindow(CheckoutResultDto result)
+    private readonly Func<Task>? _authorizePrint;
+    public bool IsReprint { get; }
+
+    public ReceiptWindow(CheckoutResultDto result, Func<Task>? authorizePrint = null, bool isReprint = false)
     {
+        _authorizePrint = authorizePrint;
+        IsReprint = isReprint;
         InitializeComponent();
         DataContext = result;
     }
 
-    private void Print_Click(object sender, RoutedEventArgs e)
+    private async void Print_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new PrintDialog();
-        if (dlg.ShowDialog() == true)
-            dlg.PrintVisual(PrintArea, $"Don {((CheckoutResultDto)DataContext).OrderCode}");
+        bool authorized = false;
+        try
+        {
+            var dlg = new PrintDialog();
+            if (dlg.ShowDialog() != true) return;
+            IsEnabled = false;
+            if (_authorizePrint is not null) await _authorizePrint();
+            authorized = true;
+            PrintButton.IsEnabled = false;
+            dlg.PrintVisual(PrintArea, $"{(IsReprint ? "REPRINT " : "")}Đơn {((CheckoutResultDto)DataContext).OrderCode}");
+            DialogResult = true;
+        }
+        catch (Exception ex)
+        {
+            var hint = authorized ? "Nếu máy in chưa in vé, dùng Reprint để in lại." : "Tra lại mã trước khi thử lại.";
+            MessageBox.Show(this, $"{ex.Message}\n{hint}", "In vé");
+        }
+        finally { IsEnabled = true; }
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();

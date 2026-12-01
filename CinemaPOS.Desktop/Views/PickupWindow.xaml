@@ -1,0 +1,18 @@
+<Window x:Class="CinemaPOS.Desktop.Views.PickupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="530" Height="500" MinWidth="420" MinHeight="350" FontSize="15"
+        WindowStartupLocation="CenterOwner" FocusManager.FocusedElement="{Binding ElementName=Code}">
+    <DockPanel Margin="18">
+        <TextBlock DockPanel.Dock="Top" Text="Quét QR hoặc nhập mã đặt chỗ, mã đơn, mã vé" Margin="0,0,0,6"/>
+        <DockPanel DockPanel.Dock="Top">
+            <Button x:Name="Search" DockPanel.Dock="Right" Content="Tra cứu" IsDefault="True" Click="Search_Click" Padding="12,4"/>
+            <TextBox x:Name="Code" TextChanged="Code_Changed" Margin="0,0,8,0" VerticalContentAlignment="Center" MaxLength="100"/>
+        </DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button x:Name="Confirm" IsEnabled="False" Click="Confirm_Click" Padding="14,6"/>
+            <Button Content="Đóng" IsCancel="True" Margin="8,0,0,0" Padding="14,6"/>
+        </StackPanel>
+        <ScrollViewer Margin="0,12,0,0"><TextBlock x:Name="Details" TextWrapping="Wrap" LineHeight="23"/></ScrollViewer>
+    </DockPanel>
+</Window>

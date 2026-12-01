@@ -103,10 +103,7 @@ public class CheckoutService(AppDbContext db, PricingService pricing, BenefitSer
                 Kind = OrderItemKind.Product, Description = p.Name, ProductId = p.Id,
                 Quantity = line.Quantity, UnitPrice = p.Price, LineTotal = p.Price * line.Quantity,
             });
-            if (p.IsCombo)
-                foreach (var ci in p.ComboItems) need[ci.ProductId] = need.GetValueOrDefault(ci.ProductId) + ci.Quantity * line.Quantity;
-            else
-                need[p.Id] = need.GetValueOrDefault(p.Id) + line.Quantity;
+            ProductService.AddStockRequirements(need, p, line.Quantity);
         }
 
         // 4. Thành viên (tích điểm sau khi Paid)
@@ -270,11 +267,11 @@ public class CheckoutService(AppDbContext db, PricingService pricing, BenefitSer
         return o is null ? null : await ToResultAsync(o);
     }
 
-    private async Task<CheckoutResultDto> ToResultAsync(Order o)
+    internal async Task<CheckoutResultDto> ToResultAsync(Order o)
     {
         var cinema = await db.Cinemas.FindAsync(o.CinemaId);
-        var terminal = await db.PosTerminals.FindAsync(o.TerminalId);
-        var emp = await db.Employees.FindAsync(o.EmployeeId);
+        var terminal = o.TerminalId is int tid ? await db.PosTerminals.FindAsync(tid) : null;
+        var emp = o.EmployeeId is int eid ? await db.Employees.FindAsync(eid) : null;
 
         var showtimeIds = o.Tickets.Select(t => t.ShowtimeId).Distinct().ToList();
         var shows = await db.Showtimes.Include(s => s.Movie).Include(s => s.Room)
@@ -300,7 +297,7 @@ public class CheckoutService(AppDbContext db, PricingService pricing, BenefitSer
             : null;
         return new CheckoutResultDto(
             o.Id, o.OrderCode, o.CreatedAtUtc + SeedData.VnOffset,
-            cinema?.Name ?? "", terminal?.Code ?? "", emp?.FullName ?? "",
+            cinema?.Name ?? "", terminal?.Code ?? "Online", emp?.FullName ?? "—",
             o.GrossAmount, o.DiscountAmount, o.NetAmount,
             cash.Sum(p => p.CashReceived ?? 0), cash.Sum(p => p.ChangeAmount ?? 0),
             tickets,

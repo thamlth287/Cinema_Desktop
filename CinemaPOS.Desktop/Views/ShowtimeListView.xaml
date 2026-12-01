@@ -54,6 +54,8 @@
                             <RadioButton Style="{StaticResource ModeButton}" GroupName="mode" Content="Theo phòng"
                                          Command="{Binding SetViewModeCommand}" CommandParameter="Room"/>
                         </UniformGrid>
+                        <Button DockPanel.Dock="Top" Content="Ticket · Lấy vé online" Height="36" Margin="0,0,0,6"
+                                Command="{Binding OpenPickupCommand}" CommandParameter="Tickets"/>
                         <Button DockPanel.Dock="Bottom" Content="Tải lại" Height="36" Margin="0,8,0,0" Command="{Binding LoadCommand}"/>
                         <Border DockPanel.Dock="Bottom" Background="#FEF2F2" BorderBrush="#FCA5A5" BorderThickness="1" Padding="8" Margin="0,8,0,0"
                                 Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">
@@ -245,6 +247,8 @@
                 <!-- ================= TAB CON: bắp nước (POS-12 → POS-14) ================= -->
                 <TabItem Header="CON  ·  Bắp nước">
                     <DockPanel Margin="12" DataContext="{Binding Con}">
+                        <Button DockPanel.Dock="Top" Content="Ticket · Đổi bắp nước online" Height="36" Margin="0,0,0,6"
+                                Command="{Binding DataContext.OpenPickupCommand, ElementName=Root}" CommandParameter="Products"/>
                         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                             <TextBox DockPanel.Dock="Right" Width="240" Height="36" VerticalContentAlignment="Center" Padding="8,0"
                                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
@@ -405,11 +409,17 @@
 
         <!-- Thanh trạng thái -->
         <Border Grid.Row="1" Grid.ColumnSpan="2" Background="#F3F4F6">
-            <StackPanel Orientation="Horizontal" Margin="16,0" VerticalAlignment="Center">
+            <DockPanel Margin="12,0" LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Tra QR" Padding="14,2" Command="{Binding OpenPickupCommand}" CommandParameter="Lookup"/>
+                    <Button Content="Reprint · In lại" Padding="14,2" Margin="6,0,0,0" Command="{Binding OpenPickupCommand}" CommandParameter="Reprint"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="{Binding StatusText}" Foreground="#374151"/>
                 <TextBlock Text="  Đang tải…" Foreground="#2563EB"
                            Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}"/>
             </StackPanel>
+            </DockPanel>
         </Border>
     </Grid>
 </UserControl>
