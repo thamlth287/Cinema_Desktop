@@ -1,0 +1,7 @@
+﻿<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="CinemaProject" type="CompoundRunConfigurationType">
+    <toRun name="CinemaPOS.Api: http" type="LaunchSettings" />
+    <toRun name="CinemaPOS.Desktop" type="DotNetProject" />
+    <method v="2" />
+  </configuration>
+</component>
