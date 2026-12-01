@@ -109,24 +109,48 @@ public class ManageController(AppDbContext db, ReportService reports) : Controll
             .Select(s => new ManagerShowtimeDto(s.Id, s.Movie.Title, s.Movie.Format, s.Room.Name,
                 s.StartAt + off, s.EndAt + off,
                 db.TicketSeats.Count(t => t.ShowtimeId == s.Id && t.IsActive),
-                s.Room.Seats.Count))
+                s.Room.Seats.Count, s.MovieId, s.RoomId))
             .ToListAsync();
     }
 
     [HttpPost("showtimes")]
-    public async Task<IActionResult> CreateShowtime(CreateShowtimeRequest req)
+    public Task<IActionResult> CreateShowtime(CreateShowtimeRequest req) => SaveShowtimeAsync(null, req);
+
+    [HttpPut("showtimes/{id:int}")]
+    public Task<IActionResult> UpdateShowtime(int id, CreateShowtimeRequest req) => SaveShowtimeAsync(id, req);
+
+    private async Task<IActionResult> SaveShowtimeAsync(int? id, CreateShowtimeRequest req)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        // Tuần tự hóa thay đổi lịch trong rạp, kể cả khi hai quản lý cùng chuyển suất giữa các phòng.
+        await db.Cinemas.FromSqlInterpolated($"SELECT * FROM Cinemas WITH (UPDLOCK, HOLDLOCK) WHERE Id = {CinemaId}")
+            .AsNoTracking().SingleAsync();
+        var showtime = new Showtime { CinemaId = CinemaId };
+        if (id is int showtimeId)
+        {
+            var existing = await SeatHoldService.LockShowtimeAsync(db, showtimeId, CinemaId);
+            if (existing is null) return NotFound(new ApiError("Suất chiếu không tồn tại."));
+            if (existing.StartAt <= DateTime.UtcNow
+                || await db.TicketSeats.AnyAsync(t => t.ShowtimeId == showtimeId)
+                || await db.SeatHolds.AnyAsync(h => h.ShowtimeId == showtimeId && h.ExpiresAtUtc > DateTime.UtcNow))
+                return Conflict(new ApiError("Suất đã bắt đầu, đã bán vé hoặc còn ghế đang giữ."));
+            showtime = existing;
+            db.Attach(showtime);
+        }
+
         var movie = await db.Movies.FindAsync(req.MovieId);
         var room = await db.Rooms.FirstOrDefaultAsync(r => r.Id == req.RoomId && r.CinemaId == CinemaId);
         if (movie is null || room is null) return BadRequest(new ApiError("Phim hoặc phòng không hợp lệ."));
 
+        if (req.StartAtLocal.Year < 2000 || req.StartAtLocal.Year >= 9999)
+            return BadRequest(new ApiError("Ngày giờ chiếu không hợp lệ."));
         var startUtc = DateTime.SpecifyKind(req.StartAtLocal - SeedData.VnOffset, DateTimeKind.Utc);
-        if (startUtc < DateTime.UtcNow) return BadRequest(new ApiError("Không tạo suất chiếu trong quá khứ."));
+        if (startUtc <= DateTime.UtcNow) return BadRequest(new ApiError("Giờ chiếu phải ở trong tương lai."));
         var endUtc = startUtc.AddMinutes(movie.DurationMinutes);
 
         // Không trùng giờ với suất khác trong cùng phòng, tính cả thời gian vệ sinh
         var conflict = await db.Showtimes.Include(s => s.Movie)
-            .Where(s => s.RoomId == room.Id
+            .Where(s => s.RoomId == room.Id && (id == null || s.Id != id)
                         && s.StartAt < endUtc.AddMinutes(CleaningMinutes)
                         && startUtc < s.EndAt.AddMinutes(CleaningMinutes))
             .OrderBy(s => s.StartAt).FirstOrDefaultAsync();
@@ -135,7 +159,43 @@ public class ManageController(AppDbContext db, ReportService reports) : Controll
                 $"Trùng với suất {conflict.Movie.Title} {(conflict.StartAt + SeedData.VnOffset):HH:mm}–{(conflict.EndAt + SeedData.VnOffset):HH:mm} " +
                 $"tại {room.Name} (cần cách nhau {CleaningMinutes} phút vệ sinh)."));
 
-        db.Showtimes.Add(new Showtime { CinemaId = CinemaId, MovieId = movie.Id, RoomId = room.Id, StartAt = startUtc, EndAt = endUtc });
+        showtime.MovieId = movie.Id;
+        showtime.RoomId = room.Id;
+        showtime.StartAt = startUtc;
+        showtime.EndAt = endUtc;
+        if (id is null) db.Showtimes.Add(showtime);
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return NoContent();
+    }
+
+    [HttpPost("movies")]
+    public Task<IActionResult> CreateMovie(SaveMovieRequest req) => SaveMovieAsync(null, req);
+
+    [HttpPut("movies/{id:int}")]
+    public Task<IActionResult> UpdateMovie(int id, SaveMovieRequest req) => SaveMovieAsync(id, req);
+
+    private async Task<IActionResult> SaveMovieAsync(int? id, SaveMovieRequest req)
+    {
+        var title = req.Title.Trim();
+        var format = req.Format.Trim().ToUpperInvariant();
+        var rating = req.AgeRating.Trim().ToUpperInvariant();
+        var genre = req.Genre?.Trim() ?? "";
+        var description = req.Description?.Trim() ?? "";
+        if (title.Length is < 1 or > 200 || req.DurationMinutes is < 1 or > 600
+            || format.Length is < 1 or > 30 || rating.Length is < 1 or > 12
+            || genre.Length > 100 || description.Length > 4000)
+            return BadRequest(new ApiError("Kiểm tra tên, thời lượng (1–600 phút), định dạng, phân loại, thể loại và mô tả phim."));
+
+        var movie = id is int movieId ? await db.Movies.FindAsync(movieId) : new Movie();
+        if (movie is null) return NotFound(new ApiError("Phim không tồn tại."));
+        movie.Title = title;
+        movie.DurationMinutes = req.DurationMinutes;
+        movie.Format = format;
+        movie.AgeRating = rating;
+        movie.Genre = genre;
+        movie.Description = description;
+        if (id is null) db.Movies.Add(movie);
         await db.SaveChangesAsync();
         return NoContent();
     }
@@ -144,12 +204,14 @@ public class ManageController(AppDbContext db, ReportService reports) : Controll
     [HttpDelete("showtimes/{id:int}")]
     public async Task<IActionResult> DeleteShowtime(int id)
     {
-        var st = await db.Showtimes.FirstOrDefaultAsync(s => s.Id == id && s.CinemaId == CinemaId);
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var st = await SeatHoldService.LockShowtimeAsync(db, id, CinemaId);
         if (st is null) return NotFound(new ApiError("Suất chiếu không tồn tại."));
         if (await db.TicketSeats.AnyAsync(t => t.ShowtimeId == id) || await db.SeatHolds.AnyAsync(h => h.ShowtimeId == id))
             return Conflict(new ApiError("Suất đã có vé bán hoặc ghế đang giữ, không thể xóa."));
         db.Showtimes.Remove(st);
         await db.SaveChangesAsync();
+        await transaction.CommitAsync();
         return NoContent();
     }
 }

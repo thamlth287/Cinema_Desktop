@@ -1,4 +1,5 @@
 <UserControl x:Class="CinemaPOS.Desktop.Views.ManagerView"
+             xmlns:views="clr-namespace:CinemaPOS.Desktop.Views"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Resources>
@@ -121,6 +122,7 @@
                                 <TextBlock Style="{StaticResource TileValue}" Foreground="#B91C1C" Text="{Binding Dashboard.TerminalsLocked}"/></StackPanel>
                             </Border>
                         </UniformGrid>
+                        <views:AnalystPanel DataContext="{Binding Analyst}"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -131,22 +133,26 @@
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
                         <TextBlock Text="Ngày:" VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <DatePicker SelectedDate="{Binding ShowtimeDate}" Width="160" Height="34"/>
+                        <Button Content="Sửa suất đang chọn" Padding="12,0" Margin="16,0,0,0" Command="{Binding EditShowtimeCommand}"/>
                         <Button Content="Xóa suất đang chọn" Padding="12,0" Margin="16,0,0,0" Command="{Binding DeleteShowtimeCommand}"/>
                     </StackPanel>
 
                     <!-- Form tạo suất -->
                     <Border DockPanel.Dock="Top" Background="White" BorderBrush="#E5E7EB" BorderThickness="1" Padding="12" Margin="0,0,0,12">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Tạo suất mới:" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                            <ComboBox ItemsSource="{Binding Movies}" SelectedItem="{Binding NewMovie}" DisplayMemberPath="Title" Width="240" Height="34"/>
-                            <ComboBox ItemsSource="{Binding Rooms}" SelectedItem="{Binding NewRoom}" DisplayMemberPath="Name" Width="120" Height="34" Margin="8,0"/>
-                            <TextBlock Text="Giờ:" VerticalAlignment="Center" Margin="4,0"/>
-                            <TextBox Text="{Binding NewTime, UpdateSourceTrigger=PropertyChanged}" Width="70" Height="34" VerticalContentAlignment="Center"/>
-                            <Button Content="Tạo suất" Padding="16,0" Margin="8,0,0,0" FontWeight="Bold" Command="{Binding CreateShowtimeCommand}"/>
+                        <StackPanel>
+                            <TextBlock Text="{Binding ShowtimeFormTitle}" FontWeight="Bold" Margin="0,0,0,8"/>
+                            <WrapPanel>
+                                <ComboBox AutomationProperties.Name="Phim" ItemsSource="{Binding Movies}" SelectedItem="{Binding NewMovie}" DisplayMemberPath="Title" Width="210" Height="34"/>
+                                <ComboBox AutomationProperties.Name="Phòng" ItemsSource="{Binding Rooms}" SelectedItem="{Binding NewRoom}" DisplayMemberPath="Name" Width="115" Height="34" Margin="8,0"/>
+                                <DatePicker AutomationProperties.Name="Ngày chiếu" SelectedDate="{Binding EditDate}" Width="135" Height="34"/>
+                                <TextBox AutomationProperties.Name="Giờ chiếu (HH:mm)" Text="{Binding NewTime, UpdateSourceTrigger=PropertyChanged}" Width="70" Height="34" Margin="8,0" VerticalContentAlignment="Center"/>
+                                <Button Content="Lưu suất" Height="34" Padding="12,0" FontWeight="Bold" Command="{Binding SaveShowtimeCommand}"/>
+                                <Button Content="Suất mới" Height="34" Padding="12,0" Margin="8,0" Command="{Binding NewShowtimeCommand}"/>
+                            </WrapPanel>
                         </StackPanel>
                     </Border>
                     <TextBlock DockPanel.Dock="Bottom" Foreground="#6B7280" FontSize="13" Margin="0,8,0,0"
-                               Text="Hệ thống chặn suất trùng giờ trong cùng phòng (cách nhau tối thiểu 15 phút vệ sinh). Suất đã bán vé không xóa được."/>
+                               TextWrapping="Wrap" Text="Các suất cùng phòng cần cách nhau ít nhất 15 phút. Chỉ sửa được suất chưa bắt đầu, chưa bán vé và không còn ghế đang giữ."/>
 
                     <DataGrid ItemsSource="{Binding Showtimes}" SelectedItem="{Binding SelectedShowtime}"
                               AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" RowHeight="32">
@@ -163,6 +169,44 @@
                 </DockPanel>
             </TabItem>
 
+            <TabItem Header="Phim">
+                <Grid Margin="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="3*"/>
+                        <ColumnDefinition Width="2*"/>
+                    </Grid.ColumnDefinitions>
+                    <DataGrid ItemsSource="{Binding Movies}" SelectedItem="{Binding SelectedMovie}"
+                              SelectionMode="Single" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Tên phim" Binding="{Binding Title}" Width="*"/>
+                            <DataGridTextColumn Header="Thể loại" Binding="{Binding Genre}" Width="*"/>
+                            <DataGridTextColumn Header="Phút" Binding="{Binding DurationMinutes}" Width="65"/>
+                            <DataGridTextColumn Header="Định dạng" Binding="{Binding Format}" Width="90"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <ScrollViewer Grid.Column="1" Margin="16,0,0,0" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <Button Content="Phim mới" HorizontalAlignment="Left" Height="34" Padding="12,0" Command="{Binding NewMovieFormCommand}"/>
+                            <Label Content="Tên phim" Target="{Binding ElementName=FilmTitle}"/>
+                            <TextBox x:Name="FilmTitle" Text="{Binding MovieTitle}" MaxLength="200" MinHeight="30"/>
+                            <Label Content="Thời lượng (phút)" Target="{Binding ElementName=FilmDuration}"/>
+                            <TextBox x:Name="FilmDuration" Text="{Binding MovieDuration}" MaxLength="3" MinHeight="30"/>
+                            <Label Content="Định dạng" Target="{Binding ElementName=FilmFormat}"/>
+                            <TextBox x:Name="FilmFormat" Text="{Binding MovieFormat}" MaxLength="30" MinHeight="30"/>
+                            <Label Content="Phân loại độ tuổi" Target="{Binding ElementName=FilmRating}"/>
+                            <TextBox x:Name="FilmRating" Text="{Binding MovieRating}" MaxLength="12" MinHeight="30"/>
+                            <Label Content="Thể loại" Target="{Binding ElementName=FilmGenre}"/>
+                            <TextBox x:Name="FilmGenre" Text="{Binding MovieGenre}" MaxLength="100" MinHeight="30"/>
+                            <Label Content="Mô tả" Target="{Binding ElementName=FilmDescription}"/>
+                            <TextBox x:Name="FilmDescription" Text="{Binding MovieDescription}" MaxLength="4000" Height="100"
+                                     TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
+                            <Button Content="Lưu phim" HorizontalAlignment="Left" Height="34" Padding="12,0"
+                                    Margin="0,12,0,0" Command="{Binding SaveMovieCommand}"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
             <!-- ================= MGR-05 MÁY POS ================= -->
             <TabItem Header="Máy POS">
                 <DockPanel Margin="16">
@@ -173,6 +217,15 @@
                         <TextBlock Text="  Tự cập nhật mỗi 10 giây. Offline = quá 60 giây không nhận heartbeat."
                                    VerticalAlignment="Center" Foreground="#6B7280" FontSize="13"/>
                     </StackPanel>
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <Label Content="Mã máy" Target="{Binding ElementName=NewTerminalCode}"/>
+                        <TextBox x:Name="NewTerminalCode" Text="{Binding TerminalCode}" MaxLength="32" Width="100" Height="34"/>
+                        <Label Content="Tên máy" Target="{Binding ElementName=NewTerminalName}"/>
+                        <TextBox x:Name="NewTerminalName" Text="{Binding TerminalName}" MaxLength="100" Width="150" Height="34"/>
+                        <Label Content="Quầy" Target="{Binding ElementName=NewTerminalCounter}"/>
+                        <TextBox x:Name="NewTerminalCounter" Text="{Binding TerminalCounter}" MaxLength="100" Width="140" Height="34"/>
+                        <Button Content="Đăng ký máy" Command="{Binding RegisterTerminalCommand}" Height="34" Padding="12,0" Margin="8,0"/>
+                    </WrapPanel>
                     <DataGrid ItemsSource="{Binding Terminals}" SelectedItem="{Binding SelectedTerminal}"
                               AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" RowHeight="34">
                         <DataGrid.RowStyle>
@@ -194,6 +247,74 @@
                             <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="110"/>
                             <DataGridTextColumn Header="Nhân viên đang dùng" Binding="{Binding CurrentEmployee}" Width="*"/>
                             <DataGridTextColumn Header="Kết nối cuối" Binding="{Binding LastSeenLocal, StringFormat=HH:mm:ss dd/MM}" Width="150"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Quyền POS">
+                <DockPanel Margin="16">
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <WrapPanel Margin="0,0,0,8">
+                            <Label Content="Máy POS" Target="{Binding ElementName=GrantTerminal}"/>
+                            <ComboBox x:Name="GrantTerminal" ItemsSource="{Binding Terminals}" SelectedItem="{Binding SelectedTerminal}"
+                                      DisplayMemberPath="Code" Width="140" Height="34"/>
+                            <Button Content="Tải danh sách quyền" Command="{Binding LoadTerminalAccessCommand}" Height="34" Padding="12,0" Margin="8,0"/>
+                        </WrapPanel>
+                        <WrapPanel Margin="0,0,0,8">
+                            <CheckBox Content="Cấp theo ca" IsChecked="{Binding GrantAsShift}" VerticalAlignment="Center"/>
+                            <Label Content="Nhân viên" Target="{Binding ElementName=GrantEmployee}"/>
+                            <ComboBox x:Name="GrantEmployee" ItemsSource="{Binding TerminalStaff}" SelectedItem="{Binding SelectedTerminalStaff}"
+                                      DisplayMemberPath="FullName" Width="170" Height="34"/>
+                            <Button Content="Chọn" Command="{Binding AddTerminalEmployeeCommand}" Height="34" Padding="12,0" Margin="8,0"/>
+                            <Label Content="Mã nhân viên" Target="{Binding ElementName=GrantEmployeeCodes}"/>
+                            <TextBox x:Name="GrantEmployeeCodes" Text="{Binding EmployeeCodes}" Width="210" Height="34"/>
+                        </WrapPanel>
+                        <WrapPanel>
+                            <Label Content="Bắt đầu" Target="{Binding ElementName=GrantStart}"/>
+                            <TextBox x:Name="GrantStart" Text="{Binding GrantFrom}" Width="145" Height="34"/>
+                            <Label Content="Kết thúc" Target="{Binding ElementName=GrantEnd}"/>
+                            <TextBox x:Name="GrantEnd" Text="{Binding GrantTo}" Width="145" Height="34"/>
+                            <Button Content="Cấp quyền" Command="{Binding GrantTerminalAccessCommand}" Height="34" Padding="12,0" Margin="8,0"/>
+                        </WrapPanel>
+                        <TextBlock Text="Giờ Việt Nam (yyyy-MM-dd HH:mm). Với ca, nhập các mã nhân viên cách nhau bằng dấu phẩy."
+                                   TextWrapping="Wrap" Foreground="#6B7280" Margin="0,6,0,8"/>
+                        <WrapPanel>
+                            <TextBlock Text="{Binding GrantListTitle}" VerticalAlignment="Center" FontWeight="Bold"/>
+                            <Button Content="Thu hồi dòng đang chọn" Command="{Binding RevokeTerminalGrantCommand}" Height="34" Padding="12,0" Margin="8,0"/>
+                            <Button Content="Thu hồi cả ca" Command="{Binding RevokeTerminalShiftCommand}" Height="34" Padding="12,0"/>
+                        </WrapPanel>
+                    </StackPanel>
+                    <DataGrid ItemsSource="{Binding TerminalGrants}" SelectedItem="{Binding SelectedGrant}"
+                              AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" HeadersVisibility="Column" RowHeight="34">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Mã NV" Binding="{Binding EmployeeCode}" Width="75"/>
+                            <DataGridTextColumn Header="Nhân viên" Binding="{Binding EmployeeName}" Width="*"/>
+                            <DataGridTextColumn Header="Bắt đầu" Binding="{Binding ValidFromLocal, StringFormat=HH:mm dd/MM/yyyy}" Width="135"/>
+                            <DataGridTextColumn Header="Kết thúc" Binding="{Binding ValidToLocal, StringFormat=HH:mm dd/MM/yyyy}" Width="135"/>
+                            <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="120"/>
+                            <DataGridTextColumn Header="Mã ca" Binding="{Binding ShiftId, TargetNullValue=Cá nhân}" Width="230"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Duyệt đánh giá">
+                <DockPanel Margin="12">
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <Button Content="Tải danh sách" Command="{Binding LoadReviewsCommand}"/>
+                        <Button Content="Duyệt công khai" Command="{Binding DecideReviewCommand}" CommandParameter="Publish"/>
+                        <Button Content="Duyệt có spoiler" Command="{Binding DecideReviewCommand}" CommandParameter="Spoiler"/>
+                        <Button Content="Ẩn" Command="{Binding DecideReviewCommand}" CommandParameter="Hide"/>
+                        <Button Content="Làm mới tóm tắt phim" Command="{Binding RefreshSummaryCommand}"/>
+                    </WrapPanel>
+                    <TextBlock DockPanel.Dock="Bottom" Text="{Binding SelectedReview.Content}" TextWrapping="Wrap" Margin="0,10"/>
+                    <DataGrid ItemsSource="{Binding ReviewRows}" SelectedItem="{Binding SelectedReview}" IsReadOnly="True" AutoGenerateColumns="False">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Phim" Binding="{Binding Movie}" Width="*"/>
+                            <DataGridTextColumn Header="Sao" Binding="{Binding Rating}"/>
+                            <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}"/>
+                            <DataGridCheckBoxColumn Header="Spoiler" Binding="{Binding IsSpoiler}"/>
+                            <DataGridCheckBoxColumn Header="Độc hại" Binding="{Binding IsToxic}"/>
+                            <DataGridTextColumn Header="Lý do AI" Binding="{Binding AiReason}" Width="*"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>

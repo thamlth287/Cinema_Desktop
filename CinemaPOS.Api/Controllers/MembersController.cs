@@ -29,6 +29,7 @@ public class MembersController(AppDbContext db) : ControllerBase
 
     // POST /api/members/quick — Quick Membership: tên + SĐT, kiểm tra trùng, tạo mã nhanh (mục 3.7 spec)
     [HttpPost("quick")]
+    [TerminalActive]
     [Authorize(Roles = Roles.Staff)]
     public async Task<ActionResult<MemberDto>> Quick(QuickMemberRequest req)
     {

@@ -29,6 +29,7 @@ internal static class DemoOnlineBooking
         const decimal ticketPrice = 75000; // Giá đã trả trên đơn mẫu
         var order = new Order
         {
+            Channel = "WEB",
             OrderCode = "WEB-HN01-01", IdempotencyKey = Guid.NewGuid(), CinemaId = cinemaId.Value,
             BusinessDate = CheckoutService.BusinessDateOf(now), CreatedAtUtc = now,
             TicketAmount = ticketPrice, ProductAmount = combo.Price,

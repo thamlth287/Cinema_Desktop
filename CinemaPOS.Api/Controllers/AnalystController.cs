@@ -1,0 +1,53 @@
+using System.Diagnostics;
+using System.Text.Json;
+using CinemaPOS.Api.Auth;
+using CinemaPOS.Api.Data;
+using CinemaPOS.Api.Entities;
+using CinemaPOS.Api.Services;
+using CinemaPOS.Shared;
+using CinemaPOS.Shared.Dtos;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Data.SqlClient;
+
+namespace CinemaPOS.Api.Controllers;
+
+[ApiController, Route("api/analyst"), Authorize(Roles = Roles.CinemaManager + "," + Roles.RegionManager), EnableRateLimiting("Analyst")]
+public class AnalystController(AppDbContext db, TextToSqlService analyst) : ControllerBase
+{
+    [HttpPost]
+    public async Task<ActionResult<AnalystResult>> Ask(AnalystQuestion input, CancellationToken ct)
+    {
+        bool regional = User.IsInRole(Roles.RegionManager);
+        var scope = regional ? User.GetRegionId() : User.GetCinemaId();
+        if (scope is not > 0 || User.GetEmployeeId() is not int employee) return Forbid();
+        var question = input.Question?.Trim();
+        if (question is not { Length: > 0 and <= 600 }) return BadRequest(new { message = "Nhập câu hỏi từ 1 đến 600 ký tự." });
+        var timer = Stopwatch.StartNew();
+        var log = new AiQueryLog { EmployeeId = employee, ScopeId = scope.Value, Role = regional ? Roles.RegionManager : Roles.CinemaManager, NaturalPrompt = question };
+        db.AiQueryLogs.Add(log);
+        await db.SaveChangesAsync(ct);
+        try
+        {
+            var (plan, cinema) = await analyst.PlanAsync(question,scope.Value,regional,ct);
+            log.GeneratedSql = plan.Sql;
+            var result = await analyst.ReadAsync(plan,regional,scope.Value,cinema,ct);
+            log.GeneratedSql = result.Sql;
+            log.Status = "Success";
+            return Ok(result);
+        }
+        catch (AnalystDenied ex) { log.Status = "Denied"; return BadRequest(new { message = ex.Message }); }
+        catch (AnalystUnavailable ex) { log.Status = "Unavailable"; return StatusCode(503,new { message = ex.Message }); }
+        catch (Exception ex) when (ex is SqlException or HttpRequestException or JsonException or OperationCanceledException or InvalidOperationException or KeyNotFoundException or IndexOutOfRangeException)
+        {
+            log.Status = ex is OperationCanceledException ? "CancelledOrTimeout" : "Error";
+            return StatusCode(503,new { message = "Không thể hoàn tất phân tích. Hãy kiểm tra kết nối Gemini, SQL chỉ đọc hoặc thu hẹp câu hỏi." });
+        }
+        finally
+        {
+            log.DurationMs = (int)timer.ElapsedMilliseconds;
+            await db.SaveChangesAsync(CancellationToken.None);
+        }
+    }
+}

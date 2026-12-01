@@ -148,9 +148,28 @@ public class ApiClient
         GetAsync<CinemaDashboardDto>($"api/manage/dashboard?date={date:yyyy-MM-dd}");
 
     public Task<List<TerminalDto>> GetTerminalsAsync() => GetAsync<List<TerminalDto>>("api/manage/terminals");
+    public async Task<AnalystResult> AskAnalystAsync(string question)
+    {
+        using var response = await _http.PostAsJsonAsync("api/analyst", new AnalystQuestion(question));
+        await EnsureOkAsync(response, isLogin: false);
+        return (await response.Content.ReadFromJsonAsync<AnalystResult>())!;
+    }
+    public Task<List<ReviewRow>> GetReviewsAsync() => GetAsync<List<ReviewRow>>("api/manage/reviews");
+    public Task DecideReviewAsync(int id, ReviewDecision decision) => PostAsync($"api/manage/reviews/{id}", decision);
+    public Task RefreshSummaryAsync(int movieId) => PostAsync($"api/manage/reviews/summary/{movieId}", null);
 
     public Task LockTerminalAsync(int id) => PostAsync($"api/manage/terminals/{id}/lock", null);
     public Task UnlockTerminalAsync(int id) => PostAsync($"api/manage/terminals/{id}/unlock", null);
+    public Task RegisterTerminalAsync(RegisterTerminalRequest request) => PostAsync("api/manage/terminals", request);
+    public Task<List<TerminalStaffDto>> GetTerminalStaffAsync() => GetAsync<List<TerminalStaffDto>>("api/manage/terminals/staff");
+    public Task<List<TerminalGrantDto>> GetTerminalGrantsAsync(int id) =>
+        GetAsync<List<TerminalGrantDto>>($"api/manage/terminals/{id}/grants");
+    public Task GrantTerminalAccessAsync(int id, GrantTerminalAccessRequest request) =>
+        PostAsync($"api/manage/terminals/{id}/grants", request);
+    public Task RevokeTerminalGrantAsync(int id, int grantId) =>
+        PostAsync($"api/manage/terminals/{id}/grants/{grantId}/revoke", null);
+    public Task RevokeTerminalShiftAsync(int id, Guid shiftId) =>
+        PostAsync($"api/manage/terminals/{id}/shifts/{shiftId}/revoke", null);
 
     public Task<List<RoomDto>> GetRoomsAsync() => GetAsync<List<RoomDto>>("api/manage/rooms");
 
@@ -158,6 +177,9 @@ public class ApiClient
         GetAsync<List<ManagerShowtimeDto>>($"api/manage/showtimes?date={date:yyyy-MM-dd}");
 
     public Task CreateShowtimeAsync(CreateShowtimeRequest req) => PostAsync("api/manage/showtimes", req);
+    public Task UpdateShowtimeAsync(int id, CreateShowtimeRequest req) => PutAsync($"api/manage/showtimes/{id}", req);
+    public Task CreateMovieAsync(SaveMovieRequest req) => PostAsync("api/manage/movies", req);
+    public Task UpdateMovieAsync(int id, SaveMovieRequest req) => PutAsync($"api/manage/movies/{id}", req);
 
     public async Task DeleteShowtimeAsync(int id)
     {
@@ -172,6 +194,12 @@ public class ApiClient
     private async Task PostAsync(string url, object? body)
     {
         var resp = body is null ? await _http.PostAsync(url, null) : await _http.PostAsJsonAsync(url, body);
+        await EnsureOkAsync(resp, isLogin: false);
+    }
+
+    private async Task PutAsync(string url, object body)
+    {
+        using var resp = await _http.PutAsJsonAsync(url, body);
         await EnsureOkAsync(resp, isLogin: false);
     }
 

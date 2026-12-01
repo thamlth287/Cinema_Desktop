@@ -1,4 +1,5 @@
 <UserControl x:Class="CinemaPOS.Desktop.Views.RegionView"
+             xmlns:views="clr-namespace:CinemaPOS.Desktop.Views"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Resources>
@@ -94,6 +95,7 @@
             </DataGrid>
             <TextBlock Margin="0,12,0,0" Foreground="#6B7280" FontSize="13" TextWrapping="Wrap"
                        Text="Chỉ HN01 chạy POS thật. Các rạp gắn nhãn DỮ LIỆU DEMO dùng dữ liệu mẫu để minh họa báo cáo tổng hợp, không phải dữ liệu đồng bộ thực."/>
+            <views:AnalystPanel DataContext="{Binding Analyst}"/>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

@@ -1,0 +1,52 @@
+@page "/khach/tro-ly"
+@model CinemaPOS.Api.Pages.CustomerChatModel
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Trợ lý đặt vé · Bỏng Ngô Cinema</title>
+    <link rel="stylesheet" href="~/customer/portal.css" asp-append-version="true">
+</head>
+<body>
+<main class="shell chat">
+    <a class="back" asp-page="/CustomerPortal">← Danh sách phim</a>
+    <h1>Trợ lý đặt vé</h1>
+    @if (Model.Messages.Count == 0)
+    {
+        <p>Bạn có thể hỏi “Tối nay sau 19 giờ có suất nào còn hai ghế?”</p>
+    }
+    @foreach (var m in Model.Messages)
+    {
+        <article class="panel">
+            <p class="question"><strong>Bạn</strong> · @m.Question</p>
+            <p class="answer">@m.Answer</p>
+            <div class="actions">
+                @if (m.DraftKey.HasValue)
+                {
+                    <a class="button primary" asp-page="/CustomerCheckout" asp-route-showtimeId="@m.ShowtimeId" asp-route-draft="@m.DraftKey">Xem đơn và xác nhận</a>
+                }
+                @if (m.ShowtimeId.HasValue)
+                {
+                    <a class="button" asp-page="/CustomerSeats" asp-route-showtimeId="@m.ShowtimeId">Mở sơ đồ ghế</a>
+                }
+            </div>
+        </article>
+    }
+    @if (Model.Notice is not null) { <p class="error" role="alert">@Model.Notice <a asp-page="/CustomerPortal">Đặt vé thủ công</a></p> }
+    <form id="latest" method="post" class="panel">
+        <label for="question">Tin nhắn của bạn</label>
+        <input id="question" name="question" maxlength="600" required autocomplete="off" placeholder="Hỏi suất chiếu, giá vé hoặc chọn combo">
+        <button class="button primary" type="submit">Gửi</button>
+        <span role="status" aria-live="polite"></span>
+    </form>
+</main>
+<script>
+    document.querySelector('#latest').addEventListener('submit', event => {
+        event.currentTarget.querySelector('button').disabled = true;
+        event.currentTarget.querySelector('[role=status]').textContent = 'Đang tra cứu…';
+    });
+</script>
+</body>
+</html>

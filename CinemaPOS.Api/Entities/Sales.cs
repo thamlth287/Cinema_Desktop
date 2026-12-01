@@ -16,6 +16,7 @@ public class Order {
     public int? EmployeeId { get; set; }
     public DateOnly BusinessDate { get; set; }          // ngày nghiệp vụ 06:00 → 05:59 hôm sau
     public string Status { get; set; } = OrderStatus.Paid;
+    public string Channel { get; set; } = "POS";
     public decimal GrossAmount { get; set; }
     public decimal DiscountAmount { get; set; }
     public decimal NetAmount { get; set; }

@@ -18,11 +18,17 @@ public class Cinema {
 }
 
 public class Movie {
+    public long ReviewVersion { get; set; }
+    public string? ReviewSummaryJson { get; set; }
+    public int SummarizedReviewCount { get; set; }
+    public DateTime? SummaryGeneratedAtUtc { get; set; }
     public int Id { get; set; }
     public string Title { get; set; } = "";
     public int DurationMinutes { get; set; }
     public string Format { get; set; } = "2D";
     public string AgeRating { get; set; } = "P";
+    public string Genre { get; set; } = "";
+    public string Description { get; set; } = "";
 }
 
 public class Room {

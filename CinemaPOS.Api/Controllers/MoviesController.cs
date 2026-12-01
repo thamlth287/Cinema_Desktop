@@ -16,6 +16,6 @@ public class MoviesController(AppDbContext db) : ControllerBase
     public async Task<List<MovieDto>> GetAll() =>
         await db.Movies
             .OrderBy(m => m.Title)
-            .Select(m => new MovieDto(m.Id, m.Title, m.DurationMinutes, m.Format, m.AgeRating))
+            .Select(m => new MovieDto(m.Id, m.Title, m.DurationMinutes, m.Format, m.AgeRating, m.Genre, m.Description))
             .ToListAsync();
 }

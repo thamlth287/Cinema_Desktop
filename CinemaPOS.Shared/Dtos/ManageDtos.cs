@@ -9,6 +9,13 @@ public record TerminalDto(
     DateTime? LastSeenLocal,
     string? CurrentEmployee);
 
+public record RegisterTerminalRequest(string Code, string Name, string Counter);
+public record TerminalStaffDto(string Code, string FullName);
+public record GrantTerminalAccessRequest(List<string> EmployeeCodes, DateTimeOffset ValidFrom,
+    DateTimeOffset ValidTo, bool AsShift);
+public record TerminalGrantDto(int Id, string EmployeeCode, string EmployeeName, DateTime ValidFromLocal,
+    DateTime ValidToLocal, Guid? ShiftId, string Status);
+
 // ===== Dashboard rạp (MGR-01) =====
 public record CinemaDashboardDto(
     string CinemaCode, string CinemaName, DateOnly BusinessDate,
@@ -21,9 +28,12 @@ public record RoomDto(int Id, string Name, int Capacity);
 
 public record ManagerShowtimeDto(
     int Id, string MovieTitle, string Format, string RoomName,
-    DateTime StartAtLocal, DateTime EndAtLocal, int SoldSeats, int Capacity);
+    DateTime StartAtLocal, DateTime EndAtLocal, int SoldSeats, int Capacity, int MovieId = 0, int RoomId = 0);
 
 public record CreateShowtimeRequest(int MovieId, int RoomId, DateTime StartAtLocal);
+
+public record SaveMovieRequest(string Title, int DurationMinutes, string Format, string AgeRating,
+    string? Genre, string? Description);
 
 // ===== Khu vực (REG-01 → REG-04) =====
 public record RegionCinemaDto(

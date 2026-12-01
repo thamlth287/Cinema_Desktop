@@ -6,12 +6,12 @@ using Microsoft.Extensions.Options;
 
 namespace CinemaPOS.Api.Services;
 
-public class SeatHoldService(AppDbContext db, IOptions<PosRules> rules)
+public class SeatHoldService(AppDbContext db, IOptions<PosRules> rules, IConfiguration configuration)
 {
     private readonly PosRules _rules = rules.Value;
 
     // ===== Sơ đồ ghế (POS-02) =====
-    public async Task<SeatMapDto?> GetSeatMapAsync(int cinemaId, int showtimeId, Guid? cartId)
+    public async Task<SeatMapDto?> GetSeatMapAsync(int cinemaId, int showtimeId, Guid? cartId, bool online = false)
     {
         var st = await db.Showtimes
             .Include(s => s.Movie).Include(s => s.Room)
@@ -32,10 +32,12 @@ public class SeatHoldService(AppDbContext db, IOptions<PosRules> rules)
         var list = seats.Select(s => new SeatDto(s.Id, s.Row, s.Number, s.SeatType, s.CoupleGroup,
             s.IsBlocked ? SeatStatus.Blocked
             : sold.Contains(s.Id) ? SeatStatus.Sold
-            : holds.TryGetValue(s.Id, out var h) ? (h.CartId == cartId ? SeatStatus.HeldByMe : SeatStatus.Held)
+            : holds.TryGetValue(s.Id, out var h) ? (h.CartId == cartId
+                && (h.TerminalId == SeatHold.OnlineTerminalId) == online ? SeatStatus.HeldByMe : SeatStatus.Held)
             : SeatStatus.Available)).ToList();
 
-        DateTime? myExpiry = holds.Values.Where(h => h.CartId == cartId)
+        DateTime? myExpiry = holds.Values.Where(h => h.CartId == cartId
+                && (h.TerminalId == SeatHold.OnlineTerminalId) == online)
             .Select(h => (DateTime?)h.ExpiresAtUtc).Min();
 
         return new SeatMapDto(st.Id, st.Movie.Title, st.Movie.Format, st.Room.Name,
@@ -44,25 +46,34 @@ public class SeatHoldService(AppDbContext db, IOptions<PosRules> rules)
     }
 
     // ===== Giữ ghế (POS-06, BR-02, BR-03, TC-04) =====
-    public async Task<HoldResultDto> HoldAsync(int cinemaId, int terminalId, int employeeId, HoldRequest req)
+    public Task<HoldResultDto> HoldOnlineAsync(int cinemaId, HoldRequest req, DateTime sessionExpiresUtc, bool fromChat = false) =>
+        HoldAsync(cinemaId, SeatHold.OnlineTerminalId, 0, req, sessionExpiresUtc, fromChat);
+
+    public async Task<HoldResultDto> HoldAsync(int cinemaId, int terminalId, int employeeId, HoldRequest req,
+        DateTime? sessionExpiresUtc = null, bool fromChat = false)
     {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var st = await LockShowtimeAsync(db, req.ShowtimeId, cinemaId);
         var now = DateTime.UtcNow;
-        var st = await db.Showtimes.FirstOrDefaultAsync(s => s.Id == req.ShowtimeId && s.CinemaId == cinemaId);
         if (st is null) return Fail("Suất chiếu không tồn tại.");
-        if (now > st.StartAt.AddMinutes(_rules.StopSellingMinutesAfterStart))
+        var online = terminalId == SeatHold.OnlineTerminalId;
+        if (online ? now >= st.StartAt : now > st.StartAt.AddMinutes(_rules.StopSellingMinutesAfterStart))
             return Fail("Suất chiếu đã quá giờ bán vé.");
+        if (online && sessionExpiresUtc <= now) return Fail("Phiên đã hết hạn. Vui lòng bắt đầu lại.");
 
         var seats = await ExpandCoupleSeatsAsync(st.RoomId, req.SeatIds);
-        if (seats.Count == 0) return Fail("Ghế không thuộc phòng của suất chiếu này.");
+        if (seats.Count == 0 || (online && req.SeatIds.Except(seats.Select(s => s.Id)).Any()))
+            return Fail("Ghế không thuộc phòng của suất chiếu này.");
         if (seats.Any(s => s.IsBlocked)) return Fail("Có ghế đang bị khóa.");
         var seatIds = seats.Select(s => s.Id).ToList();
+        if (fromChat && await db.SeatHolds.AnyAsync(h => h.ShowtimeId == st.Id && h.CartId == req.CartId
+            && h.TerminalId == SeatHold.OnlineTerminalId && h.ExpiresAtUtc > now && !seatIds.Contains(h.SeatId)))
+            return Fail("Bạn đã có ghế cho suất này. Mở sơ đồ để đổi ghế hoặc yêu cầu lập đơn nháp.");
 
         var soldIds = (await db.TicketSeats
             .Where(t => t.ShowtimeId == st.Id && t.IsActive && seatIds.Contains(t.SeatId))
             .Select(t => t.SeatId).ToListAsync()).ToHashSet();
         if (soldIds.Count > 0) return Fail($"Ghế {Names(seats, soldIds)} đã bán.");
-
-        await using var tx = await db.Database.BeginTransactionAsync();
 
         // 1. Dọn lượt giữ đã hết hạn của các ghế này
         await db.SeatHolds
@@ -72,17 +83,25 @@ public class SeatHoldService(AppDbContext db, IOptions<PosRules> rules)
         // 2. Ghế đang có máy khác giữ → từ chối
         var existing = await db.SeatHolds
             .Where(h => h.ShowtimeId == st.Id && seatIds.Contains(h.SeatId)).ToListAsync();
-        var takenByOther = existing.Where(h => h.CartId != req.CartId).Select(h => h.SeatId).ToHashSet();
+        var takenByOther = existing.Where(h => h.CartId != req.CartId
+            || (h.TerminalId == SeatHold.OnlineTerminalId) != online).Select(h => h.SeatId).ToHashSet();
         if (takenByOther.Count > 0)
-            return Fail($"Ghế {Names(seats, takenByOther)} đang được máy khác giữ.");
+            return Fail($"Ghế {Names(seats, takenByOther)} đang được giữ bởi lượt khác.");
 
         // 3. Thêm lượt giữ cho ghế chưa giữ. Nếu máy khác vừa giữ cùng lúc, UNIQUE index báo lỗi.
         var mine = existing.Select(h => h.SeatId).ToHashSet();
         var expires = now.AddMinutes(_rules.HoldMinutes);
+        if (online)
+        {
+            var minutes = Math.Clamp(fromChat ? configuration.GetValue("BookingChat:HoldMinutes", 7)
+                : configuration.GetValue("CustomerPortal:HoldMinutes", 5), 1, 15);
+            expires = new[] { now.AddMinutes(minutes), sessionExpiresUtc!.Value, st.StartAt }.Min();
+        }
         foreach (var id in seatIds.Where(id => !mine.Contains(id)))
             db.SeatHolds.Add(new SeatHold
             {
                 ShowtimeId = st.Id, SeatId = id, CartId = req.CartId,
+                Source = fromChat ? "CHATBOT" : online ? "WEB" : "POS",
                 TerminalId = terminalId, EmployeeId = employeeId, ExpiresAtUtc = expires,
             });
 
@@ -96,23 +115,32 @@ public class SeatHoldService(AppDbContext db, IOptions<PosRules> rules)
             return Fail("Ghế vừa được máy khác giữ. Vui lòng chọn ghế khác.");
         }
 
-        return new HoldResultDto(true, $"Đã giữ ghế {Names(seats, seatIds)}.", seatIds, expires);
+        return new HoldResultDto(true, $"Đã giữ ghế {Names(seats, seatIds)}.", seatIds,
+            existing.Select(h => h.ExpiresAtUtc).Append(expires).Min());
     }
 
     // ===== Bỏ giữ (POS-08) =====
-    public async Task<int> ReleaseAsync(int cinemaId, HoldRequest req)
+    public async Task<int> ReleaseAsync(int cinemaId, HoldRequest req, bool online = false)
     {
         var st = await db.Showtimes.FirstOrDefaultAsync(s => s.Id == req.ShowtimeId && s.CinemaId == cinemaId);
         if (st is null) return 0;
         var seatIds = (await ExpandCoupleSeatsAsync(st.RoomId, req.SeatIds)).Select(s => s.Id).ToList();
         return await db.SeatHolds
-            .Where(h => h.ShowtimeId == st.Id && h.CartId == req.CartId && seatIds.Contains(h.SeatId))
+            .Where(h => h.ShowtimeId == st.Id && h.CartId == req.CartId && seatIds.Contains(h.SeatId)
+                && (h.TerminalId == SeatHold.OnlineTerminalId) == online)
             .ExecuteDeleteAsync();
     }
 
     // Bỏ toàn bộ ghế của giỏ (Delete All, đăng xuất — POS-09)
-    public Task<int> ReleaseCartAsync(Guid cartId) =>
-        db.SeatHolds.Where(h => h.CartId == cartId).ExecuteDeleteAsync();
+    public Task<int> ReleaseCartAsync(Guid cartId, bool online = false) =>
+        db.SeatHolds.Where(h => h.CartId == cartId
+            && (h.TerminalId == SeatHold.OnlineTerminalId) == online).ExecuteDeleteAsync();
+
+    // Giữ khóa đến khi transaction kết thúc để việc bán và giữ ghế cùng suất không xen kẽ.
+    internal static Task<Showtime?> LockShowtimeAsync(AppDbContext db, int showtimeId, int cinemaId) =>
+        db.Showtimes.FromSqlInterpolated(
+            $"SELECT * FROM Showtimes WITH (UPDLOCK, HOLDLOCK) WHERE Id = {showtimeId} AND CinemaId = {cinemaId}")
+            .AsNoTracking().SingleOrDefaultAsync();
 
     // BR-03: chọn 1 ghế đôi thì luôn lấy đủ cả cặp
     private async Task<List<Seat>> ExpandCoupleSeatsAsync(int roomId, List<int> seatIds)

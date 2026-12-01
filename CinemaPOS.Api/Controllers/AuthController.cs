@@ -38,7 +38,8 @@ public class AuthController(AppDbContext db, TokenService tokens) : ControllerBa
             if (string.IsNullOrWhiteSpace(req.TerminalCode))
                 return Forbid403("Nhân viên bán hàng phải đăng nhập tại máy POS.");
 
-            terminal = await db.PosTerminals.FirstOrDefaultAsync(t => t.Code == req.TerminalCode);
+            var terminalCode = req.TerminalCode.Trim().ToUpperInvariant();
+            terminal = await db.PosTerminals.FirstOrDefaultAsync(t => t.Code == terminalCode);
             if (terminal is null)
                 return Forbid403($"Máy POS '{req.TerminalCode}' chưa được đăng ký.");
             if (terminal.CinemaId != emp.CinemaId)
@@ -47,16 +48,13 @@ public class AuthController(AppDbContext db, TokenService tokens) : ControllerBa
                 return Forbid403("Máy POS đang bị khóa. Liên hệ quản lý rạp.");
 
             var now = DateTime.UtcNow;
-            bool granted = await db.PosAccessGrants.AnyAsync(g =>
-                g.TerminalId == terminal.Id && g.EmployeeId == emp.Id && !g.IsRevoked
-                && g.ValidFromUtc <= now && g.ValidToUtc >= now);
-            if (!granted)
+            var grants = TerminalAccess.CurrentGrants(db, terminal.Id, emp.Id, now);
+            var updated = await db.PosTerminals.Where(t => t.Id == terminal.Id && t.Status != TerminalStatus.Locked
+                    && grants.Any())
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, TerminalStatus.Online)
+                    .SetProperty(t => t.LastSeenAtUtc, now).SetProperty(t => t.CurrentEmployeeId, emp.Id));
+            if (updated == 0)
                 return Forbid403("Bạn chưa được cấp quyền dùng máy POS này hoặc quyền đã hết hạn.");
-
-            terminal.Status = TerminalStatus.Online;
-            terminal.LastSeenAtUtc = now;
-            terminal.CurrentEmployeeId = emp.Id;
-            await db.SaveChangesAsync();
         }
 
         var (token, expires) = tokens.Create(emp, terminal);
@@ -71,12 +69,11 @@ public class AuthController(AppDbContext db, TokenService tokens) : ControllerBa
     [Authorize]
     public async Task<IActionResult> Logout()
     {
-        if (User.GetTerminalId() is int tid && await db.PosTerminals.FindAsync(tid) is { } t)
-        {
-            if (t.Status != TerminalStatus.Locked) t.Status = TerminalStatus.Offline;
-            t.CurrentEmployeeId = null;
-            await db.SaveChangesAsync();
-        }
+        if (User.GetTerminalId() is int tid && User.GetEmployeeId() is int employeeId)
+            await db.PosTerminals.Where(t => t.Id == tid && t.Status != TerminalStatus.Locked
+                    && t.CurrentEmployeeId == employeeId)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, TerminalStatus.Offline)
+                    .SetProperty(t => t.CurrentEmployeeId, (int?)null));
         return NoContent();
     }
 

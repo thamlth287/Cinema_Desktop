@@ -103,6 +103,52 @@ Cũng trong file này có thể chỉnh: khóa JWT (`Jwt:Key`, **phải đổi k
 
 ### 3.3. Chạy
 
+**Cổng Web/Kiosk** chạy cùng API tại [localhost:5298/khach](http://localhost:5298/khach).
+Mở đường dẫn này trên trình duyệt hoặc ở chế độ toàn màn hình của máy kiosk.
+Khách có thể xem danh sách phim, chi tiết và lịch chiếu theo ngày (giờ Việt Nam),
+tạo phiên khách hoặc đăng nhập. Phiên hết hạn sau 15 phút, hoặc khách có thể kết thúc
+phiên ngay trên thanh điều hướng.
+
+Trong môi trường Development, đăng nhập thử bằng mã `TV0001` và mật khẩu
+`CinemaDemo26!` nếu cơ sở dữ liệu có thành viên mẫu. Khi triển khai, cấu hình
+`CustomerPortal__PasswordHashes__<MÃ_THÀNH_VIÊN>` bằng hash BCrypt của mật khẩu
+cho từng mã thành viên hiện có. Lịch chiếu chỉ hiển thị các rạp vận hành.
+
+Từ một suất chưa bắt đầu, chọn **Chọn ghế** sau khi tạo phiên khách hoặc đăng nhập.
+Trên sơ đồ, bấm ghế trống để giữ ngay, bấm lại ghế của mình để trả. Sơ đồ tự cập nhật mỗi 3 giây khi đang mở.
+Ghế online được giữ mặc định 5 phút (`CustomerPortal__HoldMinutes`, từ 1 đến 15 phút),
+tối đa đến khi phiên hết hạn hoặc suất bắt đầu. Khách có thể bỏ giữ từng ghế hoặc
+kết thúc phiên để trả toàn bộ ghế. Web và POS dùng chung trạng thái và lượt giữ,
+nên khi chọn trùng ghế, chỉ yêu cầu giữ thành công đầu tiên nhận ghế.
+
+Sau khi giữ ghế, mở **Xem giỏ hàng**, thêm combo nếu cần và xác nhận **Demo Payment**.
+Cổng áp dụng giá vé Adult hoặc Couple và kiểm tra lại lượt giữ, giá, tồn kho trước khi
+phát hành vé. Đơn Paid hiển thị BookingCode và QR tải xuống được để tra cứu, nhận
+vé và combo tại quầy. Trang xác nhận mở lại được trong cùng phiên khách.
+
+**Trợ lý đặt vé (AI-01–04)**
+
+Tại `/khach`, chọn **Trợ lý đặt vé** để bắt đầu phiên khách hoặc đăng nhập thành viên trước khi chat.
+Đặt biến môi trường `GEMINI_API_KEY` hoặc `BookingChat__ApiKey` cho tiến trình **CinemaPOS.Api** và khởi động lại API.
+Có thể chọn model hỗ trợ function calling bằng `BookingChat__Model` và đổi thời gian giữ mặc định 7 phút bằng `BookingChat__HoldMinutes`.
+Nếu Gemini chưa được cấu hình hoặc gián đoạn, khách vẫn đặt vé được qua danh sách phim.
+
+Ví dụ: hỏi “Ngày mai có suất nào sau 19 giờ?”, chọn mã suất để xem giá, yêu cầu giữ hai vé Adult,
+chọn combo từ gợi ý rồi yêu cầu lập đơn nháp. Mở **Xem đơn và xác nhận** để kiểm tra ghế, combo và tổng tiền.
+Nút **Xác nhận Demo Payment** phát hành mã đặt chỗ và QR dùng tại BOX/CON. Chatbot không có công cụ thu tiền.
+
+Quản lý rạp dùng tab **Phim** để thêm hoặc cập nhật phim trong danh mục dùng chung.
+Thể loại xuất hiện trên danh sách và trang chi tiết, mô tả xuất hiện trên trang
+chi tiết. Trong tab **Suất chiếu**, chọn **Sửa suất đang chọn** để đổi phim, phòng,
+ngày hoặc giờ của suất chưa bắt đầu, chưa bán vé và không còn ghế đang giữ.
+Khi lưu suất, hệ thống kiểm tra khoảng cách 15 phút giữa các suất trong cùng phòng.
+
+Quản lý rạp đăng ký máy tại tab **Máy POS**, sau đó dùng mã máy đó trong cấu hình
+WPF của quầy. Tab **Quyền POS** cấp quyền cho một nhân viên hoặc nhóm làm cùng ca
+trong khung giờ cụ thể (giờ Việt Nam), kể cả ca qua đêm. Có thể thu hồi từng quyền
+hoặc cả nhóm đã cấp theo ca. Nếu nhân viên còn một quyền khác đang hiệu lực trên
+máy, họ vẫn dùng được máy. Giao dịch mới và heartbeat kiểm tra lại quyền đã cấp.
+
 Database được **tạo và nạp dữ liệu mẫu tự động** khi API khởi động lần đầu (`SeedData.InitializeAsync` gọi `Migrate()`), không cần chạy `dotnet ef database update`.
 
 ```powershell
@@ -301,6 +347,17 @@ Hộp thoại máy in Windows chỉ gửi yêu cầu nhận vé hoặc Reprint s
 | TC-12 | Reprint | Tra QR `TKT-HN01-01`, mở Reprint sau khi nhận vé, kiểm tra dấu REPRINT trên bản in và người/máy/giờ trong AuditLogs. Mở két thủ công còn chờ triển khai. |
 
 ## 9. Quy ước phát triển
+
+### AI Analyst trên dashboard rạp và khu vực
+
+API dùng cấu hình Gemini của chatbot. Migration `AnalystViews` tạo bốn view, bảng `AiQueryLogs` và database role `CinemaAnalystReader` chỉ có SELECT trên bốn view. Sau khi API chạy migration, DBA ánh xạ **một login SQL Server riêng, không có server role quản trị** vào database nghiệp vụ, ví dụ với login đã cấp tên `CinemaAnalyticsLogin`:
+
+```sql
+CREATE USER CinemaAiReader FOR LOGIN CinemaAnalyticsLogin;
+ALTER ROLE CinemaAnalystReader ADD MEMBER CinemaAiReader;
+```
+
+Đặt biến môi trường backend `ConnectionStrings__AnalyticsReadOnly` trỏ **cùng server và database** với kết nối nghiệp vụ, dùng thông tin đăng nhập của login này. Ví dụ cấu trúc: `Server=...;Database=...;User ID=CinemaAnalyticsLogin;Password=...;Encrypt=True`. Lưu mật khẩu trong cấu hình riêng của môi trường. Khởi động lại API rồi mở **Trợ lý AI phân tích** trên dashboard. Ví dụ: “Top 3 sản phẩm bán nhiều nhất tháng này”. SQL hiển thị kèm giá trị tham số. Cột hoàn tiền và mở két trả NULL cho đến khi có sổ nghiệp vụ tương ứng.
 
 - **Thêm / sửa bảng:** sửa `Entities/` + `AppDbContext`, rồi
   `cd CinemaPOS.Api && dotnet ef migrations add TenMoTa`. Không sửa migration đã có.

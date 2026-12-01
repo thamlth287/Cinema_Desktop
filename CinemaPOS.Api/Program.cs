@@ -1,7 +1,9 @@
 using System.Text;
+using System.Threading.RateLimiting;
 using CinemaPOS.Api.Auth;
 using CinemaPOS.Api.BackgroundJobs;
 using CinemaPOS.Api.Data;
+using CinemaPOS.Api.Pages;
 using CinemaPOS.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +14,10 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 
 builder.Services.AddControllers();
+builder.Services.AddRazorPages();
+if (builder.Environment.IsDevelopment())
+    builder.Configuration["CustomerPortal:PasswordHashes:TV0001"] ??=
+        BCrypt.Net.BCrypt.HashPassword("CinemaDemo26!");
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 builder.Services.AddDbContext<AppDbContext>(opt =>
@@ -37,8 +43,44 @@ builder.Services
             NameClaimType = AppClaims.Name,
             ClockSkew = TimeSpan.FromMinutes(1),
         };
+    })
+    .AddCookie("CustomerPortal", opt =>
+    {
+        opt.Cookie.Name = "CinemaPOS.Customer";
+        opt.Cookie.Path = "/khach";
+        opt.LoginPath = "/khach";
+        opt.Cookie.SameSite = SameSiteMode.Lax;
+        opt.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+            ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+        opt.ExpireTimeSpan = TimeSpan.FromMinutes(15);
+        opt.SlidingExpiration = false;
     });
 builder.Services.AddAuthorization();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("Analyst", ctx => RateLimitPartition.GetFixedWindowLimiter(ctx.User.GetEmployeeId() ?? 0,
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 15, Window = TimeSpan.FromMinutes(1) }));
+    options.AddPolicy("BookingChat", context => HttpMethods.IsPost(context.Request.Method)
+        ? RateLimitPartition.GetFixedWindowLimiter(context.User.FindFirst(CustomerPortalModel.CartClaim)?.Value
+            ?? context.Connection.RemoteIpAddress?.ToString() ?? "local",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) })
+        : RateLimitPartition.GetNoLimiter("browse"));
+    options.AddPolicy("CustomerLogin", context =>
+        HttpMethods.IsPost(context.Request.Method)
+        && string.Equals(context.Request.Query["handler"], "Login", StringComparison.OrdinalIgnoreCase)
+            ? RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "local",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 10,
+                    Window = TimeSpan.FromMinutes(1),
+                })
+            : RateLimitPartition.GetNoLimiter("browse"));
+    options.OnRejected = async (context, cancellationToken) =>
+        await context.HttpContext.Response.WriteAsync(
+            "Bạn đã gửi quá nhiều yêu cầu. Hãy thử lại sau một phút.", cancellationToken);
+});
 
 // ===== Nghiệp vụ POS =====
 builder.Services.Configure<PosRules>(builder.Configuration.GetSection("Pos"));
@@ -49,6 +91,10 @@ builder.Services.AddScoped<CheckoutService>();
 builder.Services.AddScoped<PickupService>();
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<BenefitService>();
+builder.Services.AddHttpClient<BookingChatPlanner>(client => client.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddScoped<BookingChatService>();
+builder.Services.AddHttpClient<TextToSqlService>(client => client.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddHttpClient<ReviewService>(client => client.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddHostedService<ReleaseExpiredHoldsJob>();
 
 var app = builder.Build();
@@ -74,6 +120,9 @@ if (!app.Environment.IsDevelopment())
 app.UseAuthentication();   // đọc token → biết ai đang gọi
 app.UseAuthorization();    // kiểm tra quyền theo [Authorize]
 
+app.UseStaticFiles();
+app.UseRateLimiter();
 app.MapControllers();
+app.MapRazorPages();
 
 app.Run();

@@ -13,7 +13,14 @@ public class CheckoutException(string message) : Exception(message);
 // POS-16, POS-17, POS-18: kiểm tra giỏ, tính lại giá, nhận thanh toán, phát hành vé
 public class CheckoutService(AppDbContext db, PricingService pricing, BenefitService benefits)
 {
-    public async Task<CheckoutResultDto> CheckoutAsync(int cinemaId, int terminalId, int employeeId, CheckoutRequest req)
+    public Task<CheckoutResultDto> CheckoutAsync(int cinemaId, int terminalId, int employeeId, CheckoutRequest req) =>
+        CheckoutAsync(cinemaId, terminalId, employeeId, req, online: false);
+
+    public Task<CheckoutResultDto> CheckoutOnlineAsync(int cinemaId, CheckoutRequest req, bool fromChat = false) =>
+        CheckoutAsync(cinemaId, SeatHold.OnlineTerminalId, 0, req, online: true, fromChat: fromChat);
+
+    private async Task<CheckoutResultDto> CheckoutAsync(int cinemaId, int terminalId, int employeeId,
+        CheckoutRequest req, bool online, bool fromChat = false)
     {
         // 1. Đã có đơn với IdempotencyKey này → trả lại đơn cũ, KHÔNG thu tiền lần 2
         if (await FindByKeyAsync(cinemaId, req.IdempotencyKey) is { } existing) return existing;
@@ -26,7 +33,8 @@ public class CheckoutService(AppDbContext db, PricingService pricing, BenefitSer
         {
             OrderCode = NewCode(10),
             IdempotencyKey = req.IdempotencyKey,
-            CinemaId = cinemaId, TerminalId = terminalId, EmployeeId = employeeId,
+            Channel = fromChat ? "ONLINE_CHATBOT" : online ? "WEB" : "POS",
+            CinemaId = cinemaId, TerminalId = online ? null : terminalId, EmployeeId = online ? null : employeeId,
             BusinessDate = BusinessDateOf(now),
             CreatedAtUtc = now,
         };
@@ -46,7 +54,8 @@ public class CheckoutService(AppDbContext db, PricingService pricing, BenefitSer
             var seats = await db.Seats.Where(s => s.RoomId == st.RoomId && seatIds.Contains(s.Id))
                 .ToDictionaryAsync(s => s.Id);
             var held = await db.SeatHolds
-                .Where(h => h.ShowtimeId == st.Id && h.CartId == req.CartId && h.ExpiresAtUtc > now)
+                .Where(h => h.ShowtimeId == st.Id && h.CartId == req.CartId && h.ExpiresAtUtc > now
+                    && (h.TerminalId == SeatHold.OnlineTerminalId) == online)
                 .Select(h => h.SeatId).ToListAsync();
 
             foreach (var line in group)
@@ -57,7 +66,7 @@ public class CheckoutService(AppDbContext db, PricingService pricing, BenefitSer
                     ?? throw new CheckoutException("Ghế không thuộc phòng chiếu.")).ToList();
                 var label = string.Join("-", lineSeats.OrderBy(s => s.Number).Select(s => $"{s.Row}{s.Number}"));
 
-                if (line.SeatIds.Any(id => !held.Contains(id)))
+                if (line.SeatIds.Any(id => !held.Contains(id)) || (online && lineSeats.Any(s => s.IsBlocked)))
                     throw new CheckoutException($"Ghế {label} đã hết thời gian giữ. Vui lòng chọn lại.");
 
                 // BR-03: vé đôi đúng 2 ghế cùng cặp; vé thường đúng 1 ghế không phải ghế đôi
@@ -96,7 +105,7 @@ public class CheckoutService(AppDbContext db, PricingService pricing, BenefitSer
         foreach (var line in req.Products.Where(p => p.Quantity > 0))
         {
             var p = await db.Products.Include(x => x.ComboItems)
-                .FirstOrDefaultAsync(x => x.Id == line.ProductId && x.IsActive)
+                .FirstOrDefaultAsync(x => x.Id == line.ProductId && x.IsActive && (!online || x.IsCombo))
                 ?? throw new CheckoutException("Sản phẩm không còn bán.");
             order.Items.Add(new OrderItem
             {
@@ -183,6 +192,16 @@ public class CheckoutService(AppDbContext db, PricingService pricing, BenefitSer
         await using var tx = await db.Database.BeginTransactionAsync();
         try
         {
+            foreach (var showtimeId in allSeatIds.Select(x => x.ShowtimeId).Distinct().Order())
+            {
+                var showtime = await SeatHoldService.LockShowtimeAsync(db, showtimeId, cinemaId);
+                if (showtime is null)
+                    throw new CheckoutException("Suất chiếu không tồn tại.");
+            }
+
+            if (allSeatIds.Count > 0 && await FindByKeyAsync(cinemaId, req.IdempotencyKey) is { } completed)
+                return completed;
+
             foreach (var (code, amount) in giftCards)
             {
                 // Chỉ trừ khi thẻ còn hiệu lực và đủ số dư; 0 dòng = không đủ
@@ -202,7 +221,7 @@ public class CheckoutService(AppDbContext db, PricingService pricing, BenefitSer
                 if (rows == 0) throw new CheckoutException($"Mã {benefit.Code} vừa được dùng hết lượt.");
             }
 
-            foreach (var (productId, qty) in need)
+            foreach (var (productId, qty) in need.OrderBy(n => n.Key))
             {
                 // Chỉ trừ khi còn đủ hàng; 0 dòng bị cập nhật = không đủ hàng
                 var rows = await db.ProductStocks
@@ -218,11 +237,22 @@ public class CheckoutService(AppDbContext db, PricingService pricing, BenefitSer
             foreach (var g in allSeatIds.GroupBy(x => x.ShowtimeId))
             {
                 var ids = g.Select(x => x.SeatId).ToList();
-                await db.SeatHolds.Where(h => h.ShowtimeId == g.Key && h.CartId == req.CartId && ids.Contains(h.SeatId))
+                var checkoutAt = DateTime.UtcNow;
+                var released = await db.SeatHolds.Where(h => h.ShowtimeId == g.Key && h.CartId == req.CartId
+                        && ids.Contains(h.SeatId) && (h.TerminalId == SeatHold.OnlineTerminalId) == online
+                        && h.ExpiresAtUtc > checkoutAt)
                     .ExecuteDeleteAsync();
+                if (released != ids.Count)
+                    throw new CheckoutException("Ghế đã hết thời gian giữ. Vui lòng chọn lại.");
             }
 
-            db.Orders.Add(order);
+            if (online)
+                db.OnlineBookings.Add(new OnlineBooking
+                {
+                    BookingCode = "WEB-" + NewCode(20), Order = order, StockDeductedAtCheckout = true,
+                });
+            else
+                db.Orders.Add(order);
             await db.SaveChangesAsync();   // UNIQUE trên TicketSeats chặn bán trùng ghế
 
             if (benefit is not null)

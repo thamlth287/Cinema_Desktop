@@ -8,6 +8,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Region> Regions => Set<Region>();
     public DbSet<Cinema> Cinemas => Set<Cinema>();
     public DbSet<Movie> Movies => Set<Movie>();
+    public DbSet<MovieReview> MovieReviews => Set<MovieReview>();
+    public DbSet<AiQueryLog> AiQueryLogs => Set<AiQueryLog>();
     public DbSet<Room> Rooms => Set<Room>();
     public DbSet<Seat> Seats => Set<Seat>();
     public DbSet<Showtime> Showtimes => Set<Showtime>();
@@ -33,10 +35,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<GiftCard> GiftCards => Set<GiftCard>();
 
     public DbSet<OnlineBooking> OnlineBookings => Set<OnlineBooking>();
+    public DbSet<BookingChatMessage> ChatMessages => Set<BookingChatMessage>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.Entity<MovieReview>().HasIndex(r => new { r.MovieId, r.MemberId }).IsUnique();
+        b.Entity<MovieReview>().HasIndex(r => new { r.MovieId, r.Status });
+        b.Entity<BookingChatMessage>().HasIndex(m => new { m.CartId, m.Id });
+        b.Entity<Order>().Property(o => o.Channel).HasMaxLength(16).HasDefaultValue("POS");
+        b.Entity<SeatHold>().Property(h => h.Source).HasMaxLength(16).HasDefaultValue("POS");
+        b.Entity<BookingChatMessage>().HasIndex(m => m.DraftKey).IsUnique().HasFilter("[DraftKey] IS NOT NULL");
         b.Entity<Seat>().HasIndex(s => new { s.RoomId, s.Row, s.Number }).IsUnique();
         b.Entity<Showtime>().HasOne(s => s.Room).WithMany()
             .OnDelete(DeleteBehavior.Restrict);   // tránh lỗi "multiple cascade paths"

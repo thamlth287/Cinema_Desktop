@@ -21,6 +21,7 @@ public class RegionCinemaRow(RegionCinemaDto c, decimal max)
 // Giao diện Quản lý khu vực (mục 5 spec) — chỉ xem
 public partial class RegionViewModel(ApiClient api) : ObservableObject
 {
+    public AnalystViewModel Analyst { get; } = new(api);
     public ObservableCollection<RegionCinemaRow> Cinemas { get; } = new();
 
     [ObservableProperty] private DateTime fromDate = BusinessDay.Today.AddDays(-6);

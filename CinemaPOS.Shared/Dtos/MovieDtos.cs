@@ -1,7 +1,8 @@
 namespace CinemaPOS.Shared.Dtos;
 
 // DTO = dữ liệu gửi qua API. Không trả thẳng Entity ra ngoài.
-public record MovieDto(int Id, string Title, int DurationMinutes, string Format, string AgeRating);
+public record MovieDto(int Id, string Title, int DurationMinutes, string Format, string AgeRating,
+    string Genre = "", string Description = "");
 
 public record ShowtimeDto(
     int Id,

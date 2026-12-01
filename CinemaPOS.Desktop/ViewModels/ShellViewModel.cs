@@ -126,7 +126,7 @@ public partial class ShellViewModel : ObservableObject
         _lockNotified = true;
         _heartbeat.Stop();
         try { await _api.ReleaseCartAsync(_session.CartId); } catch { }
-        MessageBox.Show(message + "\nPhiên bán hàng sẽ kết thúc.", "Máy POS bị khóa",
+        MessageBox.Show(message + "\nPhiên bán hàng sẽ kết thúc.", "Quyền sử dụng máy POS",
             MessageBoxButton.OK, MessageBoxImage.Warning);
         EndSession();
     }

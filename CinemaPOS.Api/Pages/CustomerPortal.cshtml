@@ -1,0 +1,195 @@
+@page "/khach/{movieId:int?}"
+@model CinemaPOS.Api.Pages.CustomerPortalModel
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@{
+    var movie = Model.Movie;
+    var date = Model.SelectedDate.ToString("yyyy-MM-dd");
+    var signedIn = Model.CustomerName is not null || Model.IsGuest;
+}
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@(movie?.Title ?? "Danh sách phim") · Bỏng Ngô Cinema</title>
+    <link rel="stylesheet" href="~/customer/portal.css" asp-append-version="true">
+</head>
+<body>
+<a class="skip" href="#main">Đến nội dung chính</a>
+<header>
+    <div class="shell topbar">
+        <a class="brand" href="@Url.Page("/CustomerPortal", new { movieId = "" })">Bỏng Ngô <span>Cinema</span></a>
+        <div class="actions">
+            @if (signedIn)
+            {
+                <span class="session">@(Model.CustomerName ?? "Phiên khách")</span>
+            }
+            @if (Model.CustomerName is null)
+            {
+                <a class="button" href="@Url.Page("/CustomerPortal", new { movieId = movie?.Id, date, login = true })#dang-nhap">Đăng nhập</a>
+            }
+            @if (signedIn)
+            {
+                <form method="post" asp-page-handler="Logout">
+                    <button class="button" type="submit">Kết thúc phiên</button>
+                </form>
+            }
+        </div>
+    </div>
+</header>
+<main id="main" class="shell">
+    @if (Model.ShowLogin && Model.CustomerName is null)
+    {
+        <section class="panel login" id="dang-nhap" aria-labelledby="login-title">
+            <h2 id="login-title">Đăng nhập thành viên</h2>
+            @if (Model.LoginError is not null)
+            {
+                <p class="error" role="alert">@Model.LoginError</p>
+            }
+            <form method="post" asp-page-handler="Login" asp-route-date="@date">
+                <label for="code">Mã thành viên</label>
+                <input id="code" name="code" required maxlength="32" autocomplete="username" autocapitalize="characters">
+                <label for="password">Mật khẩu</label>
+                <input type="password" id="password" name="password" required maxlength="72" autocomplete="current-password">
+                <button class="button primary" type="submit">Đăng nhập</button>
+            </form>
+        </section>
+    }
+
+    <section class="hero">
+        @if (movie is not null)
+        {
+            <a class="back" href="@Url.Page("/CustomerPortal", new { movieId = "" })">← Tất cả phim</a>
+        }
+        <h1>@(movie?.Title ?? "Chọn phim của bạn")</h1>
+        @if (movie is null)
+        {
+            <p>Khám phá các bộ phim và tìm suất chiếu phù hợp.</p>
+        }
+        else
+        {
+            <div class="meta">
+                <span>@movie.Format</span><span>@movie.AgeRating</span><span>@movie.DurationMinutes phút</span>
+                @if (!string.IsNullOrWhiteSpace(movie.Genre)) { <span>@movie.Genre</span> }
+            </div>
+            @if (!string.IsNullOrWhiteSpace(movie.Description))
+            {
+                <p class="movie-description">@movie.Description</p>
+            }
+        }
+        @if (!signedIn)
+        {
+            <form method="post" asp-page-handler="Guest" asp-route-date="@date">
+                <button class="button primary" type="submit">Tiếp tục với tư cách khách</button>
+                <button class="button" name="chat" value="true" type="submit">Trợ lý đặt vé</button>
+            </form>
+        }
+        else
+        {
+            <a class="button primary" asp-page="/CustomerChat">Trợ lý đặt vé</a>
+        }
+    </section>
+
+    @if (movie is null)
+    {
+        <section aria-labelledby="movies-title">
+            <h2 id="movies-title">Danh sách phim</h2>
+            @if (Model.Movies.Count == 0)
+            {
+                <p class="panel">Danh sách phim đang được cập nhật.</p>
+            }
+            <ul class="movies">
+                @foreach (var item in Model.Movies)
+                {
+                    <li>
+                        <a class="movie" asp-page="/CustomerPortal" asp-route-movieId="@item.Id">
+                            <div class="art" aria-hidden="true"><span>@item.Format</span></div>
+                            <div class="movie-info">
+                                <h3>@item.Title</h3>
+                                @if (!string.IsNullOrWhiteSpace(item.Genre)) { <p>@item.Genre</p> }
+                                <div class="meta"><span>@item.AgeRating</span><span>@item.DurationMinutes phút</span></div>
+                                <span class="movie-link">Xem lịch chiếu →</span>
+                            </div>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+    else
+    {
+        <section aria-labelledby="schedule-title">
+            <h2 id="schedule-title">Lịch chiếu</h2>
+            <form method="get" action="@Url.Page("/CustomerPortal", new { movieId = movie.Id })" class="date-filter">
+                <div>
+                    <label for="date">Ngày chiếu</label>
+                    <input type="date" id="date" name="date" value="@date" required>
+                </div>
+                <button class="button primary" type="submit">Xem suất chiếu</button>
+            </form>
+            <p class="local-time">Giờ Việt Nam (UTC+7)</p>
+            @if (Model.Screenings.Count == 0)
+            {
+                <p class="panel">Chưa có suất chiếu vào ngày này.</p>
+            }
+            @foreach (var cinema in Model.Screenings.GroupBy(s => s.CinemaId))
+            {
+                <article class="panel cinema">
+                    <h3>@cinema.First().CinemaName</h3>
+                    <p>@cinema.First().Address</p>
+                    <ul class="times">
+                        @foreach (var show in cinema)
+                        {
+                            <li>
+                                <strong>@show.Start.ToString("HH:mm")</strong>
+                                <span>Đến @show.End.ToString("HH:mm") · @show.Room</span>
+                                @if (show.Start > DateTime.UtcNow.Add(CinemaPOS.Api.Data.SeedData.VnOffset))
+                                {
+                                    <a class="button" asp-page="/CustomerSeats" asp-route-showtimeId="@show.Id">Chọn ghế</a>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </article>
+            }
+        </section>
+    }
+    @if (movie is not null)
+    {
+        <section class="panel" aria-labelledby="reviews-title">
+            <h2 id="reviews-title">Đánh giá của khán giả</h2>
+            @if (Model.Summary is { } summary)
+            {
+                <h3>AI tóm tắt đánh giá</h3>
+                @if (summary.Pros.Length > 0) { <strong>Điểm khen</strong><ul>@foreach (var item in summary.Pros) { <li>@item</li> }</ul> }
+                @if (summary.Cons.Length > 0) { <strong>Điểm chê</strong><ul>@foreach (var item in summary.Cons) { <li>@item</li> }</ul> }
+                <p>@summary.Overall</p>
+            }
+            @if (Model.ReviewNotice != null) { <p role="status">@Model.ReviewNotice</p> }
+            @if (Model.CanReview)
+            {
+                <form method="post" asp-page-handler="Review" asp-route-movieId="@movie.Id">
+                    <label for="rating">Điểm đánh giá</label>
+                    <select id="rating" name="rating" required><option value="">Chọn điểm</option>@for (int i=1; i<=5; i++) { <option value="@i">@i sao</option> }</select>
+                    <label for="review-text">Cảm nhận của bạn</label>
+                    <textarea id="review-text" name="content" maxlength="2000" required></textarea>
+                    <button type="submit" class="button primary">Gửi đánh giá</button>
+                </form>
+            }
+            else { <p>Thành viên có vé của phim có thể đánh giá một lần sau khi suất chiếu kết thúc.</p> }
+            @if (Model.PublicReviews.Count == 0) { <p>Chưa có đánh giá công khai.</p> }
+            @foreach (var review in Model.PublicReviews)
+            {
+                <article><strong>@review.Rating / 5 sao</strong>
+                    @if (review.IsSpoiler)
+                    {
+                        <details class="spoiler"><summary>Cảnh báo tiết lộ nội dung phim · Xem nội dung<span aria-hidden="true">@review.Content</span></summary><p>@review.Content</p></details>
+                    }
+                    else { <p>@review.Content</p> }
+                </article>
+            }
+        </section>
+    }
+</main>
+</body>
+</html>

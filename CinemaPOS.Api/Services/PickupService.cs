@@ -51,7 +51,8 @@ public class PickupService(AppDbContext db, CheckoutService checkout)
                     && b.Order.Items.Any(i => i.Kind == OrderItemKind.Product))
                 .ExecuteUpdateAsync(s => s.SetProperty(b => b.ProductsCollectedAtUtc, now));
             if (updated == 0) throw new CheckoutException("Bắp nước đã nhận hoặc đơn không có bắp nước.");
-            await DeductStockAsync(actor.CinemaId, orderId.Value);
+            if (!await booking.AnyAsync(b => b.StockDeductedAtCheckout))
+                await DeductStockAsync(actor.CinemaId, orderId.Value);
         }
         await LogAsync(actor, orderId.Value, tickets ? "TicketPickup" : "ProductPickup", now);
         await tx.CommitAsync();

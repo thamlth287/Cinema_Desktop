@@ -42,6 +42,7 @@ public class PosAccessGrant {
     public DateTime ValidFromUtc { get; set; }
     public DateTime ValidToUtc { get; set; }
     public bool IsRevoked { get; set; }
+    public Guid? ShiftId { get; set; }
     public PosTerminal Terminal { get; set; } = null!;
     public Employee Employee { get; set; } = null!;
 }

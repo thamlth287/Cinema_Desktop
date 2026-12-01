@@ -22,6 +22,13 @@ public class TerminalActiveAttribute : Attribute, IAsyncActionFilter
                     { StatusCode = StatusCodes.Status423Locked };
                 return;
             }
+            if (status is null || ctx.HttpContext.User.GetEmployeeId() is not int employeeId
+                || !await TerminalAccess.CurrentGrants(db, terminalId, employeeId, DateTime.UtcNow).AnyAsync())
+            {
+                ctx.Result = new ObjectResult(new ApiError(TerminalAccess.DeniedMessage))
+                    { StatusCode = StatusCodes.Status423Locked };
+                return;
+            }
         }
         await next();
     }

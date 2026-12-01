@@ -6,6 +6,7 @@ public class OnlineBooking
     public int OrderId { get; set; }
     public Order Order { get; set; } = null!;
     public string BookingCode { get; set; } = "";
+    public bool StockDeductedAtCheckout { get; set; }
     public DateTime? TicketsCollectedAtUtc { get; set; }
     public DateTime? ProductsCollectedAtUtc { get; set; }
 }

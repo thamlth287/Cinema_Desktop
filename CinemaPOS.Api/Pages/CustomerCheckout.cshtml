@@ -1,0 +1,111 @@
+@page "/khach/gio/{showtimeId:int}"
+@model CinemaPOS.Api.Pages.CustomerCheckoutModel
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@(Model.Receipt is null ? "Giỏ hàng" : "Đã thanh toán") · Bỏng Ngô Cinema</title>
+    <link rel="stylesheet" href="~/customer/portal.css" asp-append-version="true">
+</head>
+<body>
+<main class="shell">
+    @if (Model.Receipt is { } receipt)
+    {
+        <h1>Đã thanh toán</h1>
+        <p>Demo Payment · @receipt.NetAmount.ToString("N0") ₫</p>
+        <section class="panel booking">
+            <h2>Mã đặt chỗ</h2>
+            <strong class="booking-code">@Model.BookingCode</strong>
+            <img src="@Model.BookingQr" width="220" height="220" alt="Mã QR đặt chỗ @Model.BookingCode">
+            <p>Lưu mã và xuất trình tại quầy @receipt.CinemaName để nhận vé và combo đã mua.</p>
+            <a class="button" href="@Model.BookingQr" download="@(Model.BookingCode).png">Tải mã QR</a>
+        </section>
+        <h2>Chi tiết đơn</h2>
+        <ul class="cart-lines">
+            @foreach (var line in receipt.Lines)
+            {
+                <li><span>@line.Description × @line.Quantity</span><strong>@line.LineTotal.ToString("N0") ₫</strong></li>
+            }
+        </ul>
+        <a class="back" asp-page="/CustomerPortal">Về danh sách phim</a>
+    }
+    else
+    {
+        <a class="back" asp-page="/CustomerSeats" asp-route-showtimeId="@Model.ShowtimeId">← Sơ đồ ghế</a>
+        <h1>@(Model.QuoteToken is null ? "Giỏ hàng" : "Xác nhận thanh toán")</h1>
+        <p>@Model.Map?.MovieTitle · @Model.Map?.RoomName · @Model.Map?.StartAtLocal.ToString("HH:mm dd/MM/yyyy")</p>
+        @if (Model.ErrorMessage is not null)
+        {
+            <p class="panel error" role="alert">@Model.ErrorMessage</p>
+        }
+        @if (Model.Tickets.Count > 0)
+        {
+            <section class="panel cart-section" aria-labelledby="ticket-heading">
+                <h2 id="ticket-heading">Vé đang giữ</h2>
+                <ul class="cart-lines">
+                    @foreach (var ticket in Model.Tickets)
+                    {
+                        <li><span>@ticket.Seats · @ticket.Name</span><strong>@ticket.Price.ToString("N0") ₫</strong></li>
+                    }
+                </ul>
+            </section>
+            @if (Model.QuoteToken is null)
+            {
+                <form method="post" asp-page-handler="Review">
+                    <section class="panel cart-section" aria-labelledby="combo-heading">
+                        <h2 id="combo-heading">Thêm combo</h2>
+                        @if (Model.Combos.Count == 0)
+                        {
+                            <p>Rạp chưa có combo đang bán.</p>
+                        }
+                        @foreach (var combo in Model.Combos)
+                        {
+                            <div class="combo-row">
+                                <div>
+                                    <label for="qty-@combo.Id">@combo.Name · @combo.Price.ToString("N0") ₫</label>
+                                    <span>@combo.ComboDescription</span>
+                                </div>
+                                @if (combo.Available > 0)
+                                {
+                                    <input id="qty-@combo.Id" name="quantities[@combo.Id]" type="number"
+                                           min="0" max="@Math.Min(combo.Available, 20)" value="0" required>
+                                }
+                                else
+                                {
+                                    <span>Hết hàng</span>
+                                }
+                            </div>
+                        }
+                    </section>
+                    <button class="button primary" type="submit">Xem tổng tiền</button>
+                </form>
+            }
+            else
+            {
+                @if (Model.SelectedCombos.Count > 0)
+                {
+                    <section class="panel cart-section" aria-labelledby="selected-combos">
+                        <h2 id="selected-combos">Combo</h2>
+                        <ul class="cart-lines">
+                            @foreach (var line in Model.SelectedCombos)
+                            {
+                                <li><span>@line.Product.Name × @line.Quantity</span><strong>@((line.Product.Price * line.Quantity).ToString("N0")) ₫</strong></li>
+                            }
+                        </ul>
+                    </section>
+                }
+                <p class="cart-total">Tổng tiền <strong>@Model.Total.ToString("N0") ₫</strong></p>
+                <p>Demo Payment mô phỏng thanh toán. Khách sẽ nhận mã đặt chỗ sau khi xác nhận.</p>
+                <form class="actions" method="post" asp-page-handler="Confirm">
+                    <input type="hidden" name="quoteToken" value="@Model.QuoteToken">
+                    <button class="button primary" type="submit">Xác nhận Demo Payment</button>
+                    <a class="button" asp-page="/CustomerCheckout" asp-route-showtimeId="@Model.ShowtimeId">Sửa giỏ hàng</a>
+                </form>
+            }
+        }
+    }
+</main>
+</body>
+</html>

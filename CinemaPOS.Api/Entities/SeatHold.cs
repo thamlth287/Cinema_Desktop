@@ -2,11 +2,13 @@ namespace CinemaPOS.Api.Entities;
 
 // POS-06: giữ ghế tạm có thời hạn. UNIQUE (ShowtimeId, SeatId) chặn 2 máy giữ cùng ghế.
 public class SeatHold {
+    public const int OnlineTerminalId = 0;
     public int Id { get; set; }
     public int ShowtimeId { get; set; }
     public int SeatId { get; set; }
-    public Guid CartId { get; set; }          // giỏ hàng của máy POS đang giữ
+    public Guid CartId { get; set; }          // giỏ POS hoặc mã ngẫu nhiên của phiên Web
     public int TerminalId { get; set; }
     public int EmployeeId { get; set; }
+    public string Source { get; set; } = "POS";
     public DateTime ExpiresAtUtc { get; set; }
 }

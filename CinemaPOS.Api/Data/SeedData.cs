@@ -14,6 +14,7 @@ public static class SeedData
         // Tự áp dụng migration còn thiếu, rồi seed từng phần nếu phần đó còn trống
         await db.Database.MigrateAsync();
         if (!await db.Regions.AnyAsync()) await SeedCinemaDataAsync(db);
+        await SeedLateShowtimesAsync(db);
         if (!await db.Employees.AnyAsync()) await SeedAccountsAsync(db);
         if (!await db.TicketTypes.AnyAsync()) await SeedPricesAsync(db);
         if (!await db.Products.AnyAsync()) await SeedProductsAsync(db);
@@ -67,7 +68,7 @@ public static class SeedData
         await db.SaveChangesAsync();   // lưu để có Id
 
         // Suất chiếu 7 ngày, mỗi phòng 4 suất/ngày (giờ Việt Nam), xoay vòng phim
-        var slots = new[] { new TimeSpan(9, 0, 0), new TimeSpan(12, 30, 0), new TimeSpan(16, 0, 0), new TimeSpan(19, 30, 0) };
+        var slots = new[] { new TimeSpan(9, 0, 0), new TimeSpan(12, 30, 0), new TimeSpan(16, 0, 0), new TimeSpan(18, 45, 0) };
         var todayVn = DateTime.UtcNow.Add(VnOffset).Date;
         var rooms = main.Rooms.ToList();
         int k = 0;
@@ -84,6 +85,46 @@ public static class SeedData
                 RoomId = room.Id,
                 StartAt = startUtc,
                 EndAt = startUtc.AddMinutes(movie.DurationMinutes),
+            });
+        }
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task SeedLateShowtimesAsync(AppDbContext db)
+    {
+        var rooms = await db.Rooms.Where(r => r.Cinema.Code == "HN01").OrderBy(r => r.Id).ToListAsync();
+        if (rooms.Count == 0) return;
+        var cinemaId = rooms[0].CinemaId;
+        var movies = await db.Movies.Where(m => db.Showtimes.Any(s => s.MovieId == m.Id && s.CinemaId == cinemaId))
+            .OrderBy(m => m.Id).ToListAsync();
+        if (movies.Count == 0) return;
+
+        var tonightUtc = DateTime.SpecifyKind(DateTime.UtcNow.Add(VnOffset).Date.AddHours(21) - VnOffset, DateTimeKind.Utc);
+        const int days = 8; // Bao gồm ngày sau tuần lịch mẫu cũ có suất 19:30.
+        const int cleaningMinutes = 15;
+        var earliestEnd = tonightUtc.AddMinutes(-cleaningMinutes);
+        var lastEndUtc = tonightUtc.AddDays(days - 1).AddMinutes(movies.Max(m => m.DurationMinutes) + cleaningMinutes);
+        var roomIds = rooms.Select(r => r.Id).ToArray();
+        var existing = await db.Showtimes.Where(s => roomIds.Contains(s.RoomId)
+            && s.StartAt < lastEndUtc && s.EndAt > earliestEnd).ToListAsync();
+
+        for (var day = 0; day < days; day++)
+        for (var roomIndex = 0; roomIndex < rooms.Count; roomIndex++)
+        {
+            var room = rooms[roomIndex];
+            var movie = movies[(day * rooms.Count + roomIndex) % movies.Count];
+            var startUtc = tonightUtc.AddDays(day);
+            var endUtc = startUtc.AddMinutes(movie.DurationMinutes);
+            if (startUtc <= DateTime.UtcNow || existing.Any(s => s.RoomId == room.Id
+                && s.StartAt < endUtc.AddMinutes(cleaningMinutes) && s.EndAt > startUtc.AddMinutes(-cleaningMinutes))) continue;
+
+            db.Showtimes.Add(new Showtime
+            {
+                CinemaId = room.CinemaId,
+                RoomId = room.Id,
+                MovieId = movie.Id,
+                StartAt = startUtc,
+                EndAt = endUtc,
             });
         }
         await db.SaveChangesAsync();

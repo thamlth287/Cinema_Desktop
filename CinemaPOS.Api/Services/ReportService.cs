@@ -15,7 +15,7 @@ public class ReportService(AppDbContext db)
         var ids = cinemaIds.ToList();
         var rows = await db.Orders
             .Where(o => ids.Contains(o.CinemaId) && o.BusinessDate >= from && o.BusinessDate <= to
-                        && o.Status != "Draft")
+                        && o.Status == OrderStatus.Paid)
             .GroupBy(o => o.CinemaId)
             .Select(g => new RevenueRow(
                 g.Key, g.Count(),

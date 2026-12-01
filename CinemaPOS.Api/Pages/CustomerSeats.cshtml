@@ -1,0 +1,62 @@
+@page "/khach/ghe/{showtimeId:int}"
+@model CinemaPOS.Api.Pages.CustomerSeatsModel
+@using CinemaPOS.Shared.Dtos
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@{
+    var map = Model.Map;
+    var date = map.StartAtLocal.ToString("yyyy-MM-dd");
+}
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chọn ghế · @map.MovieTitle</title>
+    <link rel="stylesheet" href="~/customer/portal.css" asp-append-version="true">
+    <script defer src="~/customer/seats.js" asp-append-version="true"></script>
+</head>
+<body>
+<main class="shell">
+    <a class="back" asp-page="/CustomerPortal" asp-route-movieId="@Model.MovieId" asp-route-date="@date">← Lịch chiếu</a>
+    <h1>Chọn ghế</h1>
+    <p>@map.MovieTitle · @map.Format · @map.RoomName · @map.StartAtLocal.ToString("HH:mm dd/MM/yyyy")</p>
+    <p id="seat-message" role="status">@(Model.Notice ?? Model.Confirmation)</p>
+    <p id="hold-expiry" hidden="@(map.MyHoldExpiresAtUtc is null)">Hạn giữ gần nhất <strong>@(map.MyHoldExpiresAtUtc?.Add(CinemaPOS.Api.Data.SeedData.VnOffset).ToString("HH:mm:ss"))</strong> (giờ Việt Nam)</p>
+    <p id="show-started" hidden="@Model.CanHold">Suất chiếu đã bắt đầu.</p>
+    <form method="post" id="seat-map" asp-page="/CustomerSeats" asp-route-showtimeId="@map.ShowtimeId"
+          data-state="@Url.Page("/CustomerSeats", "State", new { showtimeId = map.ShowtimeId })"
+          data-hold="@Url.Page("/CustomerSeats", "Hold", new { showtimeId = map.ShowtimeId })"
+          data-release="@Url.Page("/CustomerSeats", "Release", new { showtimeId = map.ShowtimeId })">
+        <fieldset class="panel seat-panel">
+            <legend>Sơ đồ ghế</legend>
+            <ul class="seat-legend" aria-label="Chú thích trạng thái ghế">
+                <li><i data-status="Sold" aria-hidden="true"></i>Đã đặt</li>
+                <li><i data-status="Held" aria-hidden="true"></i>Đang giữ ghế (khách khác)</li>
+                <li><i data-status="HeldByMe" aria-hidden="true"></i>Bạn đang giữ</li>
+            </ul>
+            <p class="screen">Màn hình</p>
+            @foreach (var row in map.Seats.GroupBy(s => s.Row))
+            {
+                <div class="seat-row">
+                    @foreach (var seat in row)
+                    {
+                        var mine = seat.Status == SeatStatus.HeldByMe;
+                        <button class="seat" type="submit" name="seatIds" value="@seat.Id" data-status="@seat.Status"
+                                asp-page="/CustomerSeats" asp-route-showtimeId="@map.ShowtimeId" asp-page-handler="@(mine ? "Release" : "Hold")"
+                                disabled="@(!Model.CanHold || (!mine && seat.Status != SeatStatus.Available))"
+                                aria-pressed="@(mine ? "true" : "false")" aria-label="@Model.SeatLabel(seat)"
+                                title="@Model.SeatLabel(seat)">@seat.Row@seat.Number</button>
+                    }
+                </div>
+            }
+        </fieldset>
+        <p class="seat-help">Bấm ghế trống để giữ ngay. Bấm lại ghế màu vàng để bỏ giữ. Với ghế đôi, thao tác áp dụng cho cả cặp.</p>
+        <div class="actions">
+            <span id="seat-cart" hidden="@(!Model.CanHold || map.MyHoldExpiresAtUtc is null)">
+                <a class="button primary" asp-page="/CustomerCheckout" asp-route-showtimeId="@map.ShowtimeId">Xem giỏ hàng</a>
+            </span>
+        </div>
+    </form>
+</main>
+</body>
+</html>

@@ -1,0 +1,204 @@
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text.Json;
+using CinemaPOS.Api.Data;
+using CinemaPOS.Api.Services;
+using CinemaPOS.Shared;
+using CinemaPOS.Shared.Dtos;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
+using QRCoder;
+
+namespace CinemaPOS.Api.Pages;
+
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds, PricingService pricing,
+    ProductService products, CheckoutService checkout, IDataProtectionProvider protection) : PageModel
+{
+    private readonly IDataProtector quoteProtector = protection.CreateProtector("CustomerCheckout.Quote.v1");
+    private readonly IDataProtector receiptProtector = protection.CreateProtector("CustomerCheckout.Receipt.v1");
+
+    public int ShowtimeId { get; private set; }
+    public SeatMapDto? Map { get; private set; }
+    public List<ProductDto> Combos { get; private set; } = [];
+    public List<TicketLine> Tickets { get; } = [];
+    public List<ComboLine> SelectedCombos { get; } = [];
+    public decimal Total => Tickets.Sum(t => t.Price) + SelectedCombos.Sum(c => c.Product.Price * c.Quantity);
+    public string? QuoteToken { get; private set; }
+    public string? BookingCode { get; private set; }
+    public string? BookingQr { get; private set; }
+    public CheckoutResultDto? Receipt { get; private set; }
+    public string? ErrorMessage { get; private set; }
+
+    public async Task<IActionResult> OnGetAsync(int showtimeId, string? receipt, Guid? draft = null)
+    {
+        if (draft is Guid key && receipt is null)
+        {
+            var (owner, _) = await GetCustomerAsync();
+            var entry = await db.ChatMessages.AsNoTracking().SingleOrDefaultAsync(m => m.CartId == owner
+                && m.ShowtimeId == showtimeId && m.DraftKey == key, HttpContext.RequestAborted);
+            if (entry?.DraftJson is null) return NotFound();
+            var saved = JsonSerializer.Deserialize<ChatDraft>(entry.DraftJson)!;
+            return await LoadCartAsync(showtimeId, saved.Quantities, saved, key);
+        }
+        if (receipt is null) return await LoadCartAsync(showtimeId);
+        var (cartId, _) = await GetCustomerAsync();
+        var reference = ReadToken<ReceiptReference>(receiptProtector, receipt);
+        if (reference is null || reference.CartId != cartId || reference.ShowtimeId != showtimeId)
+            return NotFound();
+
+        BookingCode = await FindBookingCodeAsync(reference);
+        if (BookingCode is null) return NotFound();
+        Receipt = await checkout.FindByKeyAsync(reference.CinemaId, reference.Key);
+        if (Receipt is null) return NotFound();
+        using var data = QRCodeGenerator.GenerateQrCode(BookingCode, QRCodeGenerator.ECCLevel.M);
+        using var qr = new PngByteQRCode(data);
+        BookingQr = "data:image/png;base64," + Convert.ToBase64String(qr.GetGraphic(6));
+        return Page();
+    }
+
+    public Task<IActionResult> OnPostReviewAsync(int showtimeId, [FromForm] Dictionary<int, int> quantities) =>
+        LoadCartAsync(showtimeId, quantities);
+
+    public async Task<IActionResult> OnPostConfirmAsync(int showtimeId, [FromForm] string quoteToken)
+    {
+        var (cartId, memberId) = await GetCustomerAsync();
+        var quote = ReadToken<Quote>(quoteProtector, quoteToken);
+        if (quote is null || quote.Reference.CartId != cartId || quote.Reference.ShowtimeId != showtimeId
+            || quote.MemberId != memberId)
+            return BadRequest();
+
+        var reference = quote.Reference;
+        if (await FindBookingCodeAsync(reference) is null)
+        {
+            if (quote.ExpiresAtUtc <= DateTime.UtcNow)
+                return await ConflictCartAsync(showtimeId, "Ghế đã hết thời gian giữ. Vui lòng chọn lại.");
+
+            var request = new CheckoutRequest(reference.Key, reference.CartId, quote.Tickets, quote.Products,
+                [new PaymentInput(PaymentMethods.QR, quote.Total, null, "DEMO-" + reference.Key.ToString("N"))],
+                memberId);
+            try
+            {
+                await checkout.CheckoutOnlineAsync(reference.CinemaId, request, quote.FromChat);
+            }
+            catch (CheckoutException ex)
+            {
+                // Một lần xác nhận song song có thể đã hoàn tất khi yêu cầu này kiểm tra ghế.
+                if (await FindBookingCodeAsync(reference) is null)
+                    return await ConflictCartAsync(showtimeId, ex.Message);
+            }
+        }
+
+        return RedirectToPage(new { showtimeId,
+            receipt = receiptProtector.Protect(JsonSerializer.Serialize(reference)) });
+    }
+
+    private async Task<IActionResult> LoadCartAsync(int showtimeId, Dictionary<int, int>? quantities = null,
+        ChatDraft? draft = null, Guid? draftKey = null)
+    {
+        if (!ModelState.IsValid) return BadRequest();
+        ShowtimeId = showtimeId;
+        var (cartId, memberId) = await GetCustomerAsync();
+        if (cartId is null) return RedirectToPage("/CustomerPortal");
+
+        var cinemaId = await (from show in db.Showtimes
+            join venue in db.Cinemas on show.CinemaId equals venue.Id
+            where show.Id == showtimeId && !venue.IsDemo
+            select (int?)venue.Id).SingleOrDefaultAsync(HttpContext.RequestAborted);
+        if (cinemaId is not int cinema) return NotFound();
+        var reference = new ReceiptReference(draftKey ?? Guid.NewGuid(), cartId.Value, cinema, showtimeId);
+        if (draft is not null && await FindBookingCodeAsync(reference) is not null)
+            return RedirectToPage(new { showtimeId, receipt = receiptProtector.Protect(JsonSerializer.Serialize(reference)) });
+        Map = await holds.GetSeatMapAsync(cinema, showtimeId, cartId, online: true);
+        if (Map is null) return NotFound();
+        if (Map.MyHoldExpiresAtUtc is not { } expires || expires <= DateTime.UtcNow)
+        {
+            ErrorMessage ??= "Giỏ chưa có ghế đang giữ cho suất chiếu này.";
+            if (draft is not null) Response.StatusCode = StatusCodes.Status409Conflict;
+            return Page();
+        }
+
+        var priceList = await pricing.GetPriceListAsync(cinema, showtimeId);
+        var seats = Map.Seats.Where(s => s.Status == SeatStatus.HeldByMe);
+        if (draft is not null && (draft.ExpiresAtUtc <= DateTime.UtcNow
+            || !seats.Select(s => s.Id).Order().SequenceEqual(draft.SeatIds)))
+        {
+            ErrorMessage = "Ghế của đơn nháp đã thay đổi hoặc hết hạn. Vui lòng chọn lại.";
+            Response.StatusCode = StatusCodes.Status409Conflict;
+            return Page();
+        }
+        foreach (var group in seats.GroupBy(s => (IsCouple: s.CoupleGroup.HasValue, Key: s.CoupleGroup ?? s.Id)))
+        {
+            var code = group.Key.IsCouple ? "COUPLE" : "ADULT";
+            var type = priceList?.TicketTypes.FirstOrDefault(t => t.Code == code);
+            var price = priceList?.Prices.FirstOrDefault(p => p.TicketTypeId == type?.Id && p.SeatType == group.First().SeatType);
+            if (type is null || price is null || (group.Key.IsCouple && group.Count() != 2))
+            {
+                Tickets.Clear();
+                ErrorMessage = "Chưa có giá hoặc nhóm ghế hợp lệ cho suất chiếu này. Vui lòng chọn lại.";
+                return Page();
+            }
+            Tickets.Add(new(string.Join("–", group.Select(s => $"{s.Row}{s.Number}")), type.Name,
+                price.Price, new(showtimeId, type.Id, group.Select(s => s.Id).ToList())));
+        }
+        if (Tickets.Count == 0) return Page();
+        Combos = (await products.GetForCinemaAsync(cinema)).Where(p => p.IsCombo).ToList();
+        if (quantities is null) return Page();
+
+        foreach (var (productId, quantity) in quantities)
+        {
+            var combo = Combos.FirstOrDefault(p => p.Id == productId);
+            if (combo is null || quantity < 0 || quantity > Math.Min(combo.Available, 20))
+            {
+                SelectedCombos.Clear();
+                ErrorMessage = "Số lượng combo vượt mức có thể bán. Vui lòng chọn lại.";
+                Response.StatusCode = StatusCodes.Status409Conflict;
+                return Page();
+            }
+            if (quantity > 0) SelectedCombos.Add(new(combo, quantity));
+        }
+
+        QuoteToken = quoteProtector.Protect(JsonSerializer.Serialize(new Quote(reference, memberId,
+            draft is not null && draft.ExpiresAtUtc < expires ? draft.ExpiresAtUtc : expires,
+            Tickets.Select(t => t.Line).ToList(),
+            SelectedCombos.Select(c => new CheckoutProductLine(c.Product.Id, c.Quantity)).ToList(), Total, draft is not null)));
+        return Page();
+    }
+
+    private async Task<IActionResult> ConflictCartAsync(int showtimeId, string message)
+    {
+        ErrorMessage = message;
+        Response.StatusCode = StatusCodes.Status409Conflict;
+        return await LoadCartAsync(showtimeId);
+    }
+
+    private async Task<(Guid? CartId, int? MemberId)> GetCustomerAsync()
+    {
+        var customer = (await HttpContext.AuthenticateAsync(CustomerPortalModel.Scheme)).Principal;
+        Guid? cartId = Guid.TryParse(customer?.FindFirstValue(CustomerPortalModel.CartClaim), out var cart) ? cart : null;
+        int? memberId = customer?.HasClaim("customer_type", "member") == true
+            && int.TryParse(customer.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+        return (cartId, memberId);
+    }
+
+    private Task<string?> FindBookingCodeAsync(ReceiptReference reference) => db.OnlineBookings
+        .Where(b => b.Order.CinemaId == reference.CinemaId && b.Order.IdempotencyKey == reference.Key)
+        .Select(b => (string?)b.BookingCode).SingleOrDefaultAsync(HttpContext.RequestAborted);
+
+    private static T? ReadToken<T>(IDataProtector protector, string? token)
+    {
+        if (string.IsNullOrWhiteSpace(token)) return default;
+        try { return JsonSerializer.Deserialize<T>(protector.Unprotect(token)); }
+        catch (CryptographicException) { return default; }
+        catch (JsonException) { return default; }
+    }
+
+    public sealed record TicketLine(string Seats, string Name, decimal Price, CheckoutTicketLine Line);
+    public sealed record ComboLine(ProductDto Product, int Quantity);
+    private sealed record ReceiptReference(Guid Key, Guid CartId, int CinemaId, int ShowtimeId);
+    private sealed record Quote(ReceiptReference Reference, int? MemberId, DateTime ExpiresAtUtc,
+        List<CheckoutTicketLine> Tickets, List<CheckoutProductLine> Products, decimal Total, bool FromChat = false);
+}

@@ -22,6 +22,46 @@ namespace CinemaPOS.Api.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("CinemaPOS.Api.Entities.AiQueryLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("GeneratedSql")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("NaturalPrompt")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("ScopeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("AiQueryLogs");
+                });
+
             modelBuilder.Entity("CinemaPOS.Api.Entities.AuditLog", b =>
                 {
                     b.Property<int>("Id")
@@ -167,6 +207,52 @@ namespace CinemaPOS.Api.Migrations
                     b.HasIndex("BenefitCodeId", "BusinessDate");
 
                     b.ToTable("BenefitUses");
+                });
+
+            modelBuilder.Entity("CinemaPOS.Api.Entities.BookingChatMessage", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Answer")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("CartId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DraftJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid?>("DraftKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Question")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("ShowtimeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Tool")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DraftKey")
+                        .IsUnique()
+                        .HasFilter("[DraftKey] IS NOT NULL");
+
+                    b.HasIndex("CartId", "Id");
+
+                    b.ToTable("ChatMessages");
                 });
 
             modelBuilder.Entity("CinemaPOS.Api.Entities.Cinema", b =>
@@ -399,12 +485,32 @@ namespace CinemaPOS.Api.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int>("DurationMinutes")
                         .HasColumnType("int");
 
                     b.Property<string>("Format")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Genre")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ReviewSummaryJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<long>("ReviewVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("SummarizedReviewCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("SummaryGeneratedAtUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -413,6 +519,61 @@ namespace CinemaPOS.Api.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Movies");
+                });
+
+            modelBuilder.Entity("CinemaPOS.Api.Entities.MovieReview", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AiReason")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("CinemaId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsSpoiler")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsToxic")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("MemberId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MovieId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Sentiment")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MemberId");
+
+                    b.HasIndex("MovieId", "MemberId")
+                        .IsUnique();
+
+                    b.HasIndex("MovieId", "Status");
+
+                    b.ToTable("MovieReviews");
                 });
 
             modelBuilder.Entity("CinemaPOS.Api.Entities.OnlineBooking", b =>
@@ -427,6 +588,9 @@ namespace CinemaPOS.Api.Migrations
 
                     b.Property<DateTime?>("ProductsCollectedAtUtc")
                         .HasColumnType("datetime2");
+
+                    b.Property<bool>("StockDeductedAtCheckout")
+                        .HasColumnType("bit");
 
                     b.Property<DateTime?>("TicketsCollectedAtUtc")
                         .HasColumnType("datetime2");
@@ -452,6 +616,13 @@ namespace CinemaPOS.Api.Migrations
 
                     b.Property<DateOnly>("BusinessDate")
                         .HasColumnType("date");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)")
+                        .HasDefaultValue("POS");
 
                     b.Property<int>("CinemaId")
                         .HasColumnType("int");
@@ -622,6 +793,9 @@ namespace CinemaPOS.Api.Migrations
 
                     b.Property<bool>("IsRevoked")
                         .HasColumnType("bit");
+
+                    b.Property<Guid?>("ShiftId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<int>("TerminalId")
                         .HasColumnType("int");
@@ -879,6 +1053,13 @@ namespace CinemaPOS.Api.Migrations
                     b.Property<int>("ShowtimeId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)")
+                        .HasDefaultValue("POS");
+
                     b.Property<int>("TerminalId")
                         .HasColumnType("int");
 
@@ -1119,6 +1300,25 @@ namespace CinemaPOS.Api.Migrations
                     b.Navigation("Cinema");
 
                     b.Navigation("Region");
+                });
+
+            modelBuilder.Entity("CinemaPOS.Api.Entities.MovieReview", b =>
+                {
+                    b.HasOne("CinemaPOS.Api.Entities.Member", "Member")
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CinemaPOS.Api.Entities.Movie", "Movie")
+                        .WithMany()
+                        .HasForeignKey("MovieId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Member");
+
+                    b.Navigation("Movie");
                 });
 
             modelBuilder.Entity("CinemaPOS.Api.Entities.OnlineBooking", b =>
