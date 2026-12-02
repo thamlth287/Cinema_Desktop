@@ -266,7 +266,7 @@ Thành viên: `TV0001` Nguyễn Văn An — 0912345678; `TV0002` Trần Thị B�
 
 ### Nâng cao — chưa làm
 
-Refund có phê duyệt (MGR-07, BR-11), Cash Drawer Open, nhật ký AuditLogs đầy đủ (BR-12), thống kê khu vực chi tiết.
+Nhật ký AuditLogs đầy đủ (BR-12), thống kê khu vực chi tiết.
 
 ## 6. Các điểm thiết kế quan trọng
 
@@ -343,8 +343,8 @@ Hộp thoại máy in Windows chỉ gửi yêu cầu nhận vé hoặc Reprint s
 | TC-14 | Tổng khu vực | QLKV01: tổng = cộng 3 rạp |
 | TC-09 | Nhận vé online | BOX → Lấy vé online → `ONLINE-HN01-01` → in. Tra lại thấy vé đã nhận. |
 | TC-10 | Đổi bắp nước | CON → Đổi bắp nước → cùng mã → xác nhận giao. Lần hai hiển thị đã nhận. |
-| TC-11 | Refund có duyệt | Chưa triển khai |
-| TC-12 | Reprint | Tra QR `TKT-HN01-01`, mở Reprint sau khi nhận vé, kiểm tra dấu REPRINT trên bản in và người/máy/giờ trong AuditLogs. Mở két thủ công còn chờ triển khai. |
+| TC-11 | Refund có duyệt | Tại quầy chọn **Yêu cầu hoàn**, tra đơn và nhập lý do. Quản lý cùng rạp mở **Duyệt hoàn tiền** để duyệt hoặc từ chối. Khi duyệt, hệ thống hoàn toàn bộ số thực thu, đảo điểm đã cộng và ghi giảm doanh thu vào ngày nghiệp vụ duyệt. |
+| TC-12 | Reprint và mở két | Tra QR `TKT-HN01-01`, mở Reprint sau khi nhận vé, kiểm tra dấu REPRINT trên bản in và người/máy/giờ trong AuditLogs. Chọn **Mở két**, nhập lý do và kiểm tra bản ghi ManualCashDrawerOpen trong AuditLogs. |
 
 ## 9. Quy ước phát triển
 
@@ -357,7 +357,7 @@ CREATE USER CinemaAiReader FOR LOGIN CinemaAnalyticsLogin;
 ALTER ROLE CinemaAnalystReader ADD MEMBER CinemaAiReader;
 ```
 
-Đặt biến môi trường backend `ConnectionStrings__AnalyticsReadOnly` trỏ **cùng server và database** với kết nối nghiệp vụ, dùng thông tin đăng nhập của login này. Ví dụ cấu trúc: `Server=...;Database=...;User ID=CinemaAnalyticsLogin;Password=...;Encrypt=True`. Lưu mật khẩu trong cấu hình riêng của môi trường. Khởi động lại API rồi mở **Trợ lý AI phân tích** trên dashboard. Ví dụ: “Top 3 sản phẩm bán nhiều nhất tháng này”. SQL hiển thị kèm giá trị tham số. Cột hoàn tiền và mở két trả NULL cho đến khi có sổ nghiệp vụ tương ứng.
+Đặt biến môi trường backend `ConnectionStrings__AnalyticsReadOnly` trỏ **cùng server và database** với kết nối nghiệp vụ, dùng thông tin đăng nhập của login này. Ví dụ cấu trúc: `Server=...;Database=...;User ID=CinemaAnalyticsLogin;Password=...;Encrypt=True`. Lưu mật khẩu trong cấu hình riêng của môi trường. Khởi động lại API rồi mở **Trợ lý AI phân tích** trên dashboard. Ví dụ: “Top 3 sản phẩm bán nhiều nhất tháng này”. SQL hiển thị kèm giá trị tham số. Khoản hoàn lấy theo ngày phê duyệt. Số lần mở két thủ công được tính từ nhật ký theo nhân viên, rạp và ngày nghiệp vụ.
 
 - **Thêm / sửa bảng:** sửa `Entities/` + `AppDbContext`, rồi
   `cd CinemaPOS.Api && dotnet ef migrations add TenMoTa`. Không sửa migration đã có.
@@ -375,4 +375,4 @@ ALTER ROLE CinemaAnalystReader ADD MEMBER CinemaAiReader;
 - Chưa có màn hình quản lý nhân sự, bảng giá, danh mục sản phẩm — dữ liệu sửa trực tiếp trong database.
 - Máy in, máy quét, két tiền đang mô phỏng; in vé qua máy in Windows (có thể chọn Microsoft Print to PDF).
 - Chạy `dotnet test CinemaPOS.Tests` để kiểm tra lấy vé, đổi F&B, tra mã và nhật ký in lại trên SQLite.
-- Còn lại trong nhóm nghiệp vụ quầy gồm Refund có duyệt, Cash Drawer Open và nhật ký cho các thao tác này.
+- Két mô phỏng dùng quyền POS còn hiệu lực của nhân viên tại máy. Mỗi lần mở thủ công cần nhập lý do.

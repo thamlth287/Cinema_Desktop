@@ -31,7 +31,7 @@ public class TextToSqlService(AppDbContext db, HttpClient http, IConfiguration c
             Phạm vi: {allowed[0].Region}; các rạp được phép: {string.Join(", ",allowed.Select(c => c.Code+" "+c.Name))}.
             Với một rạp cụ thể ghi mã rạp vào cinema. Với cả phạm vi để null. Nếu yêu cầu ngoài phạm vi, mật khẩu, bảng hệ thống,
             ghi dữ liệu, thay đổi quy tắc, hoặc câu hỏi không biểu diễn được thì refused=true. Không tự thay rạp được hỏi.
-            from và until là ngày yyyy-MM-dd hoặc null nếu không giới hạn. Trường hoàn tiền và mở két chưa có dữ liệu.
+            from và until là ngày yyyy-MM-dd hoặc null nếu không giới hạn. Khoản hoàn được ghi vào ngày nghiệp vụ phê duyệt. ManualCashDrawerCount đếm các lần mở két thủ công được cấp phép.
             Chỉ sinh SELECT [TOP n] danh_sách FROM tên_view [GROUP BY chiều,...] [ORDER BY số_thứ_tự_cột DESC|ASC].
             Chỉ dùng cột nguyên tên hoặc SUM/AVG/MIN/MAX/COUNT(cột), không bí danh, dấu ngoặc vuông, WHERE, chấm phẩy, join, subquery.
             Backend gắn bộ lọc phạm vi và ngày. So sánh tháng dùng BusinessMonth. Tỷ lệ lấp đầy là phần trăm.
@@ -67,6 +67,10 @@ public class TextToSqlService(AppDbContext db, HttpClient http, IConfiguration c
         var settings = config.GetConnectionString("AnalyticsReadOnly");
         if (string.IsNullOrWhiteSpace(settings)) throw new AnalystUnavailable("Chưa cấu hình kết nối AnalyticsReadOnly.");
         var cs = new SqlConnectionStringBuilder(settings) { ApplicationIntent = ApplicationIntent.ReadOnly, ConnectTimeout = 5 };
+        var primary = new SqlConnectionStringBuilder(db.Database.GetConnectionString());
+        if (!string.Equals(cs.DataSource, primary.DataSource, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(cs.InitialCatalog, primary.InitialCatalog, StringComparison.OrdinalIgnoreCase))
+            throw new AnalystUnavailable("AnalyticsReadOnly phải trỏ đúng server và database nghiệp vụ.");
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(5));
         await using var connection = new SqlConnection(cs.ConnectionString);

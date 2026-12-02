@@ -4,7 +4,7 @@ using CinemaPOS.Shared.Dtos;
 
 namespace CinemaPOS.Desktop.Views;
 
-public enum PickupMode { Lookup, Tickets, Products, Reprint }
+public enum PickupMode { Lookup, Tickets, Products, Reprint, Refund }
 
 public partial class PickupWindow : Window
 {
@@ -19,11 +19,13 @@ public partial class PickupWindow : Window
         _mode = mode;
         (Title, Confirm.Content) = mode switch
         {
+            PickupMode.Refund => ("Yêu cầu hoàn toàn bộ đơn", "Gửi yêu cầu"),
             PickupMode.Tickets => ("Lấy vé online", "Xem vé để in"),
             PickupMode.Products => ("Đổi bắp nước online", "Xác nhận giao bắp nước"),
             PickupMode.Reprint => ("In lại vé và hóa đơn", "Xem bản REPRINT"),
             _ => ("Tra cứu QR", "")
         };
+        if (mode == PickupMode.Refund) RefundPanel.Visibility = Visibility.Visible;
         if (mode == PickupMode.Lookup) Confirm.Visibility = Visibility.Collapsed;
     }
 
@@ -63,6 +65,7 @@ public partial class PickupWindow : Window
             {
                 PickupMode.Tickets => validTickets && r.BookingCode != null && r.Receipt.Tickets.Count > 0 && r.TicketsCollectedAtUtc == null,
                 PickupMode.Products => r.BookingCode != null && r.Products.Count > 0 && r.ProductsCollectedAtUtc == null,
+                PickupMode.Refund => validTickets && r.Receipt.NetAmount > 0 && r.TicketStates.All(t => t.CheckedInAtUtc == null),
                 PickupMode.Reprint => validTickets && (r.BookingCode == null || r.Receipt.Tickets.Count == 0 || r.TicketsCollectedAtUtc != null),
                 _ => false
             });
@@ -80,7 +83,14 @@ public partial class PickupWindow : Window
         IsEnabled = false;
         try
         {
-            if (_mode == PickupMode.Products)
+            if (_mode == PickupMode.Refund)
+            {
+                if (string.IsNullOrWhiteSpace(Reason.Text)) { Reason.Focus(); return; }
+                await _api.RequestRefundAsync(new(r.Receipt.OrderCode, Reason.Text.Trim()));
+                Details.Text = $"Đã gửi yêu cầu hoàn đơn {r.Receipt.OrderCode}, đang chờ quản lý duyệt.";
+                Confirm.IsEnabled = false;
+            }
+            else if (_mode == PickupMode.Products)
             {
                 await _api.CollectProductsAsync(r.BookingCode!);
                 Details.Text = $"Đã giao bắp nước của đơn {r.Receipt.OrderCode}.";

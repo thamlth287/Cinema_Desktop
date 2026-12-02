@@ -14,7 +14,8 @@ public class OnlineBooking
 public class AuditLog
 {
     public int Id { get; set; }
-    public int OrderId { get; set; }
+    public int? OrderId { get; set; }
+    public string? Reason { get; set; }
     public int CinemaId { get; set; }
     public int TerminalId { get; set; }
     public int EmployeeId { get; set; }

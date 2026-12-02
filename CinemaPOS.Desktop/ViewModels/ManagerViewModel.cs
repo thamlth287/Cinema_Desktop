@@ -29,12 +29,33 @@ public partial class ManagerViewModel : ObservableObject, IDisposable
     {
         await Task.WhenAll(LoadDashboardAsync(), LoadTerminalsAsync(), LoadFormDataAsync());
         await LoadShowtimesAsync();
+        await LoadRefundsAsync();
         await LoadReviewsAsync();
         _timer.Start();
     }
 
     public void Dispose() => _timer.Stop();
     public AnalystViewModel Analyst { get; }
+
+    [ObservableProperty] private List<RefundRow> refundRows = [];
+    [ObservableProperty] private RefundRow? selectedRefund;
+
+    [RelayCommand]
+    private Task LoadRefundsAsync() => TryAsync(async () => RefundRows = await _api.GetRefundsAsync());
+
+    [RelayCommand]
+    private async Task DecideRefundAsync(string decision)
+    {
+        if (SelectedRefund is not { Status: "Pending" } row) { Show("Chọn yêu cầu đang chờ duyệt.", true); return; }
+        bool approve = decision == "Approve";
+        string action = approve ? "Duyệt" : "Từ chối";
+        if (MessageBox.Show($"{action} hoàn {row.Amount:N0} đ cho đơn {row.OrderCode}?", "Hoàn tiền",
+                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (await TryAsync(() => _api.DecideRefundAsync(row.Id, approve)))
+            Show(approve ? "Đã ghi nhận giao dịch hoàn." : "Đã từ chối yêu cầu.");
+        await LoadRefundsAsync();
+        await LoadDashboardAsync();
+    }
 
     [ObservableProperty] private List<ReviewRow> reviewRows = [];
     [ObservableProperty] private ReviewRow? selectedReview;

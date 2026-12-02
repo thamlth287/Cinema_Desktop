@@ -23,6 +23,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ComboItem> ComboItems => Set<ComboItem>();
     public DbSet<ProductStock> ProductStocks => Set<ProductStock>();
     public DbSet<Order> Orders => Set<Order>();
+    public DbSet<Refund> Refunds => Set<Refund>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<TicketSeat> TicketSeats => Set<TicketSeat>();
@@ -40,6 +41,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.Entity<Refund>().Property(r => r.Amount).HasPrecision(18, 0);
+        b.Entity<Refund>().Property(r => r.Status).HasMaxLength(16);
+        b.Entity<Refund>().Property(r => r.Reason).HasMaxLength(500);
+        b.Entity<Refund>().HasIndex(r => r.OrderId).IsUnique().HasFilter("[Status] <> 'Rejected'");
+        b.Entity<Refund>().HasOne(r => r.Order).WithMany().OnDelete(DeleteBehavior.Restrict);
         b.Entity<MovieReview>().HasIndex(r => new { r.MovieId, r.MemberId }).IsUnique();
         b.Entity<MovieReview>().HasIndex(r => new { r.MovieId, r.Status });
         b.Entity<BookingChatMessage>().HasIndex(m => new { m.CartId, m.Id });
@@ -83,6 +89,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<OnlineBooking>().Property(x => x.BookingCode).HasMaxLength(64);
         b.Entity<OnlineBooking>().HasIndex(x => x.BookingCode).IsUnique();
         b.Entity<AuditLog>().Property(x => x.Action).HasMaxLength(32);
+        b.Entity<AuditLog>().Property(x => x.Reason).HasMaxLength(500);
         b.Entity<AuditLog>().HasIndex(x => new { x.CinemaId, x.OrderId, x.CreatedAtUtc });
 
         // ===== Bán hàng =====

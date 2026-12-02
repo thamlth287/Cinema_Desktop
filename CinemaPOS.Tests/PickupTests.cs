@@ -61,6 +61,25 @@ public class PickupTests : IAsyncLifetime
         return Task.CompletedTask;
     }
 
+    [Fact]
+    public async Task RefundRechecksTicketAtApprovalAndRestoresOnlyUndeliveredStock()
+    {
+        await using var db = Open();
+        await db.OnlineBookings.ExecuteUpdateAsync(u => u.SetProperty(b => b.StockDeductedAtCheckout, true));
+        var service = new RefundService(db);
+        await service.RequestAsync(_actor, new("ORDER", "Hoàn vé và combo"));
+        var id = await db.Refunds.Select(r => r.Id).SingleAsync();
+        await db.Tickets.ExecuteUpdateAsync(u => u.SetProperty(t => t.CheckedInAtUtc, DateTime.UtcNow));
+        await Assert.ThrowsAsync<CheckoutException>(() => service.DecideAsync(1, 4, id, true));
+        Assert.Equal("Pending", await db.Refunds.Select(r => r.Status).SingleAsync());
+        await db.Tickets.ExecuteUpdateAsync(u => u.SetProperty(t => t.CheckedInAtUtc, (DateTime?)null));
+        await service.DecideAsync(1, 4, id, true);
+        Assert.False(await db.TicketSeats.Select(t => t.IsActive).SingleAsync());
+        Assert.Equal(TicketStatus.Refunded, await db.Tickets.Select(t => t.Status).SingleAsync());
+        Assert.Equal(new[] { 10, 12 }, await db.ProductStocks.OrderBy(s => s.Product.Code).Select(s => s.Quantity).ToArrayAsync());
+        await Assert.ThrowsAsync<CheckoutException>(() => Service(db).CollectAsync(_actor, "BOOK", false));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

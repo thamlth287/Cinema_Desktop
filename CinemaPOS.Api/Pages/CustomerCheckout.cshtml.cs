@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.Json;
 using CinemaPOS.Api.Data;
+using CinemaPOS.Api.Entities;
 using CinemaPOS.Api.Services;
 using CinemaPOS.Shared;
 using CinemaPOS.Shared.Dtos;
@@ -28,6 +29,7 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
     public List<ComboLine> SelectedCombos { get; } = [];
     public decimal Total => Tickets.Sum(t => t.Price) + SelectedCombos.Sum(c => c.Product.Price * c.Quantity);
     public string? QuoteToken { get; private set; }
+    public bool IsRefunded { get; private set; }
     public string? BookingCode { get; private set; }
     public string? BookingQr { get; private set; }
     public CheckoutResultDto? Receipt { get; private set; }
@@ -52,6 +54,8 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
 
         BookingCode = await FindBookingCodeAsync(reference);
         if (BookingCode is null) return NotFound();
+        IsRefunded = await db.OnlineBookings.AnyAsync(b => b.BookingCode == BookingCode && b.Order.Status == OrderStatus.Refunded);
+        if (IsRefunded) return Page();
         Receipt = await checkout.FindByKeyAsync(reference.CinemaId, reference.Key);
         if (Receipt is null) return NotFound();
         using var data = QRCodeGenerator.GenerateQrCode(BookingCode, QRCodeGenerator.ECCLevel.M);

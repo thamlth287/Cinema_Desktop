@@ -6,12 +6,17 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@(Model.Receipt is null ? "Giỏ hàng" : "Đã thanh toán") · Bỏng Ngô Cinema</title>
+    <title>@(Model.IsRefunded ? "Đã hoàn tiền" : Model.Receipt is null ? "Giỏ hàng" : "Đã thanh toán") · Bỏng Ngô Cinema</title>
     <link rel="stylesheet" href="~/customer/portal.css" asp-append-version="true">
 </head>
 <body>
 <main class="shell">
-    @if (Model.Receipt is { } receipt)
+    @if (Model.IsRefunded)
+    {
+        <h1>Đơn đã hoàn tiền</h1>
+        <p>Mã đặt chỗ @Model.BookingCode đã hết hiệu lực.</p>
+    }
+    else if (Model.Receipt is { } receipt)
     {
         <h1>Đã thanh toán</h1>
         <p>Demo Payment · @receipt.NetAmount.ToString("N0") ₫</p>

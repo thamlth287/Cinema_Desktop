@@ -297,6 +297,25 @@
                     </DataGrid>
                 </DockPanel>
             </TabItem>
+            <TabItem Header="Duyệt hoàn tiền">
+                <DockPanel Margin="10">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                        <Button Content="Làm mới" Command="{Binding LoadRefundsCommand}"/>
+                        <Button Content="Duyệt hoàn" Margin="8,0" Command="{Binding DecideRefundCommand}" CommandParameter="Approve"/>
+                        <Button Content="Từ chối" Command="{Binding DecideRefundCommand}" CommandParameter="Reject"/>
+                    </StackPanel>
+                    <DataGrid ItemsSource="{Binding RefundRows}" SelectedItem="{Binding SelectedRefund}" IsReadOnly="True" AutoGenerateColumns="False">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Đơn" Binding="{Binding OrderCode}"/>
+                            <DataGridTextColumn Header="Số tiền (đ)" Binding="{Binding Amount, StringFormat=N0}"/>
+                            <DataGridTextColumn Header="Mã NV" Binding="{Binding RequestedBy}"/>
+                            <DataGridTextColumn Header="Lúc gửi" Binding="{Binding RequestedAt, StringFormat=dd/MM/yyyy HH:mm}"/>
+                            <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}"/>
+                            <DataGridTextColumn Header="Lý do" Binding="{Binding Reason}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
             <TabItem Header="Duyệt đánh giá">
                 <DockPanel Margin="12">
                     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">

@@ -90,6 +90,7 @@ builder.Services.AddScoped<ProductService>();
 builder.Services.AddScoped<CheckoutService>();
 builder.Services.AddScoped<PickupService>();
 builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<RefundService>();
 builder.Services.AddScoped<BenefitService>();
 builder.Services.AddHttpClient<BookingChatPlanner>(client => client.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddScoped<BookingChatService>();

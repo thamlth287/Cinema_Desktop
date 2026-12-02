@@ -154,6 +154,10 @@ public class ApiClient
         await EnsureOkAsync(response, isLogin: false);
         return (await response.Content.ReadFromJsonAsync<AnalystResult>())!;
     }
+    public Task OpenCashDrawerAsync(string reason) => PostAsync("api/terminals/cash-drawer/open", reason);
+    public Task RequestRefundAsync(RequestRefund input) => PostAsync("api/refunds", input);
+    public Task<List<RefundRow>> GetRefundsAsync() => GetAsync<List<RefundRow>>("api/refunds");
+    public Task DecideRefundAsync(int id, bool approve) => PostAsync($"api/refunds/{id}/decision", approve);
     public Task<List<ReviewRow>> GetReviewsAsync() => GetAsync<List<ReviewRow>>("api/manage/reviews");
     public Task DecideReviewAsync(int id, ReviewDecision decision) => PostAsync($"api/manage/reviews/{id}", decision);
     public Task RefreshSummaryAsync(int movieId) => PostAsync($"api/manage/reviews/summary/{movieId}", null);

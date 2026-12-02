@@ -52,13 +52,13 @@ public class PickupService(AppDbContext db, CheckoutService checkout)
                 .ExecuteUpdateAsync(s => s.SetProperty(b => b.ProductsCollectedAtUtc, now));
             if (updated == 0) throw new CheckoutException("Bắp nước đã nhận hoặc đơn không có bắp nước.");
             if (!await booking.AnyAsync(b => b.StockDeductedAtCheckout))
-                await DeductStockAsync(actor.CinemaId, orderId.Value);
+                await AdjustStockAsync(db, actor.CinemaId, orderId.Value, restore: false);
         }
         await LogAsync(actor, orderId.Value, tickets ? "TicketPickup" : "ProductPickup", now);
         await tx.CommitAsync();
     }
 
-    private async Task DeductStockAsync(int cinemaId, int orderId)
+    internal static async Task AdjustStockAsync(AppDbContext db, int cinemaId, int orderId, bool restore)
     {
         var lines = await db.OrderItems.Where(i => i.OrderId == orderId && i.Kind == OrderItemKind.Product).ToListAsync();
         var ids = lines.Select(i => i.ProductId).ToList();
@@ -73,8 +73,9 @@ public class PickupService(AppDbContext db, CheckoutService checkout)
         }
         foreach (var (productId, qty) in need.OrderBy(n => n.Key))
         {
-            var changed = await db.ProductStocks.Where(s => s.CinemaId == cinemaId && s.ProductId == productId && s.Quantity >= qty)
-                .ExecuteUpdateAsync(set => set.SetProperty(s => s.Quantity, s => s.Quantity - qty));
+            var delta = restore ? qty : -qty;
+            var changed = await db.ProductStocks.Where(s => s.CinemaId == cinemaId && s.ProductId == productId && (restore || s.Quantity >= qty))
+                .ExecuteUpdateAsync(set => set.SetProperty(s => s.Quantity, s => s.Quantity + delta));
             if (changed == 0) throw new CheckoutException("Không đủ tồn kho để giao toàn bộ bắp nước.");
         }
     }

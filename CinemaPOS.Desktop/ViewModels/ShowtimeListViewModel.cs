@@ -252,6 +252,21 @@ public partial class ShowtimeListViewModel : ObservableObject, IDisposable
         if (mode == nameof(PickupMode.Products)) await Con.LoadAsync();
     }
 
+    [RelayCommand]
+    private async Task OpenCashDrawerAsync()
+    {
+        var reason = Microsoft.VisualBasic.Interaction.InputBox("Nhập lý do mở két (tối đa 500 ký tự).", "Mở két thủ công").Trim();
+        if (reason.Length == 0) return;
+        try
+        {
+            await _api.OpenCashDrawerAsync(reason);
+            MessageBox.Show("Đã mở két mô phỏng và ghi nhật ký.", "Mở két thủ công");
+        }
+        catch (ApiException ex) { MessageBox.Show(ex.Message, "Mở két thủ công"); }
+        catch (HttpRequestException) { MessageBox.Show("Không kết nối được API.", "Mở két thủ công"); }
+        catch (TaskCanceledException) { MessageBox.Show("Chưa nhận được xác nhận từ API.", "Mở két thủ công"); }
+    }
+
     // Phím Member: tra cứu hoặc tạo nhanh thành viên rồi gắn vào đơn
     [RelayCommand]
     private void OpenMember()

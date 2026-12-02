@@ -14,6 +14,29 @@ namespace CinemaPOS.Api.Controllers;
 [Authorize(Roles = Roles.Staff)]
 public class TerminalsController(AppDbContext db) : ControllerBase
 {
+    [HttpPost("cash-drawer/open")]
+    public async Task<IActionResult> OpenCashDrawer([FromBody] string reason)
+    {
+        if (User.GetTerminalId() is not int terminal || User.GetEmployeeId() is not int employee ||
+            User.GetCinemaId() is not int cinema) return Forbid();
+        reason = reason.Trim();
+        if (reason.Length is 0 or > 500)
+            return BadRequest(new ApiError("Nhập lý do mở két từ 1 đến 500 ký tự."));
+
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        var now = DateTime.UtcNow;
+        var allowed = await TerminalAccess.CurrentGrants(db, terminal, employee, now)
+            .AnyAsync(g => g.Terminal.CinemaId == cinema && g.Employee.CinemaId == cinema &&
+                g.Employee.Role == Roles.Staff && g.Terminal.Status != TerminalStatus.Locked);
+        if (!allowed) return StatusCode(StatusCodes.Status423Locked,
+            new ApiError("Máy POS bị khóa hoặc nhân viên không có quyền sử dụng máy này."));
+        db.AuditLogs.Add(new AuditLog { Action = "ManualCashDrawerOpen", Reason = reason,
+            CinemaId = cinema, EmployeeId = employee, TerminalId = terminal, CreatedAtUtc = now });
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return NoContent();
+    }
+
     // POST /api/terminals/heartbeat — máy POS báo "còn sống" mỗi 10 giây, nhận lại trạng thái (mục 10 spec)
     [HttpPost("heartbeat")]
     public async Task<ActionResult<HeartbeatResultDto>> Heartbeat()
