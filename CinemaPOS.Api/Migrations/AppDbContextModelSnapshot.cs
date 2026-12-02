@@ -914,6 +914,9 @@ namespace CinemaPOS.Api.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("OwnerCinemaId")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("Price")
                         .HasPrecision(18)
                         .HasColumnType("decimal(18,0)");
@@ -940,6 +943,9 @@ namespace CinemaPOS.Api.Migrations
                     b.Property<int>("CinemaId")
                         .HasColumnType("int");
 
+                    b.Property<bool?>("IsVisible")
+                        .HasColumnType("bit");
+
                     b.Property<int>("LowStockThreshold")
                         .HasColumnType("int");
 
@@ -948,6 +954,16 @@ namespace CinemaPOS.Api.Migrations
 
                     b.Property<int>("Quantity")
                         .HasColumnType("int");
+
+                    b.Property<string>("SaleCategory")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SaleName")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("SalePrice")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
 
                     b.HasKey("Id");
 

@@ -37,6 +37,7 @@ public class ManageController(AppDbContext db, ReportService reports) : Controll
             && db.Tickets.Any(t => t.Id == ts.TicketId && orderIds.Contains(t.OrderId)));
 
         var rev = (await reports.RevenueAsync([CinemaId], day, day)).GetValueOrDefault(CinemaId);
+        var exceptions = (await reports.ExceptionsAsync([CinemaId], day, day)).GetValueOrDefault(CinemaId);
         var now = DateTime.UtcNow;
         var terminals = (await db.PosTerminals.Where(t => t.CinemaId == CinemaId).ToListAsync())
             .Select(t => ReportService.DisplayStatus(t, now)).ToList();
@@ -46,7 +47,8 @@ public class ManageController(AppDbContext db, ReportService reports) : Controll
             rev?.Orders ?? 0, rev?.TicketRevenue ?? 0, rev?.ProductRevenue ?? 0, rev?.Refunds ?? 0, rev?.NetRevenue ?? 0,
             terminals.Count(s => s == TerminalStatus.Online),
             terminals.Count(s => s == TerminalStatus.Offline),
-            terminals.Count(s => s == TerminalStatus.Locked));
+            terminals.Count(s => s == TerminalStatus.Locked),
+            exceptions?.RefundCount ?? 0, exceptions?.ReprintCount ?? 0, exceptions?.ManualCashDrawerCount ?? 0);
     }
 
     // ===== MGR-05 Máy POS =====

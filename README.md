@@ -248,10 +248,12 @@ Thành viên: `TV0001` Nguyễn Văn An — 0912345678; `TV0002` Trần Thị B�
 | POS-07 → POS-11 | Giỏ hàng chung BOX/CON: Select (+/−), Change, Delete, Delete All |
 | POS-12 → POS-14 | Bắp nước, combo (tồn kho tính theo thành phần), tìm kiếm, lọc danh mục |
 | POS-16 → POS-18, BR-06, BR-13 | Thanh toán Cash (tiền thừa), QR/Credit mô phỏng; chốt đơn trong 1 transaction; chống thu 2 lần bằng IdempotencyKey |
-| MGR-01 | Dashboard rạp theo ngày nghiệp vụ |
+| MGR-01 | Dashboard theo ngày nghiệp vụ của rạp, gồm số tiền hoàn, số giao dịch hoàn đã duyệt, lượt in lại và lượt mở két thủ công. |
+| MGR-02 | Tab Nhân viên quản lý hồ sơ bán hàng, mật khẩu, trạng thái tài khoản và xem ca/máy được phân. Phân ca tại tab Quyền POS. |
+| MGR-04, BR-04 | Danh mục F&B quản lý sản phẩm, giá, tồn và ẩn/hiện theo rạp. Bảng giá vé đặt giá cơ bản theo loại vé, ghế và ngày. |
 | MGR-03 | Tạo / xóa suất chiếu, chặn trùng giờ trong phòng (+15 phút vệ sinh) |
 | MGR-05, TC-13 | Danh sách máy POS (Online/Offline/Locked), khóa / mở khóa từ xa |
-| REG-01 → REG-04, BR-14 | Danh sách rạp, trưởng rạp, doanh thu từng rạp + tổng khu vực, biểu đồ so sánh; chỉ xem |
+| REG-01 → REG-04, BR-14 | Danh sách rạp, trưởng rạp, biểu đồ so sánh doanh thu và số liệu ngoại lệ theo từng rạp và tổng khu vực trong khoảng ngày đã chọn. |
 
 ### MVP mở rộng — đang làm
 
@@ -372,7 +374,6 @@ ALTER ROLE CinemaAnalystReader ADD MEMBER CinemaAiReader;
 - Bắp nước bỏ vào giỏ chưa giữ chỗ trong kho như ghế; tồn kho được kiểm tra lại và trừ khi thanh toán.
 - Token có hạn 12 giờ; chuyển nhân viên sang rạp khác thì phiên đang mở vẫn thấy dữ liệu rạp cũ tới khi đăng nhập lại (có thể thêm `TokenVersion`).
 - Quản lý rạp / khu vực đăng nhập được trên mọi máy chạy app (dữ liệu vẫn giới hạn theo tài khoản).
-- Chưa có màn hình quản lý nhân sự, bảng giá, danh mục sản phẩm — dữ liệu sửa trực tiếp trong database.
 - Máy in, máy quét, két tiền đang mô phỏng; in vé qua máy in Windows (có thể chọn Microsoft Print to PDF).
 - Chạy `dotnet test CinemaPOS.Tests` để kiểm tra lấy vé, đổi F&B, tra mã và nhật ký in lại trên SQLite.
 - Két mô phỏng dùng quyền POS còn hiệu lực của nhân viên tại máy. Mỗi lần mở thủ công cần nhập lý do.

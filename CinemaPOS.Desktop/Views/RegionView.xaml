@@ -48,6 +48,27 @@
                 </Border>
             </UniformGrid>
 
+
+            <TextBlock Text="NGOẠI LỆ TOÀN KHU VỰC" FontWeight="Bold" Foreground="#6B7280" Margin="0,8,0,8"/>
+            <UniformGrid Columns="4">
+                <Border Style="{StaticResource Tile}">
+                    <StackPanel><TextBlock Text="Số tiền đã hoàn" Foreground="#6B7280" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Overview.TotalRefundAmount, StringFormat={}{0:N0} đ}" FontSize="24" FontWeight="Bold"/></StackPanel>
+                </Border>
+                <Border Style="{StaticResource Tile}">
+                    <StackPanel><TextBlock Text="Giao dịch hoàn đã duyệt" Foreground="#6B7280" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Overview.TotalRefundCount, StringFormat={}{0:N0}}" FontSize="24" FontWeight="Bold"/></StackPanel>
+                </Border>
+                <Border Style="{StaticResource Tile}">
+                    <StackPanel><TextBlock Text="Lượt in lại" Foreground="#6B7280" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Overview.TotalReprintCount, StringFormat={}{0:N0}}" FontSize="24" FontWeight="Bold"/></StackPanel>
+                </Border>
+                <Border Style="{StaticResource Tile}">
+                    <StackPanel><TextBlock Text="Lượt mở két thủ công" Foreground="#6B7280" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Overview.TotalManualCashDrawerCount, StringFormat={}{0:N0}}" FontSize="24" FontWeight="Bold"/></StackPanel>
+                </Border>
+            </UniformGrid>
+
             <!-- Biểu đồ so sánh doanh thu -->
             <TextBlock Text="SO SÁNH DOANH THU THUẦN (thanh nhạt = phần doanh thu vé)" FontWeight="Bold" Foreground="#6B7280" Margin="0,8,0,8"/>
             <Border Style="{StaticResource Tile}">
@@ -88,7 +109,10 @@
                     <DataGridTextColumn Header="Số đơn" Binding="{Binding Cinema.Orders}" Width="80"/>
                     <DataGridTextColumn Header="DT vé" Binding="{Binding Cinema.TicketRevenue, StringFormat={}{0:N0}}" Width="120"/>
                     <DataGridTextColumn Header="DT F&amp;B" Binding="{Binding Cinema.ProductRevenue, StringFormat={}{0:N0}}" Width="120"/>
-                    <DataGridTextColumn Header="Hoàn" Binding="{Binding Cinema.Refunds, StringFormat={}{0:N0}}" Width="90"/>
+                    <DataGridTextColumn Header="Đã hoàn (đ)" Binding="{Binding Cinema.Refunds, StringFormat={}{0:N0}}" Width="110"/>
+                    <DataGridTextColumn Header="Lần hoàn" Binding="{Binding Cinema.RefundCount}"/>
+                    <DataGridTextColumn Header="In lại" Binding="{Binding Cinema.ReprintCount}"/>
+                    <DataGridTextColumn Header="Mở két thủ công" Binding="{Binding Cinema.ManualCashDrawerCount}"/>
                     <DataGridTextColumn Header="DT thuần" Binding="{Binding Cinema.NetRevenue, StringFormat={}{0:N0}}" Width="130"/>
                     <DataGridTextColumn Header="Nguồn" Binding="{Binding DemoLabel}" Width="*"/>
                 </DataGrid.Columns>

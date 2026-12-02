@@ -29,6 +29,7 @@ public partial class ManagerViewModel : ObservableObject, IDisposable
     {
         await Task.WhenAll(LoadDashboardAsync(), LoadTerminalsAsync(), LoadFormDataAsync());
         await LoadShowtimesAsync();
+        await Task.WhenAll(LoadStaffCatalogAsync(), LoadProductCatalogAsync(), LoadPriceCatalogAsync());
         await LoadRefundsAsync();
         await LoadReviewsAsync();
         _timer.Start();

@@ -79,6 +79,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         b.Entity<Product>().HasIndex(p => p.Code).IsUnique();
         b.Entity<Product>().Property(p => p.Price).HasPrecision(18, 0);
+        b.Entity<ProductStock>().Property(s => s.SalePrice).HasPrecision(18, 0);
         b.Entity<Product>().HasMany(p => p.ComboItems).WithOne().HasForeignKey(ci => ci.ComboId);
         b.Entity<ComboItem>().HasOne(ci => ci.Product).WithMany().HasForeignKey(ci => ci.ProductId)
             .OnDelete(DeleteBehavior.Restrict);

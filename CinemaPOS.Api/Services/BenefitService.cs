@@ -32,10 +32,13 @@ public class BenefitService(AppDbContext db, PricingService pricing)
                 lines.Add(new PricedLine("Ticket", t.TicketTypeId, null, 1, price));
             }
         }
-        var ids = products.Select(p => p.ProductId).ToList();
-        var productPrices = await db.Products.Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Price);
+        var catalog = products.Count == 0 ? [] : await new ProductService(db).GetForCinemaAsync(cinemaId);
+        var productPrices = catalog.ToDictionary(p => p.Id, p => p.Price);
         foreach (var p in products.Where(p => p.Quantity > 0))
-            lines.Add(new PricedLine("Product", null, p.ProductId, p.Quantity, productPrices.GetValueOrDefault(p.ProductId)));
+        {
+            if (!productPrices.TryGetValue(p.ProductId, out var price)) throw new BenefitException("Sản phẩm không còn bán.");
+            lines.Add(new PricedLine("Product", null, p.ProductId, p.Quantity, price));
+        }
         return lines;
     }
 

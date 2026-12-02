@@ -14,8 +14,8 @@ public class RegionCinemaRow(RegionCinemaDto c, decimal max)
     public string DemoLabel => Cinema.IsDemo ? "DỮ LIỆU DEMO" : "";
     public string Manager => Cinema.ManagerName is null ? "—" : $"{Cinema.ManagerName} · {Cinema.ManagerPhone}";
     // Độ dài thanh (0–400 px) tỉ lệ với doanh thu thuần
-    public double BarWidth => max <= 0 ? 0 : (double)(Cinema.NetRevenue / max) * 400;
-    public double TicketBarWidth => max <= 0 ? 0 : (double)(Cinema.TicketRevenue / max) * 400;
+    public double BarWidth => max <= 0 ? 0 : (double)(Math.Max(0, Cinema.NetRevenue) / max) * 400;
+    public double TicketBarWidth => max <= 0 ? 0 : Math.Clamp((double)(Cinema.TicketRevenue / max) * 400, 0, BarWidth);
 }
 
 // Giao diện Quản lý khu vực (mục 5 spec) — chỉ xem

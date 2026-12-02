@@ -154,6 +154,12 @@ public class ApiClient
         await EnsureOkAsync(response, isLogin: false);
         return (await response.Content.ReadFromJsonAsync<AnalystResult>())!;
     }
+    public Task<List<StaffProfile>> GetStaffProfilesAsync() => GetAsync<List<StaffProfile>>("api/manage/catalog/staff");
+    public Task SaveStaffAsync(int id, SaveStaffProfile input) => PutAsync($"api/manage/catalog/staff/{id}", input);
+    public Task<List<CatalogItem>> GetCatalogItemsAsync() => GetAsync<List<CatalogItem>>("api/manage/catalog/products");
+    public Task SaveCatalogItemAsync(int id, SaveCatalogItem input) => PutAsync($"api/manage/catalog/products/{id}", input);
+    public Task<List<TicketRate>> GetTicketRatesAsync() => GetAsync<List<TicketRate>>("api/manage/catalog/prices");
+    public Task SaveTicketRateAsync(TicketRate input) => PutAsync("api/manage/catalog/prices", input);
     public Task OpenCashDrawerAsync(string reason) => PostAsync("api/terminals/cash-drawer/open", reason);
     public Task RequestRefundAsync(RequestRefund input) => PostAsync("api/refunds", input);
     public Task<List<RefundRow>> GetRefundsAsync() => GetAsync<List<RefundRow>>("api/refunds");

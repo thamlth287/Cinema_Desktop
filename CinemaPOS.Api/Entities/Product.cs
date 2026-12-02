@@ -9,6 +9,7 @@ public static class ProductCategories {
 }
 
 public class Product {
+    public int? OwnerCinemaId { get; set; }
     public int Id { get; set; }
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
@@ -31,6 +32,10 @@ public class ComboItem {
 
 // Tồn kho đủ bán theo từng rạp
 public class ProductStock {
+    public string? SaleName { get; set; }
+    public string? SaleCategory { get; set; }
+    public decimal? SalePrice { get; set; }
+    public bool? IsVisible { get; set; }
     public int Id { get; set; }
     public int CinemaId { get; set; }
     public int ProductId { get; set; }

@@ -38,14 +38,17 @@ public class RegionController(AppDbContext db, ReportService reports) : Controll
             .ToDictionary(g => g.Key, g => g.First());
 
         var rev = await reports.RevenueAsync(ids, f, t);
+        var exceptions = await reports.ExceptionsAsync(ids, f, t);
 
         var list = cinemas.Select(c =>
         {
             var r = rev.GetValueOrDefault(c.Id);
+            var e = exceptions.GetValueOrDefault(c.Id);
             var m = managers.GetValueOrDefault(c.Id);
             return new RegionCinemaDto(c.Id, c.Code, c.Name, c.Address, c.Rooms, c.IsDemo,
                 m?.FullName, m?.Phone,
-                r?.Orders ?? 0, r?.TicketRevenue ?? 0, r?.ProductRevenue ?? 0, r?.Refunds ?? 0, r?.NetRevenue ?? 0);
+                r?.Orders ?? 0, r?.TicketRevenue ?? 0, r?.ProductRevenue ?? 0, r?.Refunds ?? 0, r?.NetRevenue ?? 0,
+                e?.RefundCount ?? 0, e?.ReprintCount ?? 0, e?.ManualCashDrawerCount ?? 0);
         }).ToList();
 
         // TC-14: tổng khu vực = cộng từng rạp

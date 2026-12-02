@@ -21,7 +21,8 @@ public record CinemaDashboardDto(
     string CinemaCode, string CinemaName, DateOnly BusinessDate,
     int Rooms, int Showtimes, int TicketsSold, int Orders,
     decimal TicketRevenue, decimal ProductRevenue, decimal Refunds, decimal NetRevenue,
-    int TerminalsOnline, int TerminalsOffline, int TerminalsLocked);
+    int TerminalsOnline, int TerminalsOffline, int TerminalsLocked,
+    int RefundCount = 0, int ReprintCount = 0, int ManualCashDrawerCount = 0);
 
 // ===== Suất chiếu (MGR-03) =====
 public record RoomDto(int Id, string Name, int Capacity);
@@ -39,9 +40,16 @@ public record SaveMovieRequest(string Title, int DurationMinutes, string Format,
 public record RegionCinemaDto(
     int Id, string Code, string Name, string Address, int Rooms, bool IsDemo,
     string? ManagerName, string? ManagerPhone,
-    int Orders, decimal TicketRevenue, decimal ProductRevenue, decimal Refunds, decimal NetRevenue);
+    int Orders, decimal TicketRevenue, decimal ProductRevenue, decimal Refunds, decimal NetRevenue,
+    int RefundCount = 0, int ReprintCount = 0, int ManualCashDrawerCount = 0);
 
 public record RegionOverviewDto(
     string RegionName, DateOnly From, DateOnly To, int CinemaCount,
     decimal TotalTicketRevenue, decimal TotalProductRevenue, decimal TotalNetRevenue,
-    List<RegionCinemaDto> Cinemas);
+    List<RegionCinemaDto> Cinemas)
+{
+    public decimal TotalRefundAmount => Cinemas.Sum(c => c.Refunds);
+    public int TotalRefundCount => Cinemas.Sum(c => c.RefundCount);
+    public int TotalReprintCount => Cinemas.Sum(c => c.ReprintCount);
+    public int TotalManualCashDrawerCount => Cinemas.Sum(c => c.ManualCashDrawerCount);
+}

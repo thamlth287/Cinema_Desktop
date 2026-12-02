@@ -10,18 +10,31 @@ public class ProductService(AppDbContext db)
     // Danh sách sản phẩm đang bán tại rạp, kèm số lượng còn bán được
     public async Task<List<ProductDto>> GetForCinemaAsync(int cinemaId)
     {
-        var products = await db.Products
-            .Where(p => p.IsActive)
-            .Include(p => p.ComboItems).ThenInclude(ci => ci.Product)
+        var catalog = await LoadCatalogAsync(cinemaId);
+        return catalog.Where(x => x.Product.IsActive).Select(x => new ProductDto(x.Product.Id, x.Product.Code,
+            x.Product.Name, x.Product.Category, x.Product.Price, x.Product.IsCombo, x.Components, x.Available)).ToList();
+    }
+
+    internal async Task<List<(Product Product, int Available, string Components)>> LoadCatalogAsync(int cinemaId)
+    {
+        var products = await db.Products.AsNoTracking()
+            .Where(p => p.OwnerCinemaId == null || p.OwnerCinemaId == cinemaId)
+            .Include(p => p.ComboItems)
             .OrderBy(p => p.SortOrder).ThenBy(p => p.Name)
             .ToListAsync();
-        var stock = await db.ProductStocks.Where(s => s.CinemaId == cinemaId)
-            .ToDictionaryAsync(s => s.ProductId, s => s.Quantity);
-
-        return products.Select(p => new ProductDto(
-            p.Id, p.Code, p.Name, p.Category, p.Price, p.IsCombo,
-            p.IsCombo ? string.Join(" + ", p.ComboItems.Select(ci => $"{ci.Quantity} {ci.Product.Name}")) : "",
-            AvailableOf(p, stock))).ToList();
+        var settings = await db.ProductStocks.AsNoTracking().Where(s => s.CinemaId == cinemaId).ToDictionaryAsync(s => s.ProductId);
+        foreach (var p in products)
+        {
+            if (!settings.TryGetValue(p.Id, out var row)) continue;
+            p.Name = row.SaleName ?? p.Name;
+            p.Category = row.SaleCategory ?? p.Category;
+            p.Price = row.SalePrice ?? p.Price;
+            p.IsActive = row.IsVisible ?? p.IsActive;
+        }
+        var names = products.ToDictionary(p => p.Id, p => p.Name);
+        var stock = settings.ToDictionary(x => x.Key, x => x.Value.Quantity);
+        return products.Select(p => (p, AvailableOf(p, stock),
+            string.Join(" + ", p.ComboItems.Select(i => $"{i.Quantity} {names[i.ProductId]}")))).ToList();
     }
 
     public static void AddStockRequirements(Dictionary<int, int> need, Product product, int quantity)

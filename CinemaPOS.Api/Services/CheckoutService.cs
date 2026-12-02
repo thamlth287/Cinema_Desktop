@@ -102,10 +102,10 @@ public class CheckoutService(AppDbContext db, PricingService pricing, BenefitSer
 
         // 3. Bắp nước: giá lấy từ DB; gom số lượng cần trừ kho (combo → từng thành phần)
         var need = new Dictionary<int, int>();
+        var catalog = req.Products.Count == 0 ? [] : await new ProductService(db).LoadCatalogAsync(cinemaId);
         foreach (var line in req.Products.Where(p => p.Quantity > 0))
         {
-            var p = await db.Products.Include(x => x.ComboItems)
-                .FirstOrDefaultAsync(x => x.Id == line.ProductId && x.IsActive && (!online || x.IsCombo))
+            var p = catalog.FirstOrDefault(x => x.Product.Id == line.ProductId && x.Product.IsActive && (!online || x.Product.IsCombo)).Product
                 ?? throw new CheckoutException("Sản phẩm không còn bán.");
             order.Items.Add(new OrderItem
             {

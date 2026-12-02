@@ -144,8 +144,8 @@ public partial class ShowtimeListViewModel : ObservableObject, IDisposable
     {
         try
         {
-            if (!_priceCache.TryGetValue(showtimeId, out var list))
-                _priceCache[showtimeId] = list = await _api.GetPriceListAsync(showtimeId);
+            var list = await _api.GetPriceListAsync(showtimeId);
+            _priceCache[showtimeId] = list;
 
             var activeCode = ActiveType?.Type.Code;
             TicketTypes.Clear();

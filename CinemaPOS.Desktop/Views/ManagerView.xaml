@@ -68,7 +68,7 @@
                                    Foreground="#6B7280" FontSize="13" Margin="0,-8,0,16"/>
 
                         <TextBlock Text="DOANH THU" FontWeight="Bold" Foreground="#6B7280" Margin="0,0,0,8"/>
-                        <UniformGrid Columns="4">
+                        <UniformGrid Columns="3">
                             <Border Style="{StaticResource Tile}">
                                 <StackPanel><TextBlock Style="{StaticResource TileLabel}" Text="Doanh thu thuần"/>
                                 <TextBlock Style="{StaticResource TileValue}" Foreground="#B91C1C" Text="{Binding Dashboard.NetRevenue, StringFormat={}{0:N0} đ}"/></StackPanel>
@@ -81,9 +81,25 @@
                                 <StackPanel><TextBlock Style="{StaticResource TileLabel}" Text="Doanh thu F&amp;B"/>
                                 <TextBlock Style="{StaticResource TileValue}" Text="{Binding Dashboard.ProductRevenue, StringFormat={}{0:N0} đ}"/></StackPanel>
                             </Border>
+                        </UniformGrid>
+
+                        <TextBlock Text="NGOẠI LỆ TẠI RẠP" FontWeight="Bold" Foreground="#6B7280" Margin="0,8,0,8"/>
+                        <UniformGrid Columns="4">
                             <Border Style="{StaticResource Tile}">
-                                <StackPanel><TextBlock Style="{StaticResource TileLabel}" Text="Hoàn tiền"/>
-                                <TextBlock Style="{StaticResource TileValue}" Text="{Binding Dashboard.Refunds, StringFormat={}{0:N0} đ}"/></StackPanel>
+                                <StackPanel><TextBlock Text="Số tiền đã hoàn" Foreground="#6B7280" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding Dashboard.Refunds, StringFormat={}{0:N0} đ}" FontSize="24" FontWeight="Bold"/></StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Tile}">
+                                <StackPanel><TextBlock Text="Giao dịch hoàn đã duyệt" Foreground="#6B7280" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding Dashboard.RefundCount, StringFormat={}{0:N0}}" FontSize="24" FontWeight="Bold"/></StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Tile}">
+                                <StackPanel><TextBlock Text="Lượt in lại" Foreground="#6B7280" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding Dashboard.ReprintCount, StringFormat={}{0:N0}}" FontSize="24" FontWeight="Bold"/></StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Tile}">
+                                <StackPanel><TextBlock Text="Lượt mở két thủ công" Foreground="#6B7280" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding Dashboard.ManualCashDrawerCount, StringFormat={}{0:N0}}" FontSize="24" FontWeight="Bold"/></StackPanel>
                             </Border>
                         </UniformGrid>
 
@@ -293,6 +309,61 @@
                             <DataGridTextColumn Header="Kết thúc" Binding="{Binding ValidToLocal, StringFormat=HH:mm dd/MM/yyyy}" Width="135"/>
                             <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="120"/>
                             <DataGridTextColumn Header="Mã ca" Binding="{Binding ShiftId, TargetNullValue=Cá nhân}" Width="230"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Nhân viên">
+                <DockPanel Margin="12">
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <Button Content="Làm mới" Command="{Binding LoadStaffCatalogCommand}" Padding="10,4"/>
+                        <Button Content="Thêm nhân viên" Command="{Binding EditStaffCommand}" CommandParameter="New" Margin="8,0,0,0" Padding="10,4"/>
+                        <Button Content="Sửa hồ sơ" Command="{Binding EditStaffCommand}" Margin="8,0,0,0" Padding="10,4"/>
+                    </WrapPanel>
+                    <DataGrid ItemsSource="{Binding StaffProfiles}" SelectedItem="{Binding SelectedProfile}" IsReadOnly="True" SelectionMode="Single" AutoGenerateColumns="False">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Mã" Binding="{Binding Code}"/>
+                            <DataGridTextColumn Header="Họ tên" Binding="{Binding FullName}"/>
+                            <DataGridTextColumn Header="Chức danh" Binding="{Binding JobTitle}"/>
+                            <DataGridTextColumn Header="SĐT công việc" Binding="{Binding Phone}"/>
+                            <DataGridCheckBoxColumn Header="Hoạt động" Binding="{Binding IsActive}"/>
+                            <DataGridTextColumn Header="Ca và máy được phân" Binding="{Binding Assignments}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Danh mục F&amp;B">
+                <DockPanel Margin="12">
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <Button Content="Làm mới" Command="{Binding LoadProductCatalogCommand}" Padding="10,4"/>
+                        <Button Content="Thêm sản phẩm" Command="{Binding EditProductCommand}" CommandParameter="New" Margin="8,0,0,0" Padding="10,4"/>
+                        <Button Content="Sửa sản phẩm" Command="{Binding EditProductCommand}" Margin="8,0,0,0" Padding="10,4"/>
+                    </WrapPanel>
+                    <DataGrid ItemsSource="{Binding CatalogItems}" SelectedItem="{Binding SelectedCatalogItem}" IsReadOnly="True" SelectionMode="Single" AutoGenerateColumns="False">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Mã" Binding="{Binding Code}"/>
+                            <DataGridTextColumn Header="Sản phẩm" Binding="{Binding Name}"/>
+                            <DataGridTextColumn Header="Nhóm" Binding="{Binding Category}"/>
+                            <DataGridTextColumn Header="Giá bán (đ)" Binding="{Binding Price, StringFormat=N0}"/>
+                            <DataGridTextColumn Header="Còn bán được" Binding="{Binding Available}"/>
+                            <DataGridCheckBoxColumn Header="Hiện tại quầy" Binding="{Binding IsVisible}"/>
+                            <DataGridTextColumn Header="Thành phần combo" Binding="{Binding Components}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Bảng giá vé">
+                <DockPanel Margin="12">
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <Button Content="Làm mới" Command="{Binding LoadPriceCatalogCommand}" Padding="10,4"/>
+                        <Button Content="Sửa giá vé" Command="{Binding EditPriceCommand}" Margin="8,0,0,0" Padding="10,4"/>
+                    </WrapPanel>
+                    <DataGrid ItemsSource="{Binding TicketRates}" SelectedItem="{Binding SelectedTicketRate}" IsReadOnly="True" SelectionMode="Single" AutoGenerateColumns="False">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Loại vé" Binding="{Binding TicketName}"/>
+                            <DataGridTextColumn Header="Loại ghế" Binding="{Binding SeatType}"/>
+                            <DataGridTextColumn Header="Loại ngày" Binding="{Binding DayLabel}"/>
+                            <DataGridTextColumn Header="Giá cơ bản (đ)" Binding="{Binding Price, StringFormat=N0}"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>

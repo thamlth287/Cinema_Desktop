@@ -9,7 +9,7 @@ public sealed record BookingToolCall(string Name, BookingArguments Args);
 public sealed record BookingArguments(string? Title = null, string? Genre = null, string? AgeRating = null,
     string? Date = null, string? From = null, string? Until = null, int? ShowtimeId = null, int? Count = null,
     string? TicketType = null, string[]? Rows = null, string[]? Seats = null, string? Preference = null,
-    ChatCombo[]? Combos = null);
+    ChatCombo[]? Combos = null, string? BookingCode = null);
 public sealed record ChatCombo(int ProductId, int Quantity);
 
 public sealed class BookingChatPlanner(HttpClient http, IConfiguration config)
@@ -33,6 +33,8 @@ public sealed class BookingChatPlanner(HttpClient http, IConfiguration config)
         Tool("create_online_booking_draft", "Lập đơn nháp từ ghế đang giữ và các combo khách chọn. Dùng ID combo từ hội thoại.",
             new { showtimeId = Num, combos = new { type = "ARRAY", items = new { type = "OBJECT",
                 properties = new { productId = Num, quantity = Num }, required = new[] { "productId", "quantity" } } } }, "showtimeId"),
+        Tool("search_my_bookings", "Tra don hang da dat theo ma don hoac so dien thoai.", new { bookingCode = Str }),
+        Tool("cancel_hold", "Huy ghe dang giu tren phien nay truoc khi het han.", new { showtimeId = Num }),
         new { name = "clarify", description = "Yêu cầu khách làm rõ nếu chưa xác định được suất, số lượng hoặc lựa chọn." },
     ];
 
@@ -78,3 +80,5 @@ public sealed class BookingChatPlanner(HttpClient http, IConfiguration config)
         return args is null ? null : new(tool, args);
     }
 }
+
+

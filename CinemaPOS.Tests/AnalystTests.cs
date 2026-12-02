@@ -58,6 +58,69 @@ public class AnalystTests
     }
 
     [SqlFact]
+    public async Task ManagerCatalogChangesReachCheckoutAndStayWithinCinema()
+    {
+        var cs = new SqlConnectionStringBuilder { DataSource = Environment.GetEnvironmentVariable("CINEMA_CHAT_TEST_SERVER"),
+            InitialCatalog = "CinemaCatalogTest_" + Guid.NewGuid().ToString("N"), IntegratedSecurity = true, TrustServerCertificate = true };
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(cs.ConnectionString).Options);
+        try
+        {
+            await SeedData.InitializeAsync(db);
+            db.ChangeTracker.Clear();
+            var terminal = await db.PosTerminals.SingleAsync(t => t.Code == "POS-01");
+            var cinema = terminal.CinemaId;
+            var staff = await db.Employees.SingleAsync(e => e.Code == "NV01");
+            var other = await db.Cinemas.Where(c => c.Id != cinema).Select(c => c.Id).FirstAsync();
+            var ctl = new CatalogController(db) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
+            void Scope(int id) => ctl.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(AppClaims.CinemaId, id.ToString())]));
+            Scope(cinema);
+            Assert.Contains(terminal.Code, (await ctl.Staff()).Single(e => e.Id == staff.Id).Assignments);
+            var shared = (await ctl.Products()).First(p => p.IsCombo);
+            var change = new CinemaPOS.Shared.Dtos.SaveCatalogItem(shared.Code, shared.Name, shared.Category,
+                shared.Price + 5000, false, null, shared.Available);
+            Assert.IsType<NoContentResult>(await ctl.SaveProduct(shared.Id, change));
+            Assert.DoesNotContain(await new ProductService(db).GetForCinemaAsync(cinema), p => p.Id == shared.Id);
+            var otherCombo = (await new ProductService(db).GetForCinemaAsync(other)).Single(p => p.Id == shared.Id);
+            Assert.Equal(shared.Price, otherCombo.Price);
+            var profile = new CinemaPOS.Shared.Dtos.StaffProfile(0, "NVTEST", "Thu ngân", "Bán vé", "0912345678", true);
+            Assert.IsType<NoContentResult>(await ctl.SaveStaff(0, new(profile, "catalog-test")));
+            var created = await db.Employees.SingleAsync(e => e.Code == profile.Code);
+            Assert.True(BCrypt.Net.BCrypt.Verify("catalog-test", created.PasswordHash));
+            Assert.Equal(CinemaPOS.Shared.Roles.Staff, created.Role);
+            Scope(other);
+            Assert.IsType<NotFoundResult>(await ctl.SaveStaff(created.Id, new(profile, null)));
+            Scope(cinema);
+            Assert.IsType<NoContentResult>(await ctl.SaveStaff(created.Id, new(profile with { IsActive = false }, null)));
+            Assert.False(created.IsActive);
+            var show = await db.Showtimes.Include(s => s.Movie).FirstAsync(s => s.CinemaId == cinema);
+            var rate = (await ctl.Prices()).First(r => r.DayType == PricingService.DayTypeOf(show.StartAt) && r.SeatType == "Standard");
+            Assert.IsType<NoContentResult>(await ctl.SavePrice(rate with { Price = 43210 }));
+            var pricing = new PricingService(db, Microsoft.Extensions.Options.Options.Create(new PosRules { FormatSurcharge = new() }));
+            Assert.Contains((await pricing.GetPriceListAsync(cinema, show.Id))!.Prices, p => p.TicketTypeId == rate.TicketTypeId && p.SeatType == "Standard" && p.Price == 43210);
+            var item = new CinemaPOS.Shared.Dtos.SaveCatalogItem("CAT-TEST", "Nước thử", "Nước", 12000, true, 5, 0);
+            Assert.IsType<NoContentResult>(await ctl.SaveProduct(0, item));
+            var product = (await ctl.Products()).Single(p => p.Code == item.Code);
+            Scope(other);
+            Assert.DoesNotContain(await ctl.Products(), p => p.Id == product.Id);
+            Assert.IsType<NotFoundResult>(await ctl.SaveProduct(product.Id, item));
+            Scope(cinema);
+            var benefits = new BenefitService(db, pricing);
+            var checkout = new CheckoutService(db, pricing, benefits);
+            var cart = new CinemaPOS.Shared.Dtos.CheckoutRequest(Guid.NewGuid(), Guid.NewGuid(), [], [new(product.Id, 1)], [new("Cash", 12000, 12000, null)]);
+            Assert.Equal(12000, (await checkout.CheckoutAsync(cinema, terminal.Id, staff.Id, cart)).NetAmount);
+            db.ChangeTracker.Clear();
+            Assert.IsType<ConflictObjectResult>(await ctl.SaveProduct(product.Id, item with { ExpectedQuantity = 5, Quantity = 2 }));
+            Assert.IsType<NoContentResult>(await ctl.SaveProduct(product.Id, item with { Quantity = null, Price = 15000 }));
+            Assert.Equal(15000, (await benefits.PriceCartAsync(cinema, [], cart.Products)).Single().UnitPrice);
+            Assert.Equal(4, (await ctl.Products()).Single(p => p.Id == product.Id).Available);
+            Assert.IsType<NoContentResult>(await ctl.SaveProduct(product.Id, item with { Quantity = null, IsVisible = false }));
+            Assert.DoesNotContain(await new ProductService(db).GetForCinemaAsync(cinema), p => p.Id == product.Id);
+            await Assert.ThrowsAsync<CheckoutException>(() => checkout.CheckoutAsync(cinema, terminal.Id, staff.Id, cart with { IdempotencyKey = Guid.NewGuid() }));
+        }
+        finally { await db.Database.EnsureDeletedAsync(); }
+    }
+
+    [SqlFact]
     public async Task ManualDrawerRequiresActiveGrantAndLogsOneScopedEvent()
     {
         var cs = new SqlConnectionStringBuilder { DataSource = Environment.GetEnvironmentVariable("CINEMA_CHAT_TEST_SERVER"),
@@ -149,6 +212,27 @@ public class AnalystTests
             var after = (await reports.RevenueAsync([cinema.Id], day, day))[cinema.Id];
             Assert.Equal((before?.Refunds ?? 0) + 50000, after.Refunds);
             Assert.Equal((before?.NetRevenue ?? 0) - 50000, after.NetRevenue);
+
+            var secondStaff = await db.Employees.SingleAsync(e => e.Code == "NV03");
+            var start = day.ToDateTime(new TimeOnly(6, 0)) - SeedData.VnOffset;
+            void Event(int atCinema, int employee, string action, DateTime utc) => db.AuditLogs.Add(new()
+                { CinemaId = atCinema, EmployeeId = employee, TerminalId = terminal.Id, Action = action, CreatedAtUtc = utc });
+            Event(cinema.Id, staff.Id, "Reprint", start.AddSeconds(-1));
+            Event(cinema.Id, staff.Id, "Reprint", start);
+            Event(cinema.Id, staff.Id, "ManualCashDrawerOpen", start.AddDays(1).AddSeconds(-1));
+            Event(cinema.Id, staff.Id, "ManualCashDrawerOpen", start.AddDays(1));
+            Event(secondStaff.CinemaId!.Value, secondStaff.Id, "Reprint", start);
+            await db.SaveChangesAsync();
+            ControllerContext Context(string claim, int value) => new() { HttpContext = new DefaultHttpContext
+                { User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(claim, value.ToString())])) } };
+            var dashboard = await new ManageController(db, reports) { ControllerContext = Context(AppClaims.CinemaId, cinema.Id) }.Dashboard(day);
+            Assert.Equal((1, 50000m, 1, 1), (dashboard.RefundCount, dashboard.Refunds, dashboard.ReprintCount, dashboard.ManualCashDrawerCount));
+            var region = new RegionController(db, reports) { ControllerContext = Context(AppClaims.RegionId, cinema.RegionId) };
+            var overview = (await region.Overview(day, day)).Value!;
+            Assert.Equal((1, 50000m, 2, 1), (overview.TotalRefundCount, overview.TotalRefundAmount, overview.TotalReprintCount, overview.TotalManualCashDrawerCount));
+            var row = overview.Cinemas.Single(c => c.Id == secondStaff.CinemaId);
+            Assert.Equal((0, 0m, 1, 0), (row.RefundCount, row.Refunds, row.ReprintCount, row.ManualCashDrawerCount));
+            Assert.Equal(3, (await region.Overview(day.AddDays(-1), day)).Value!.TotalReprintCount);
         }
         finally { await db.Database.EnsureDeletedAsync(); }
     }
