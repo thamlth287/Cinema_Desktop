@@ -17,3 +17,15 @@ public class MovieReview
     public string? AiReason { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }
+
+// AI-07: bản tóm tắt đánh giá được cache (spec mục 8.2: MovieReviewSummaries, Movie 1–1 Summary)
+public class MovieReviewSummary
+{
+    public int MovieId { get; set; }
+    public Movie Movie { get; set; } = null!;
+    public string ProsJson { get; set; } = "[]";
+    public string ConsJson { get; set; } = "[]";
+    public string OverallSummary { get; set; } = "";
+    public int ReviewedCountAtGen { get; set; }      // số đánh giá hợp lệ lúc tạo, để biết khi nào đủ N đánh giá mới
+    public DateTime LastGeneratedAt { get; set; }
+}

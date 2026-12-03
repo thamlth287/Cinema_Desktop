@@ -36,7 +36,28 @@
                     <Polyline Points="{Binding LinePoints}" Stroke="SteelBlue" StrokeThickness="2"/>
                 </Canvas>
             </Border>
-            <ItemsControl ItemsSource="{Binding Chart}">
+            <DockPanel Visibility="{Binding IsPieChart, Converter={StaticResource Visible}}" Margin="0,0,0,8">
+                <ItemsControl DockPanel.Dock="Left" ItemsSource="{Binding PieSlices}" Width="180" Height="180" Margin="0,0,24,0">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><Canvas/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Path Data="{Binding Data}" Fill="{Binding Fill}" Stroke="White" StrokeThickness="1.5" ToolTip="{Binding Tooltip}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ItemsControl ItemsSource="{Binding Chart}" VerticalAlignment="Center">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Margin="0,2">
+                                <Rectangle Width="14" Height="14" Fill="{Binding Color}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding Label}" Width="200" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Detail}" Margin="8,0,0,0"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </DockPanel>
+            <ItemsControl ItemsSource="{Binding Chart}" Visibility="{Binding IsBarChart, Converter={StaticResource Visible}}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <DockPanel Margin="0,2">

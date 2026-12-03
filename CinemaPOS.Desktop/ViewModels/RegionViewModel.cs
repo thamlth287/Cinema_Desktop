@@ -23,6 +23,7 @@ public partial class RegionViewModel(ApiClient api) : ObservableObject
 {
     public AnalystViewModel Analyst { get; } = new(api);
     public ObservableCollection<RegionCinemaRow> Cinemas { get; } = new();
+    public ObservableCollection<RegionReviewStatDto> ReviewStats { get; } = new();
 
     [ObservableProperty] private DateTime fromDate = BusinessDay.Today.AddDays(-6);
     [ObservableProperty] private DateTime toDate = BusinessDay.Today;
@@ -39,6 +40,9 @@ public partial class RegionViewModel(ApiClient api) : ObservableObject
             var max = Overview.Cinemas.Select(c => c.NetRevenue).DefaultIfEmpty(0).Max();
             Cinemas.Clear();
             foreach (var c in Overview.Cinemas.OrderByDescending(c => c.NetRevenue)) Cinemas.Add(new RegionCinemaRow(c, max));
+            var stats = await api.GetRegionReviewStatsAsync(FromDate, ToDate);
+            ReviewStats.Clear();
+            foreach (var s in stats) ReviewStats.Add(s);
         }
         catch (ApiException ex) { ErrorMessage = ex.Message; }
         catch (HttpRequestException) { ErrorMessage = "Không kết nối được API."; }

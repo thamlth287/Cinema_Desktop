@@ -36,6 +36,8 @@ public class TextToSqlService(AppDbContext db, LlmGateway llm, IConfiguration co
             Mỗi điều kiện WHERE có dạng cột =|<>|>|>=|<|<= giá_trị hoặc cột LIKE 'mẫu', giá trị là số hoặc chuỗi trong nháy đơn, tối đa 5 điều kiện.
             Không lọc RegionId, CinemaId, CinemaName, BusinessDate trong WHERE: phạm vi rạp dùng trường cinema, khoảng ngày dùng from/until.
             Lọc theo chữ dùng LIKE '%từ khóa%' (ví dụ Genre LIKE '%Hành động%'). StartHour là giờ bắt đầu suất 0–23 (suất sau 20h: StartHour >= 20).
+            Channel là kênh bán: 'POS' (tại quầy), 'WEB' (Cổng khách tự chọn ghế), 'ONLINE_CHATBOT' (đặt qua trợ lý AI).
+            Ví dụ: SELECT Channel, SUM(NetRevenue) FROM vw_AI_RevenueDaily GROUP BY Channel ORDER BY 2 DESC
             Backend gắn bộ lọc phạm vi và ngày. So sánh tháng dùng BusinessMonth. Tỷ lệ lấp đầy là phần trăm.
             Đặt cột nhãn trước, cột số liệu chính cuối cùng để vẽ biểu đồ.
             chart: line nếu xu hướng theo BusinessDate/BusinessMonth/StartTime, pie nếu tỷ trọng ít nhóm (tối đa 8), bar cho so sánh/xếp hạng, none nếu chỉ một con số.
@@ -46,6 +48,9 @@ public class TextToSqlService(AppDbContext db, LlmGateway llm, IConfiguration co
             SELECT BusinessMonth, SUM(FnBNetRevenue) FROM vw_AI_ProductSales GROUP BY BusinessMonth ORDER BY 1 ASC
             """;
         object Text(bool nullable = true) => new { type = "STRING", nullable };
+        // Ngân sách thời gian (spec mục 10): bước lập SQL tối đa Ai:Analyst:PlanSeconds giây (mặc định 8)
+        using var planTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        planTimeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(config.GetValue("Ai:Analyst:PlanSeconds", 8), 2, 30)));
         using var doc = await llm.GenerateAsync(AiFeature.Analyst, new {
             systemInstruction = new { parts = new[] { new { text = instruction } } },
             contents = new[] { new { role = "user", parts = new[] { new { text = question } } } },
@@ -61,7 +66,7 @@ public class TextToSqlService(AppDbContext db, LlmGateway llm, IConfiguration co
                     required = new[] { "sql", "refused", "chart" },
                 },
             },
-        }, ct);
+        }, planTimeout.Token);
         var plan = GeminiResponse.ReadJson<AnalystPlan>(doc.RootElement);
         if (plan?.Refused != false || string.IsNullOrWhiteSpace(plan.Sql) || plan.From > plan.Until)
             throw new AnalystDenied("Yêu cầu nằm ngoài phạm vi hoặc chưa thể biểu diễn bằng dữ liệu báo cáo.");
@@ -161,15 +166,21 @@ public class TextToSqlService(AppDbContext db, LlmGateway llm, IConfiguration co
     /// Bước 04 của luồng 9.4: nhờ LLM diễn giải kết quả bằng tiếng Việt.
     /// Câu trả lời chỉ được dùng các con số có trong bảng; nếu không, giữ câu trả lời dựng sẵn.
     /// </summary>
-    public async Task<AnalystResult> ExplainAsync(string question, AnalystResult result, CancellationToken ct)
+    /// <param name="elapsed">Thời gian đã dùng cho lập SQL và chạy truy vấn. Diễn giải chỉ chạy trong phần còn lại của
+    /// tổng ngân sách Ai:Analyst:TotalSeconds (mặc định 8 giây); không đủ thời gian thì giữ câu trả lời dựng sẵn.</param>
+    public async Task<AnalystResult> ExplainAsync(string question, AnalystResult result, CancellationToken ct, TimeSpan elapsed = default)
     {
         if (result.Rows.Count == 0 || !llm.IsConfigured || !config.GetValue("Ai:Analyst:Explain", true)) return result;
+        var remaining = TimeSpan.FromSeconds(Math.Clamp(config.GetValue("Ai:Analyst:TotalSeconds", 8), 2, 60)) - elapsed;
+        var explainLimit = TimeSpan.FromSeconds(Math.Clamp(config.GetValue("Ai:Analyst:ExplainSeconds", 4), 1, 15));
+        if (remaining < TimeSpan.FromSeconds(1.5)) return result;
+        if (remaining < explainLimit) explainLimit = remaining;
         var change = DescribeChange(result.Columns, result.Rows);
         var sample = new { columns = result.Columns, rows = result.Rows.Take(30), totalRows = result.Rows.Count, comparison = change };
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(config.GetValue("Ai:Analyst:ExplainSeconds", 6), 1, 15)));
+            timeout.CancelAfter(explainLimit);
             using var doc = await llm.GenerateAsync(AiFeature.Analyst, new {
                 systemInstruction = new { parts = new[] { new { text =
                     "Bạn là trợ lý phân tích của quản lý rạp. Trả lời câu hỏi bằng 1 đến 3 câu tiếng Việt, dựa duy nhất vào bảng kết quả. " +

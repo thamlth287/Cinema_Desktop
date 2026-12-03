@@ -27,6 +27,12 @@ builder.Services.AddDbContext<AppDbContext>(opt =>
 var jwtSection = builder.Configuration.GetSection("Jwt");
 builder.Services.Configure<JwtSettings>(jwtSection);
 var jwt = jwtSection.Get<JwtSettings>()!;
+// Khóa ký JWT không nằm trong appsettings.json: Development dùng khóa trong appsettings.Development.json,
+// môi trường khác phải đặt biến môi trường Jwt__Key (hoặc user-secrets) dài ít nhất 32 byte.
+if (string.IsNullOrWhiteSpace(jwt.Key) || Encoding.UTF8.GetByteCount(jwt.Key) < 32
+    || (!builder.Environment.IsDevelopment() && jwt.Key.StartsWith("DEV-ONLY", StringComparison.Ordinal)))
+    throw new InvalidOperationException(
+        "Chưa cấu hình khóa JWT an toàn. Đặt biến môi trường Jwt__Key (ít nhất 32 ký tự) trước khi chạy API.");
 
 builder.Services.AddScoped<TokenService>();
 builder.Services
@@ -61,15 +67,17 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy("Analyst", ctx => RateLimitPartition.GetFixedWindowLimiter(ctx.User.GetEmployeeId() ?? 0,
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 15, Window = TimeSpan.FromMinutes(1) }));
+    // Chatbot: 20 tin nhắn/phút theo IP. Không đếm theo phiên khách vì phiên khách tạo mới được bất kỳ lúc nào.
+    // Số lần gọi LLM (một tin nhắn có thể chạy nhiều bước) được giới hạn riêng bằng ChatLlmBudget.
     options.AddPolicy("BookingChat", context => HttpMethods.IsPost(context.Request.Method)
-        ? RateLimitPartition.GetFixedWindowLimiter(context.User.FindFirst(CustomerPortalModel.CartClaim)?.Value
-            ?? context.Connection.RemoteIpAddress?.ToString() ?? "local",
+        ? RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "local",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) })
         : RateLimitPartition.GetNoLimiter("browse"));
     options.AddPolicy("CustomerLogin", context =>
         HttpMethods.IsPost(context.Request.Method)
         && (string.Equals(context.Request.Query["handler"], "Login", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(context.Request.Query["handler"], "Register", StringComparison.OrdinalIgnoreCase))
+            || string.Equals(context.Request.Query["handler"], "Register", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(context.Request.Query["handler"], "Guest", StringComparison.OrdinalIgnoreCase))
             ? RateLimitPartition.GetFixedWindowLimiter(
                 context.Connection.RemoteIpAddress?.ToString() ?? "local",
                 _ => new FixedWindowRateLimiterOptions
@@ -99,8 +107,10 @@ builder.Services.AddHttpClient<LlmGateway>(client => client.Timeout = TimeSpan.F
 builder.Services.AddScoped<BookingChatPlanner>();
 builder.Services.AddScoped<BookingChatService>();
 builder.Services.AddScoped<BookingChatAgent>();
+builder.Services.AddSingleton<ChatLlmBudget>();
 builder.Services.AddScoped<TextToSqlService>();
 builder.Services.AddScoped<ReviewService>();
+builder.Services.AddSingleton<ReviewModerationQueue>();
 builder.Services.AddHostedService<ReleaseExpiredHoldsJob>();
 builder.Services.AddHostedService<PendingReviewModerationJob>();
 

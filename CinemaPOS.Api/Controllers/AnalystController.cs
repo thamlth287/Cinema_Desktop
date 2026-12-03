@@ -35,7 +35,7 @@ public class AnalystController(AppDbContext db, TextToSqlService analyst) : Cont
             var result = await analyst.ReadAsync(plan,regional,scope.Value,cinema,ct);
             log.GeneratedSql = result.Sql;
             log.Status = "Success";
-            return Ok(await analyst.ExplainAsync(question, result, ct));
+            return Ok(await analyst.ExplainAsync(question, result, ct, timer.Elapsed));
         }
         catch (AnalystDenied ex) { log.Status = "Denied"; log.Reason = Trim(ex.Message); return BadRequest(new { message = ex.Message }); }
         catch (AnalystUnavailable ex) { log.Status = "Unavailable"; log.Reason = Trim(ex.Message); return StatusCode(503,new { message = ex.Message }); }

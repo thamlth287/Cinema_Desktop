@@ -13,10 +13,10 @@ namespace CinemaPOS.Api.Controllers;
 public class RefundsController(AppDbContext db, RefundService refunds) : ControllerBase
 {
     [HttpPost, Authorize(Roles = Roles.Staff), TerminalActive]
-    public async Task<IActionResult> RequestRefund(RequestRefund input)
+    public async Task<ActionResult<RefundRequestResult>> RequestRefund(RequestRefund input)
     {
         if (User.GetCinemaId() is not int c || User.GetEmployeeId() is not int e || User.GetTerminalId() is not int t) return Forbid();
-        try { await refunds.RequestAsync(new(c,t,e), input); return NoContent(); }
+        try { return await refunds.RequestAsync(new(c,t,e), input); }
         catch (CheckoutException ex) { return Conflict(new ApiError(ex.Message)); }
     }
 

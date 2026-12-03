@@ -221,11 +221,11 @@ public class AnalystTests
             await db.SaveChangesAsync();
             var reports = new ReportService(db);
             var before = (await reports.RevenueAsync([cinema.Id], day, day)).GetValueOrDefault(cinema.Id);
-            var refunds = new RefundService(db);
+            var refunds = new RefundService(db, Microsoft.Extensions.Options.Options.Create(new PosRules { RefundApprovalThreshold = 0 }));
             await refunds.RequestAsync(actor, new("TC11", "Khách đổi kế hoạch"));
             var id = await db.Refunds.Select(r => r.Id).SingleAsync();
             await using (var duplicate = new AppDbContext(options))
-                await Assert.ThrowsAsync<CheckoutException>(() => new RefundService(duplicate).RequestAsync(actor, new("TC11", "Gửi lại")));
+                await Assert.ThrowsAsync<CheckoutException>(() => new RefundService(duplicate, Microsoft.Extensions.Options.Options.Create(new PosRules { RefundApprovalThreshold = 0 })).RequestAsync(actor, new("TC11", "Gửi lại")));
             await Assert.ThrowsAsync<CheckoutException>(() => refunds.DecideAsync(-1, manager.Id, id, true));
             await refunds.DecideAsync(cinema.Id, manager.Id, id, false);
             Assert.Equal(34, await db.Members.Where(m => m.Id == member.Id).Select(m => m.Points).SingleAsync());
@@ -234,7 +234,7 @@ public class AnalystTests
             async Task Approve()
             {
                 await using var other = new AppDbContext(options);
-                await new RefundService(other).DecideAsync(cinema.Id, manager.Id, id, true);
+                await new RefundService(other, Microsoft.Extensions.Options.Options.Create(new PosRules { RefundApprovalThreshold = 0 })).DecideAsync(cinema.Id, manager.Id, id, true);
             }
             await Task.WhenAll(Approve(), Approve());
             Assert.Equal(60000, await db.GiftCards.Where(c => c.Id == card.Id).Select(c => c.Balance).SingleAsync());

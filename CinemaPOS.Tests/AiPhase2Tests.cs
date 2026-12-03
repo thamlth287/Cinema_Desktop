@@ -98,7 +98,8 @@ public class AiPhase2Tests
         for (int i = 1; i <= 4; i++) room.Seats.Add(new Seat { Row = "E", Number = i });
         var movie = new Movie { Title = "Biệt Đội Ngân Hà", Genre = "Khoa học viễn tưởng", AgeRating = "T13", DurationMinutes = 120,
             Description = "Phi hành đoàn tìm đường về Trái Đất.",
-            ReviewSummaryJson = JsonSerializer.Serialize(new ReviewSummary(["Kỹ xảo đẹp"], ["Hơi dài"], "Hợp khán giả mê khoa học viễn tưởng.")) };
+            ReviewSummary = new MovieReviewSummary { ProsJson = """["Kỹ xảo đẹp"]""", ConsJson = """["Hơi dài"]""",
+                OverallSummary = "Hợp khán giả mê khoa học viễn tưởng.", ReviewedCountAtGen = 3, LastGeneratedAt = DateTime.UtcNow } };
         var start = DateTime.UtcNow.AddHours(3);
         db.Showtimes.Add(new Showtime { Movie = movie, Room = room, CinemaId = 0, StartAt = start, EndAt = start.AddHours(2) });
         db.AddRange(region, cinema);

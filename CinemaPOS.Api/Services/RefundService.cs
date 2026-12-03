@@ -3,12 +3,15 @@ using CinemaPOS.Api.Entities;
 using CinemaPOS.Shared;
 using CinemaPOS.Shared.Dtos;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace CinemaPOS.Api.Services;
 
-public class RefundService(AppDbContext db)
+public class RefundService(AppDbContext db, IOptions<PosRules> rules)
 {
-    public async Task RequestAsync(PosOperator actor, RequestRefund input)
+    // Nhân viên yêu cầu hoàn; đơn không vượt hạn mức được hoàn ngay (ghi nhật ký tự duyệt),
+    // vượt hạn mức thì chờ quản lý rạp duyệt (mục 3.7, BR-11).
+    public async Task<RefundRequestResult> RequestAsync(PosOperator actor, RequestRefund input)
     {
         var reason = input.Reason?.Trim();
         if (reason is not { Length: > 0 and <= 500 }) throw new CheckoutException("Nhập lý do hoàn từ 1 đến 500 ký tự.");
@@ -16,15 +19,29 @@ public class RefundService(AppDbContext db)
         if (order is null || order.Status != OrderStatus.Paid || order.NetAmount <= 0)
             throw new CheckoutException("Chỉ yêu cầu hoàn đơn đã thanh toán có số tiền thực thu tại rạp.");
         var now = DateTime.UtcNow;
-        db.Refunds.Add(new Refund { OrderId = order.Id, Amount = order.NetAmount, RequestedBy = actor.EmployeeId,
-            TerminalId = actor.TerminalId, RequestedAtUtc = now, Reason = reason });
+        var refund = new Refund { OrderId = order.Id, Amount = order.NetAmount, RequestedBy = actor.EmployeeId,
+            TerminalId = actor.TerminalId, RequestedAtUtc = now, Reason = reason };
+        db.Refunds.Add(refund);
         Log("RefundRequested", actor, order.Id, now);
         try { await db.SaveChangesAsync(); }
-        catch (DbUpdateException ex) when (ex.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 })
+        catch (DbUpdateException ex) when (ex.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 }
+            || ex.InnerException?.GetType().Name == "SqliteException")
         { throw new CheckoutException("Đơn đã có yêu cầu chờ duyệt hoặc đã được hoàn."); }
+
+        var threshold = Math.Max(0, rules.Value.RefundApprovalThreshold);
+        if (refund.Amount > threshold) return new(false, refund.Amount, threshold);
+        db.ChangeTracker.Clear();
+        try { await DecideAsync(actor.CinemaId, actor.EmployeeId, refund.Id, approve: true, autoApproved: true); }
+        catch (CheckoutException)
+        {
+            // Không tự hoàn được (vd. vé đã check-in): yêu cầu vẫn nằm ở hàng chờ để quản lý xem xét
+            db.ChangeTracker.Clear();
+            return new(false, refund.Amount, threshold);
+        }
+        return new(true, refund.Amount, threshold);
     }
 
-    public async Task DecideAsync(int cinema, int manager, int id, bool approve)
+    public async Task DecideAsync(int cinema, int manager, int id, bool approve, bool autoApproved = false)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
         var query = db.Refunds.Where(r => r.Id == id && r.Order.CinemaId == cinema);
@@ -65,7 +82,8 @@ public class RefundService(AppDbContext db)
             if (await db.OnlineBookings.AnyAsync(b => b.OrderId == refund.OrderId && b.StockDeductedAtCheckout && b.ProductsCollectedAtUtc == null))
                 await PickupService.AdjustStockAsync(db, cinema, refund.OrderId, restore: true);
         }
-        Log(approve ? "RefundApproved" : "RefundRejected", new(cinema, refund.TerminalId, manager), refund.OrderId, now);
+        Log(!approve ? "RefundRejected" : autoApproved ? "RefundAutoApproved" : "RefundApproved",
+            new(cinema, refund.TerminalId, manager), refund.OrderId, now);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }

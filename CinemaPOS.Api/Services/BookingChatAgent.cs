@@ -10,9 +10,27 @@ namespace CinemaPOS.Api.Services;
 /// - Câu trả lời cho khách ghép từ kết quả công cụ do Backend tạo, không lấy văn bản tự do của LLM (BR-15).
 /// - Nếu LLM lỗi giữa chừng, khách vẫn nhận kết quả các bước đã chạy.
 /// </summary>
+/// <summary>Tiến độ một lượt chat để giao diện hiển thị dần (streaming). Kind: status hoặc step.</summary>
+public sealed record BookingChatProgress(string Kind, string Tool, string Text);
+
 public sealed class BookingChatAgent(BookingChatPlanner planner, BookingChatService booking, IConfiguration config,
-    ILogger<BookingChatAgent>? log = null)
+    ILogger<BookingChatAgent>? log = null, ChatLlmBudget? budget = null)
 {
+    public const string BusyMessage = "Trợ lý đang nhận quá nhiều yêu cầu từ thiết bị này. Bạn thử lại sau ít phút hoặc đặt vé trực tiếp từ danh sách phim.";
+
+    public static string StatusFor(string tool) => tool switch
+    {
+        "search_movies_and_showtimes" => "Đang tìm suất chiếu…",
+        "get_movie_info" => "Đang tra thông tin phim…",
+        "get_seat_map_and_prices" => "Đang xem sơ đồ ghế và giá vé…",
+        "hold_seats_for_chat" => "Đang giữ ghế…",
+        "recommend_concessions" => "Đang chọn combo phù hợp…",
+        "create_online_booking_draft" => "Đang lập đơn nháp…",
+        "search_my_bookings" => "Đang tra đơn của bạn…",
+        "cancel_hold" => "Đang hủy giữ ghế…",
+        _ => "Đang xử lý…",
+    };
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
@@ -21,8 +39,10 @@ public sealed class BookingChatAgent(BookingChatPlanner planner, BookingChatServ
 
     /// <returns>null khi AI không đưa ra được lệnh nào (giao diện báo trợ lý tạm thời chưa sẵn sàng).</returns>
     public async Task<BookingChatMessage?> RunAsync(Guid cart, IReadOnlyList<BookingChatMessage> history, string question,
-        DateTime sessionExpiry, int? memberId, CancellationToken ct)
+        DateTime sessionExpiry, int? memberId, CancellationToken ct,
+        string? clientKey = null, Func<BookingChatProgress, Task>? progress = null)
     {
+        int llmCalls = 0;
         var state = await booking.DescribeSessionAsync(cart, ct);
         int maxSteps = Math.Clamp(config.GetValue("BookingChat:MaxSteps", 4), 1, 6);
         var steps = new List<BookingStep>();
@@ -30,8 +50,15 @@ public sealed class BookingChatAgent(BookingChatPlanner planner, BookingChatServ
         for (int i = 0; i < maxSteps; i++)
         {
             BookingToolCall? call;
+            if (budget is not null && clientKey is not null && !budget.TryAcquire(clientKey))
+            {
+                if (steps.Count > 0) break;   // hết ngân sách giữa chừng: trả kết quả các bước đã chạy
+                return new BookingChatMessage { CartId = cart, CreatedAtUtc = DateTime.UtcNow, Tool = "busy",
+                    Question = question, Answer = BusyMessage };
+            }
             try
             {
+                llmCalls++;
                 call = await planner.PlanAsync(history, question, ct, state, steps);
             }
             catch (Exception ex) when (steps.Count > 0 && (ex is HttpRequestException or JsonException or InvalidOperationException
@@ -45,15 +72,18 @@ public sealed class BookingChatAgent(BookingChatPlanner planner, BookingChatServ
             var key = call.Name + JsonSerializer.Serialize(call.Args, Json);
             if (steps.Any(s => s.Call.Name + JsonSerializer.Serialize(s.Call.Args, Json) == key)) break;   // chống lặp
 
+            if (progress is not null) await progress(new("status", call.Name, StatusFor(call.Name)));
             var reply = await booking.ExecuteAsync(call, cart, sessionExpiry, ct, memberId);
             replies.Add(reply);
             steps.Add(new(call, reply.Answer));
+            if (progress is not null) await progress(new("step", call.Name, reply.Answer));
             if (!BookingChatPlanner.ReadOnlyTools.Contains(call.Name)) break;
         }
 
         if (replies.Count == 0)
             return new BookingChatMessage { CartId = cart, CreatedAtUtc = DateTime.UtcNow, Tool = "finish", Question = question,
-                Answer = "Bạn muốn xem phim nào, ngày nào và mấy vé? Mình có thể tra lịch chiếu, giá vé hoặc giới thiệu phim." };
+                Answer = "Bạn muốn xem phim nào, ngày nào và mấy vé? Mình có thể tra lịch chiếu, giá vé hoặc giới thiệu phim.",
+                LlmCalls = llmCalls };
         var last = replies[^1];
         return new BookingChatMessage
         {
@@ -63,6 +93,7 @@ public sealed class BookingChatAgent(BookingChatPlanner planner, BookingChatServ
             ShowtimeId = replies.LastOrDefault(r => r.ShowtimeId != null)?.ShowtimeId,
             DraftKey = last.DraftKey, DraftJson = last.DraftJson,
             ToolCallsJson = JsonSerializer.Serialize(steps.Select(s => new { tool = s.Call.Name, args = s.Call.Args }), Json),
+            LlmCalls = llmCalls,
         };
     }
 }

@@ -66,7 +66,7 @@ public class PickupTests : IAsyncLifetime
     {
         await using var db = Open();
         await db.OnlineBookings.ExecuteUpdateAsync(u => u.SetProperty(b => b.StockDeductedAtCheckout, true));
-        var service = new RefundService(db);
+        var service = new RefundService(db, Microsoft.Extensions.Options.Options.Create(new PosRules { RefundApprovalThreshold = 0 }));
         await service.RequestAsync(_actor, new("ORDER", "Hoàn vé và combo"));
         var id = await db.Refunds.Select(r => r.Id).SingleAsync();
         await db.Tickets.ExecuteUpdateAsync(u => u.SetProperty(t => t.CheckedInAtUtc, DateTime.UtcNow));

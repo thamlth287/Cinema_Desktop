@@ -227,10 +227,19 @@
             @if (Model.PublicReviews.Count == 0) { <p>Chưa có đánh giá công khai.</p> }
             @foreach (var review in Model.PublicReviews)
             {
-                <article><strong>@review.Rating / 5 sao</strong>
-                    @if (review.IsSpoiler)
+                <article id="review-@review.Id"><strong>@review.Rating / 5 sao</strong>
+                    @if (review.IsSpoiler && review.Id != Model.RevealedReviewId)
                     {
-                        <details class="spoiler"><summary>Cảnh báo tiết lộ nội dung phim · Xem nội dung<span aria-hidden="true">@review.Content</span></summary><p>@review.Content</p></details>
+                        @* AI-06 Blur-to-Reveal: nội dung spoiler KHÔNG có trong HTML cho tới khi khách chủ động bấm xem *@
+                        <div class="spoiler">
+                            <p class="spoiler-blur" aria-hidden="true">Nội dung đánh giá đã được ẩn để tránh tiết lộ tình tiết phim cho người chưa xem.</p>
+                            <a class="button" rel="nofollow" href="@Url.Page("/CustomerPortal", new { movieId = movie.Id, date, reveal = review.Id })#review-@review.Id">Cảnh báo tiết lộ nội dung phim (AI phát hiện) · Xem nội dung</a>
+                        </div>
+                    }
+                    else if (review.IsSpoiler)
+                    {
+                        <p class="spoiler-note">Đánh giá này có tiết lộ nội dung phim. <a href="@Url.Page("/CustomerPortal", new { movieId = movie.Id, date })#review-@review.Id">Ẩn lại</a></p>
+                        <p>@review.Content</p>
                     }
                     else { <p>@review.Content</p> }
                 </article>

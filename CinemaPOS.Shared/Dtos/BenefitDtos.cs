@@ -11,3 +11,8 @@ public record BenefitPreviewDto(string Code, string BenefitType, string Name, de
 
 // ===== Gift Card =====
 public record GiftCardDto(string Code, decimal Balance, DateTime? ExpiresAtUtc, bool IsUsable, string? Reason);
+// Bán Gift Card tại quầy (hạch toán riêng, không tính vào doanh thu vé/F&B)
+// ProviderReference: mã "callback thành công" mô phỏng, bắt buộc khi bán bằng QR/thẻ (giống thanh toán vé)
+public record SellGiftCardRequest(decimal Amount, string PaymentMethod, decimal? CashReceived, Guid IdempotencyKey,
+    string? ProviderReference = null);
+public record GiftCardSaleResult(string Code, decimal Amount, DateTime ExpiresAtLocal, string PaymentMethod, decimal? Change);

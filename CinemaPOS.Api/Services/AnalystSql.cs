@@ -10,11 +10,11 @@ public static class AnalystSql
 {
     public record View(string Name, string Dimensions, string Measures);
     public static readonly View[] Catalog = [
-        new("vw_AI_RevenueDaily", "BusinessDate BusinessMonth CinemaId CinemaName RegionId IsDemoData",
+        new("vw_AI_RevenueDaily", "BusinessDate BusinessMonth CinemaId CinemaName RegionId IsDemoData Channel",
             "TicketRevenue FnBRevenue DiscountAmount RefundAmount NetRevenue PaidOrderCount"),
         new("vw_AI_ShowtimeOccupancy", "BusinessDate BusinessMonth CinemaId CinemaName RegionId ShowtimeId MovieTitle Genre RoomName StartTime StartHour",
             "TotalSeats SoldSeats OccupancyRate"),
-        new("vw_AI_ProductSales", "BusinessDate BusinessMonth CinemaId CinemaName RegionId ProductName Category IsCombo",
+        new("vw_AI_ProductSales", "BusinessDate BusinessMonth CinemaId CinemaName RegionId ProductName Category IsCombo Channel",
             "QuantitySold FnBNetRevenue"),
         new("vw_AI_OperationalExceptions", "BusinessDate BusinessMonth CinemaId CinemaName RegionId EmployeeCode EmployeeName",
             "RefundCount RefundTotal ReprintCount ManualCashDrawerCount")

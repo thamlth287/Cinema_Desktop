@@ -102,7 +102,7 @@ public sealed class BookingChatService(AppDbContext db, SeatHoldService holds, P
         if (!string.IsNullOrWhiteSpace(a.Genre)) movies = movies.Where(m => m.Genre.Contains(a.Genre));
         if (!string.IsNullOrWhiteSpace(a.AgeRating)) movies = movies.Where(m => m.AgeRating == a.AgeRating);
         var list = await movies.OrderBy(m => m.Title).Take(6).Select(m => new {
-                m.Title, m.Genre, m.AgeRating, m.DurationMinutes, m.Format, m.Description, m.ReviewSummaryJson,
+                m.Title, m.Genre, m.AgeRating, m.DurationMinutes, m.Format, m.Description, m.ReviewSummary,
                 Ratings = db.MovieReviews.Where(r => r.MovieId == m.Id && r.Status == "Approved" && !r.IsToxic).Select(r => r.Rating).ToList() })
             .ToListAsync(ct);
         if (list.Count == 0) return "Không tìm thấy phim đang chiếu khớp yêu cầu.";
@@ -112,9 +112,7 @@ public sealed class BookingChatService(AppDbContext db, SeatHoldService holds, P
             var lines = new List<string> { $"{m.Title} · {(string.IsNullOrWhiteSpace(m.Genre) ? "chưa phân loại" : m.Genre)} · {m.AgeRating} · {m.DurationMinutes} phút · {m.Format}" };
             if (m.Ratings.Count > 0) lines.Add($"Khán giả chấm {m.Ratings.Average():0.0}/5 ({m.Ratings.Count} đánh giá).");
             if (!brief && !string.IsNullOrWhiteSpace(m.Description)) lines.Add(m.Description.Trim());
-            ReviewSummary? summary = null;
-            try { summary = m.ReviewSummaryJson is null ? null : JsonSerializer.Deserialize<ReviewSummary>(m.ReviewSummaryJson); }
-            catch (JsonException) { }
+            var summary = ReviewSummary.From(m.ReviewSummary);
             if (summary is not null)
             {
                 lines.Add("AI tóm tắt đánh giá: " + summary.Overall);

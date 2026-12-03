@@ -86,8 +86,10 @@ public partial class PickupWindow : Window
             if (_mode == PickupMode.Refund)
             {
                 if (string.IsNullOrWhiteSpace(Reason.Text)) { Reason.Focus(); return; }
-                await _api.RequestRefundAsync(new(r.Receipt.OrderCode, Reason.Text.Trim()));
-                Details.Text = $"Đã gửi yêu cầu hoàn đơn {r.Receipt.OrderCode}, đang chờ quản lý duyệt.";
+                var refund = await _api.RequestRefundAsync(new(r.Receipt.OrderCode, Reason.Text.Trim()));
+                Details.Text = refund.AutoApproved
+                    ? $"Đã hoàn {refund.Amount:N0} đ cho đơn {r.Receipt.OrderCode} (không vượt hạn mức {refund.ApprovalThreshold:N0} đ nên được hoàn ngay). Trả tiền cho khách theo hình thức đã thanh toán."
+                    : $"Đã gửi yêu cầu hoàn {refund.Amount:N0} đ cho đơn {r.Receipt.OrderCode}. Vượt hạn mức {refund.ApprovalThreshold:N0} đ nên đang chờ quản lý duyệt.";
                 Confirm.IsEnabled = false;
             }
             else if (_mode == PickupMode.Products)

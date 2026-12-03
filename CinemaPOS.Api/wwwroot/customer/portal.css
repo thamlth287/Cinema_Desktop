@@ -9,9 +9,6 @@
     --border: #38394f;
 }
 .chat { max-width: 760px; }
-.spoiler summary { cursor: pointer; padding-block: 8px; }
-.spoiler summary span { display: block; height: 1.4em; overflow: hidden; filter: blur(6px); user-select: none; }
-.spoiler[open] summary span { display: none; }
 .chat .panel { margin-block: 16px; }
 .chat .question { color: var(--gold); }
 .chat .answer { white-space: pre-line; color: inherit; }
@@ -129,3 +126,8 @@ label { display: block; font-weight: 650; }
 #trailer-dialog::backdrop { background: rgb(0 0 0 / 80%); }
 #trailer-dialog form { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0 0 .75rem; }
 #trailer-dialog video { display: block; width: 100%; max-height: 75vh; aspect-ratio: 16 / 9; background: black; }
+.chat .streaming .answer p { margin: 0 0 10px; white-space: pre-line; }
+.chat .streaming .live { color: var(--muted, #9ca3af); font-style: italic; margin: 0; }
+.spoiler { display: grid; gap: 8px; justify-items: start; }
+.spoiler-blur { filter: blur(6px); user-select: none; margin: 0; }
+.spoiler-note { color: var(--gold); margin-bottom: 4px; }

@@ -137,10 +137,14 @@ public class SeatHoldService(AppDbContext db, IOptions<PosRules> rules, IConfigu
             && (h.TerminalId == SeatHold.OnlineTerminalId) == online).ExecuteDeleteAsync();
 
     // Giữ khóa đến khi transaction kết thúc để việc bán và giữ ghế cùng suất không xen kẽ.
+    // Khóa dòng suất chiếu trong transaction để các máy giữ ghế/thanh toán cùng suất xếp hàng (BR-02).
+    // SQL Server dùng UPDLOCK/HOLDLOCK; SQLite (dùng cho kiểm thử) vốn khóa cả database khi ghi nên đọc thường.
     internal static Task<Showtime?> LockShowtimeAsync(AppDbContext db, int showtimeId, int cinemaId) =>
-        db.Showtimes.FromSqlInterpolated(
-            $"SELECT * FROM Showtimes WITH (UPDLOCK, HOLDLOCK) WHERE Id = {showtimeId} AND CinemaId = {cinemaId}")
-            .AsNoTracking().SingleOrDefaultAsync();
+        db.Database.ProviderName == "Microsoft.EntityFrameworkCore.SqlServer"
+            ? db.Showtimes.FromSqlInterpolated(
+                $"SELECT * FROM Showtimes WITH (UPDLOCK, HOLDLOCK) WHERE Id = {showtimeId} AND CinemaId = {cinemaId}")
+                .AsNoTracking().SingleOrDefaultAsync()
+            : db.Showtimes.AsNoTracking().SingleOrDefaultAsync(s => s.Id == showtimeId && s.CinemaId == cinemaId);
 
     // BR-03: chọn 1 ghế đôi thì luôn lấy đủ cả cặp
     private async Task<List<Seat>> ExpandCoupleSeatsAsync(int roomId, List<int> seatIds)

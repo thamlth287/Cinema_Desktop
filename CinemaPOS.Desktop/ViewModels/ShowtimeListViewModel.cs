@@ -267,6 +267,11 @@ public partial class ShowtimeListViewModel : ObservableObject, IDisposable
         if (mode == nameof(PickupMode.Products)) await Con.LoadAsync();
     }
 
+    // Bán Gift Card: hạch toán riêng, không vào giỏ hàng/đơn bán vé (spec mục 6.3)
+    [RelayCommand]
+    private void SellGiftCard() =>
+        new GiftCardSaleWindow(_api) { Owner = Application.Current.MainWindow }.ShowDialog();
+
     // Phím Timeline (mục 3.5): xem nhanh các suất sắp chiếu; chọn một suất chỉ mở sơ đồ ghế, không đổi giỏ hàng
     [RelayCommand]
     private async Task OpenTimelineAsync()

@@ -122,6 +122,13 @@ public class ApiClient
         return (await resp.Content.ReadFromJsonAsync<BenefitPreviewDto>())!;
     }
 
+    public async Task<GiftCardSaleResult> SellGiftCardAsync(SellGiftCardRequest req)
+    {
+        var resp = await _http.PostAsJsonAsync("api/giftcards/sell", req);
+        await EnsureOkAsync(resp, isLogin: false);
+        return (await resp.Content.ReadFromJsonAsync<GiftCardSaleResult>())!;
+    }
+
     public Task<GiftCardDto> GetGiftCardAsync(string code) =>
         GetAsync<GiftCardDto>($"api/giftcards/{Uri.EscapeDataString(code.Trim())}");
 
@@ -167,7 +174,12 @@ public class ApiClient
     public Task<List<TicketRate>> GetTicketRatesAsync() => GetAsync<List<TicketRate>>("api/manage/catalog/prices");
     public Task SaveTicketRateAsync(TicketRate input) => PutAsync("api/manage/catalog/prices", input);
     public Task OpenCashDrawerAsync(string reason) => PostAsync("api/terminals/cash-drawer/open", reason);
-    public Task RequestRefundAsync(RequestRefund input) => PostAsync("api/refunds", input);
+    public async Task<RefundRequestResult> RequestRefundAsync(RequestRefund input)
+    {
+        var resp = await _http.PostAsJsonAsync("api/refunds", input);
+        await EnsureOkAsync(resp, isLogin: false);
+        return (await resp.Content.ReadFromJsonAsync<RefundRequestResult>())!;
+    }
     public Task<List<RefundRow>> GetRefundsAsync() => GetAsync<List<RefundRow>>("api/refunds");
     public Task DecideRefundAsync(int id, bool approve) => PostAsync($"api/refunds/{id}/decision", approve);
     public Task<List<ReviewRow>> GetReviewsAsync() => GetAsync<List<ReviewRow>>("api/manage/reviews");
@@ -210,6 +222,9 @@ public class ApiClient
     }
 
     // ===== Quản lý khu vực =====
+    public Task<List<RegionReviewStatDto>> GetRegionReviewStatsAsync(DateTime from, DateTime to) =>
+        GetAsync<List<RegionReviewStatDto>>($"api/region/reviews?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}");
+
     public Task<RegionOverviewDto> GetRegionOverviewAsync(DateTime from, DateTime to) =>
         GetAsync<RegionOverviewDto>($"api/region/overview?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}");
 

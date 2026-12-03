@@ -266,6 +266,34 @@ namespace CinemaPOS.Api.Migrations
                     b.ToTable("ChatMessages");
                 });
 
+            modelBuilder.Entity("CinemaPOS.Api.Entities.ChatSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("LastActivityAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("LlmCallCount")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MemberId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MessageCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MemberId");
+
+                    b.ToTable("ChatSessions");
+                });
+
             modelBuilder.Entity("CinemaPOS.Api.Entities.Cinema", b =>
                 {
                     b.Property<int>("Id")
@@ -412,6 +440,58 @@ namespace CinemaPOS.Api.Migrations
                     b.ToTable("GiftCards");
                 });
 
+            modelBuilder.Entity("CinemaPOS.Api.Entities.GiftCardSale", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<DateOnly>("BusinessDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("CinemaId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("GiftCardId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PaymentMethod")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ProviderReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("TerminalId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GiftCardId");
+
+                    b.HasIndex("ProviderReference")
+                        .IsUnique()
+                        .HasFilter("[ProviderReference] IS NOT NULL");
+
+                    b.HasIndex("CinemaId", "BusinessDate");
+
+                    b.ToTable("GiftCardSales");
+                });
+
             modelBuilder.Entity("CinemaPOS.Api.Entities.Member", b =>
                 {
                     b.Property<int>("Id")
@@ -515,17 +595,8 @@ namespace CinemaPOS.Api.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("ReviewSummaryJson")
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<long>("ReviewVersion")
                         .HasColumnType("bigint");
-
-                    b.Property<int>("SummarizedReviewCount")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime?>("SummaryGeneratedAtUtc")
-                        .HasColumnType("datetime2");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -592,6 +663,35 @@ namespace CinemaPOS.Api.Migrations
                     b.HasIndex("MovieId", "Status");
 
                     b.ToTable("MovieReviews");
+                });
+
+            modelBuilder.Entity("CinemaPOS.Api.Entities.MovieReviewSummary", b =>
+                {
+                    b.Property<int>("MovieId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ConsJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("LastGeneratedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("OverallSummary")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("ProsJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("ReviewedCountAtGen")
+                        .HasColumnType("int");
+
+                    b.HasKey("MovieId");
+
+                    b.ToTable("MovieReviewSummaries");
                 });
 
             modelBuilder.Entity("CinemaPOS.Api.Entities.OnlineBooking", b =>
@@ -1360,6 +1460,15 @@ namespace CinemaPOS.Api.Migrations
                     b.ToTable("TicketTypes");
                 });
 
+            modelBuilder.Entity("CinemaPOS.Api.Entities.BookingChatMessage", b =>
+                {
+                    b.HasOne("CinemaPOS.Api.Entities.ChatSession", null)
+                        .WithMany("Messages")
+                        .HasForeignKey("CartId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("CinemaPOS.Api.Entities.Cinema", b =>
                 {
                     b.HasOne("CinemaPOS.Api.Entities.Region", "Region")
@@ -1405,6 +1514,17 @@ namespace CinemaPOS.Api.Migrations
                     b.Navigation("Region");
                 });
 
+            modelBuilder.Entity("CinemaPOS.Api.Entities.GiftCardSale", b =>
+                {
+                    b.HasOne("CinemaPOS.Api.Entities.GiftCard", "GiftCard")
+                        .WithMany()
+                        .HasForeignKey("GiftCardId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("GiftCard");
+                });
+
             modelBuilder.Entity("CinemaPOS.Api.Entities.MovieReview", b =>
                 {
                     b.HasOne("CinemaPOS.Api.Entities.Member", "Member")
@@ -1420,6 +1540,17 @@ namespace CinemaPOS.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Member");
+
+                    b.Navigation("Movie");
+                });
+
+            modelBuilder.Entity("CinemaPOS.Api.Entities.MovieReviewSummary", b =>
+                {
+                    b.HasOne("CinemaPOS.Api.Entities.Movie", "Movie")
+                        .WithOne("ReviewSummary")
+                        .HasForeignKey("CinemaPOS.Api.Entities.MovieReviewSummary", "MovieId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Movie");
                 });
@@ -1581,9 +1712,19 @@ namespace CinemaPOS.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("CinemaPOS.Api.Entities.ChatSession", b =>
+                {
+                    b.Navigation("Messages");
+                });
+
             modelBuilder.Entity("CinemaPOS.Api.Entities.Cinema", b =>
                 {
                     b.Navigation("Rooms");
+                });
+
+            modelBuilder.Entity("CinemaPOS.Api.Entities.Movie", b =>
+                {
+                    b.Navigation("ReviewSummary");
                 });
 
             modelBuilder.Entity("CinemaPOS.Api.Entities.Order", b =>

@@ -5,7 +5,19 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CinemaPOS.Api.Services;
 
-public record ReviewSummary(string[] Pros, string[] Cons, string Overall);
+public record ReviewSummary(string[] Pros, string[] Cons, string Overall)
+{
+    public static ReviewSummary? From(MovieReviewSummary? row)
+    {
+        if (row is null) return null;
+        try
+        {
+            return new(JsonSerializer.Deserialize<string[]>(row.ProsJson) ?? [], JsonSerializer.Deserialize<string[]>(row.ConsJson) ?? [],
+                row.OverallSummary);
+        }
+        catch (JsonException) { return null; }
+    }
+}
 public record Moderation(bool? IsSpoiler, bool? IsToxic, string Sentiment, string Reason);
 
 public class ReviewService(AppDbContext db, LlmGateway llm, IConfiguration config, ILogger<ReviewService> log)
@@ -85,19 +97,23 @@ public class ReviewService(AppDbContext db, LlmGateway llm, IConfiguration confi
         return true;
     }
 
-    private Task<int> BumpVersion(int movie, bool invalidate, CancellationToken ct) =>
-        db.Movies.Where(m => m.Id == movie).ExecuteUpdateAsync(u => u
-            .SetProperty(m => m.ReviewVersion, m => m.ReviewVersion + 1)
-            .SetProperty(m => m.ReviewSummaryJson, m => invalidate ? null : m.ReviewSummaryJson), ct);
+    // Đổi phiên bản để bản tóm tắt đang tạo dở không ghi đè dữ liệu mới; invalidate = xóa cache khi nguồn bị rút bớt.
+    private async Task BumpVersion(int movie, bool invalidate, CancellationToken ct)
+    {
+        await db.Movies.Where(m => m.Id == movie).ExecuteUpdateAsync(u => u
+            .SetProperty(m => m.ReviewVersion, m => m.ReviewVersion + 1), ct);
+        if (invalidate) await db.MovieReviewSummaries.Where(s => s.MovieId == movie).ExecuteDeleteAsync(ct);
+    }
 
     public async Task<bool> RefreshAsync(int movieId, bool force, CancellationToken ct)
     {
-        var movie = await db.Movies.AsNoTracking().SingleAsync(m => m.Id == movieId, ct);
+        var version = await db.Movies.Where(m => m.Id == movieId).Select(m => m.ReviewVersion).SingleAsync(ct);
+        var cached = await db.MovieReviewSummaries.AsNoTracking().SingleOrDefaultAsync(s => s.MovieId == movieId, ct);
         var source = db.MovieReviews.Where(r => r.MovieId == movieId && r.Status == "Approved" && !r.IsSpoiler && !r.IsToxic);
         var count = await source.CountAsync(ct);
         if (count == 0) return false;
-        if (!force && movie.ReviewSummaryJson != null &&
-            count - movie.SummarizedReviewCount < Math.Max(1, config.GetValue("Reviews:RefreshThreshold", 5))) return true;
+        if (!force && cached != null &&
+            count - cached.ReviewedCountAtGen < Math.Max(1, config.GetValue("Reviews:RefreshThreshold", 5))) return true;
         var entries = await source.OrderByDescending(r => r.Id).Take(80).Select(r => new { r.Rating, r.Content }).ToListAsync(ct);
         var summary = await GenerateAsync<ReviewSummary>(
             "Tóm tắt ý kiến khán giả bằng tiếng Việt, tránh tiết lộ cốt truyện. Pros gồm tối đa 4 điểm khen, " +
@@ -105,10 +121,20 @@ public class ReviewService(AppDbContext db, LlmGateway llm, IConfiguration confi
             entries, new { pros = BulletList, cons = BulletList, overall = TextField }, ["pros","cons","overall"], ct);
         if (summary?.Pros is not { Length: <= 4 } || summary.Cons is not { Length: <= 3 } ||
             string.IsNullOrWhiteSpace(summary.Overall) || summary.Pros.Concat(summary.Cons).Any(string.IsNullOrWhiteSpace)) return false;
-        var json = JsonSerializer.Serialize(summary);
-        return await db.Movies.Where(m => m.Id == movieId && m.ReviewVersion == movie.ReviewVersion)
-            .ExecuteUpdateAsync(u => u.SetProperty(m => m.ReviewSummaryJson, json).SetProperty(m => m.SummarizedReviewCount, count)
-                .SetProperty(m => m.SummaryGeneratedAtUtc, DateTime.UtcNow), ct) == 1;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // Khóa dòng phim và kiểm tra phiên bản: nguồn đánh giá đổi trong lúc AI tóm tắt thì bỏ kết quả cũ.
+        if (await db.Movies.Where(m => m.Id == movieId && m.ReviewVersion == version)
+                .ExecuteUpdateAsync(u => u.SetProperty(m => m.ReviewVersion, m => m.ReviewVersion), ct) != 1) return false;
+        var row = await db.MovieReviewSummaries.SingleOrDefaultAsync(s => s.MovieId == movieId, ct);
+        if (row is null) db.MovieReviewSummaries.Add(row = new MovieReviewSummary { MovieId = movieId });
+        row.ProsJson = JsonSerializer.Serialize(summary.Pros);
+        row.ConsJson = JsonSerializer.Serialize(summary.Cons);
+        row.OverallSummary = summary.Overall.Length <= 1000 ? summary.Overall : summary.Overall[..1000];
+        row.ReviewedCountAtGen = count;
+        row.LastGeneratedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return true;
     }
 
     private async Task<T?> GenerateAsync<T>(string instruction, object data, object properties, string[] required, CancellationToken ct) where T : class

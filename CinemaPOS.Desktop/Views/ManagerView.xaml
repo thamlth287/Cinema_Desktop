@@ -104,7 +104,12 @@
                         </UniformGrid>
 
                         <TextBlock Text="HOẠT ĐỘNG" FontWeight="Bold" Foreground="#6B7280" Margin="0,8,0,8"/>
-                        <UniformGrid Columns="4">
+                        <UniformGrid Columns="5">
+                            <Border Style="{StaticResource Tile}" ToolTip="Hạch toán riêng: không cộng vào doanh thu thuần; doanh thu ghi nhận khi thẻ được dùng mua vé/bắp nước.">
+                                <StackPanel><TextBlock Style="{StaticResource TileLabel}" Text="Bán Gift Card (hạch toán riêng)" TextWrapping="Wrap"/>
+                                <TextBlock Style="{StaticResource TileValue}" Text="{Binding Dashboard.GiftCardSales, StringFormat={}{0:N0} đ}"/>
+                                <TextBlock Foreground="#6B7280" FontSize="12" Text="{Binding Dashboard.GiftCardSaleCount, StringFormat={}{0} thẻ}"/></StackPanel>
+                            </Border>
                             <Border Style="{StaticResource Tile}">
                                 <StackPanel><TextBlock Style="{StaticResource TileLabel}" Text="Số đơn"/>
                                 <TextBlock Style="{StaticResource TileValue}" Text="{Binding Dashboard.Orders}"/></StackPanel>

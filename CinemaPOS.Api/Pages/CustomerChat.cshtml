@@ -44,10 +44,13 @@
     </form>
 </main>
 <script>
+    // Dự phòng khi trình duyệt không hỗ trợ stream: khóa nút và báo đang tra cứu
     document.querySelector('#latest').addEventListener('submit', event => {
+        if (event.defaultPrevented) return;
         event.currentTarget.querySelector('button').disabled = true;
         event.currentTarget.querySelector('[role=status]').textContent = 'Đang tra cứu…';
     });
 </script>
+<script src="~/customer/chat.js" asp-append-version="true"></script>
 </body>
 </html>

@@ -12,7 +12,9 @@ public static class SeedData
     public static async Task InitializeAsync(AppDbContext db)
     {
         // Tự áp dụng migration còn thiếu, rồi seed từng phần nếu phần đó còn trống
-        await db.Database.MigrateAsync();
+        // SQL Server chạy migration; SQLite (kiểm thử nghiệm thu tự động) tạo schema trực tiếp từ model
+        if (db.Database.IsSqlServer()) await db.Database.MigrateAsync();
+        else await db.Database.EnsureCreatedAsync();
         if (!await db.Regions.AnyAsync()) await SeedCinemaDataAsync(db);
         await SeedLateShowtimesAsync(db);
         if (!await db.Employees.AnyAsync()) await SeedAccountsAsync(db);

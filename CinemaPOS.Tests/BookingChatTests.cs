@@ -92,10 +92,24 @@ public class BookingChatTests
             IntegratedSecurity = true, TrustServerCertificate = true
         };
         await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(connection.ConnectionString).Options);
+        await ChatToCounterPickupAsync(db);
+    }
+
+    // TC-15 + TC-16 chạy trên SQLite với đúng dữ liệu seed của app (không cần SQL Server)
+    [Fact]
+    public async Task TC15_TC16_ChatBookingRespectsPosHoldsAndIsCollectedOnceAtTheCounter()
+    {
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite("Data Source=chat_" + Guid.NewGuid().ToString("N") + ";Mode=Memory;Cache=Shared").Options);
+        await ChatToCounterPickupAsync(db);
+    }
+
+    private static async Task ChatToCounterPickupAsync(AppDbContext db)
+    {
         try
         {
-            await SeedData.InitializeAsync(db);
             await db.Database.OpenConnectionAsync();
+            await SeedData.InitializeAsync(db);
             var start = DateTime.UtcNow.AddDays(30);
             var room = await db.Rooms.Include(r => r.Cinema).Where(r => !r.Cinema.IsDemo).FirstAsync();
             var show = new Showtime { CinemaId = room.CinemaId, RoomId = room.Id,
@@ -135,6 +149,8 @@ public class BookingChatTests
             Assert.Null((await Run("create_online_booking_draft", args with { Combos = [new(combo.Id, 999)] })).DraftKey);
             var draft = await Run("create_online_booking_draft", args with { Combos = [new(combo.Id, 1)] });
             Assert.NotNull(draft.DraftKey);
+            // Giống CustomerChat.SaveAsync: tin nhắn thuộc một ChatSession (khóa ngoại ChatMessages.CartId)
+            db.ChatSessions.Add(new ChatSession { Id = cart, CreatedAtUtc = DateTime.UtcNow, LastActivityAtUtc = DateTime.UtcNow, MessageCount = 1 });
             db.ChatMessages.Add(draft);
             await db.SaveChangesAsync();
             Assert.False(await db.Orders.AnyAsync(o => o.IdempotencyKey == draft.DraftKey));

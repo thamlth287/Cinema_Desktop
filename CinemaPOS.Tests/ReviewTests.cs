@@ -57,18 +57,15 @@ public class ReviewTests
         var first = await Add(approved);
         Assert.Equal("Approved", first.Status);
         await Add(approved);
-        await db.Entry(movie).ReloadAsync();
-        Assert.Equal(1, movie.SummarizedReviewCount);
+        Assert.Equal(1, await db.MovieReviewSummaries.Where(s => s.MovieId == movie.Id).Select(s => s.ReviewedCountAtGen).SingleAsync());
         await Add(approved);
-        await db.Entry(movie).ReloadAsync();
-        Assert.Equal(3, movie.SummarizedReviewCount);
+        Assert.Equal(3, await db.MovieReviewSummaries.Where(s => s.MovieId == movie.Id).Select(s => s.ReviewedCountAtGen).SingleAsync());
         var spoiler = await Add("""{"isSpoiler":true,"isToxic":false,"sentiment":"Neutral","reason":"Kết phim"}""");
         Assert.True(spoiler.IsSpoiler);
         Assert.Equal("Approved", spoiler.Status);
         gemini.Results.Enqueue("invalid");
         await service.DecideAsync(first, false, false, default);
-        await db.Entry(movie).ReloadAsync();
-        Assert.Null(movie.ReviewSummaryJson);
+        Assert.False(await db.MovieReviewSummaries.AnyAsync(s => s.MovieId == movie.Id));
         Assert.Empty(gemini.Results);
     }
 }

@@ -90,7 +90,9 @@ Cinema_Desktop/
 }
 ```
 
-Cũng trong file này có thể chỉnh: khóa JWT (`Jwt:Key`, **phải đổi khi triển khai thật**), thời gian giữ ghế (`Pos:HoldMinutes`), giờ ngừng bán sau khi chiếu (`Pos:StopSellingMinutesAfterStart`), phụ thu định dạng phim (`Pos:FormatSurcharge`).
+Khóa JWT không còn nằm trong `appsettings.json`. Khi chạy máy cá nhân (Development) dùng khóa ở `appsettings.Development.json`; khi triển khai đặt biến môi trường `Jwt__Key` (tối thiểu 32 ký tự), thiếu khóa thì API dừng ngay lúc khởi động. Đổi khóa làm token cũ hết hiệu lực nên mọi người phải đăng nhập lại.
+
+Cũng trong file này có thể chỉnh: hạn mức tự duyệt hoàn tiền (`Pos:RefundApprovalThreshold`, mặc định 200.000 đ), thời gian giữ ghế (`Pos:HoldMinutes`), giờ ngừng bán sau khi chiếu (`Pos:StopSellingMinutesAfterStart`), phụ thu định dạng phim (`Pos:FormatSurcharge`).
 
 **Máy POS** — `CinemaPOS.Desktop/appsettings.json`:
 
@@ -427,11 +429,22 @@ API mới cho quản lý rạp (chỉ máy thuộc rạp của mình):
 Token đăng nhập mang claim `loginAt`; `PosTerminals.SessionsRevokedAtUtc` lưu mốc thu hồi phiên. Heartbeat trả thêm
 `AcceptingOrders` và danh sách `Notices`. Migration `RemoteTerminalControl` thêm các cột tương ứng.
 
+### Đợt sửa theo review SRS v3 (03/12/2026)
+
+- **Bán Gift Card ở quầy**: nút "Bán Gift Card" trên thanh trạng thái (`POST /api/giftcards/sell`, mệnh giá 50.000–5.000.000 đ, bội số 10.000 đ). Tiền bán thẻ ghi vào bảng `GiftCardSales`, không tạo Order nên không cộng vào doanh thu vé/F&B; dashboard rạp hiện riêng ô Gift Card. Bấm lại cùng khóa chống trùng chỉ phát hành 1 thẻ.
+- **Hoàn tiền theo hạn mức**: yêu cầu hoàn ≤ `Pos:RefundApprovalThreshold` được duyệt ngay tại quầy (ghi `RefundAutoApproved`), lớn hơn thì chờ quản lý.
+- **Chatbot**: trả lời dạng stream (NDJSON, file `wwwroot/customer/chat.js`), hiện từng bước đang làm; trình duyệt tắt JS vẫn dùng form cũ. Giới hạn 20 tin/phút theo IP và ngân sách gọi LLM `BookingChat:LlmCallsPerMinute` (mặc định 40); hết ngân sách thì bot báo bận thay vì gọi Gemini. Phiên chat lưu ở bảng `ChatSessions` (số tin, số lần gọi LLM).
+- **Kiểm duyệt đánh giá chạy nền**: gửi đánh giá xong khách thấy ngay "AI đang kiểm duyệt", hàng đợi `ReviewModerationQueue` xử lý; job quét lại bài còn chờ mỗi `Ai:Review:RetryMinutes`. Tóm tắt đánh giá chuyển sang bảng `MovieReviewSummaries`. Nội dung spoiler không có trong HTML cho tới khi khách bấm "Xem nội dung".
+- **AI Analyst**: hai view doanh thu và bán F&B có thêm cột `Channel` (POS, WEB, ONLINE_CHATBOT). Giới hạn thời gian `Ai:Analyst:PlanSeconds`, `ExplainSeconds`, `TotalSeconds`; hết giờ thì bỏ phần giải thích, vẫn trả bảng số liệu. Câu hỏi tỷ trọng hiện biểu đồ tròn.
+- **Quản lý khu vực**: bảng "Đánh giá phim theo rạp" (`GET /api/region/reviews`).
+- Migration `SpecV3DataModel` tạo 3 bảng mới, chuyển dữ liệu tóm tắt cũ và lịch sử chat sang, rồi cập nhật 2 view. Chạy `dotnet ef database update --project CinemaPOS.Api` trước khi mở app.
+- Kiểm thử: `PosCoreTests` phủ giữ ghế, vé + combo, vé đôi, Gift Card + tiền mặt, mã hết hạn, chống thu hai lần, hoàn tiền theo hạn mức, bán Gift Card, thống kê đánh giá.
+
 ## 10. Hạn chế và việc còn lại
 
 - Bắp nước bỏ vào giỏ chưa giữ chỗ trong kho như ghế; tồn kho được kiểm tra lại và trừ khi thanh toán.
 - Token có hạn 12 giờ; chuyển nhân viên sang rạp khác thì phiên đang mở vẫn thấy dữ liệu rạp cũ tới khi đăng nhập lại (có thể thêm `TokenVersion`).
 - Quản lý rạp / khu vực đăng nhập được trên mọi máy chạy app (dữ liệu vẫn giới hạn theo tài khoản).
 - Máy in, máy quét, két tiền đang mô phỏng; in vé qua máy in Windows (có thể chọn Microsoft Print to PDF).
-- Chạy `dotnet test CinemaPOS.Tests` để kiểm tra lấy vé, đổi F&B, tra mã và nhật ký in lại trên SQLite.
+- Chạy `dotnet test CinemaPOS.Tests` để kiểm tra lõi POS, lấy vé, đổi F&B, AI và nhật ký in lại trên SQLite. Các test cần SQL Server (view, khóa dòng) tự bỏ qua khi không có SQL Server.
 - Két mô phỏng dùng quyền POS còn hiệu lực của nhân viên tại máy. Mỗi lần mở thủ công cần nhập lý do.

@@ -37,6 +37,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
     public DbSet<OnlineBooking> OnlineBookings => Set<OnlineBooking>();
     public DbSet<BookingChatMessage> ChatMessages => Set<BookingChatMessage>();
+    public DbSet<ChatSession> ChatSessions => Set<ChatSession>();
+    public DbSet<MovieReviewSummary> MovieReviewSummaries => Set<MovieReviewSummary>();
+    public DbSet<GiftCardSale> GiftCardSales => Set<GiftCardSale>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -53,6 +56,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<SeatHold>().Property(h => h.Source).HasMaxLength(16).HasDefaultValue("POS");
         b.Entity<Member>().Property(m => m.PasswordHash).HasMaxLength(100);
         b.Entity<PosTerminal>().Property(t => t.AcceptingOrders).HasDefaultValue(true);
+        b.Entity<MovieReviewSummary>().HasKey(s => s.MovieId);
+        b.Entity<MovieReviewSummary>().HasOne(s => s.Movie).WithOne(m => m.ReviewSummary)
+            .HasForeignKey<MovieReviewSummary>(s => s.MovieId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<MovieReviewSummary>().Property(s => s.OverallSummary).HasMaxLength(1000);
+        b.Entity<ChatSession>().HasMany(s => s.Messages).WithOne().HasForeignKey(m => m.CartId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<ChatSession>().HasIndex(s => s.MemberId);
+        b.Entity<GiftCardSale>().Property(s => s.Amount).HasPrecision(18, 0);
+        b.Entity<GiftCardSale>().Property(s => s.PaymentMethod).HasMaxLength(20);
+        b.Entity<GiftCardSale>().Property(s => s.ProviderReference).HasMaxLength(100);
+        b.Entity<GiftCardSale>().HasIndex(s => new { s.CinemaId, s.BusinessDate });
+        b.Entity<GiftCardSale>().HasIndex(s => s.ProviderReference).IsUnique().HasFilter("[ProviderReference] IS NOT NULL");
         b.Entity<PosCommand>().Property(c => c.Message).HasMaxLength(300);
         b.Entity<PosCommand>().HasIndex(c => new { c.TerminalId, c.DeliveredAtUtc });
         b.Entity<AiQueryLog>().Property(l => l.Reason).HasMaxLength(300);

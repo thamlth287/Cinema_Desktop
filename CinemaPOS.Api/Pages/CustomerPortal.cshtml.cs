@@ -15,7 +15,8 @@ namespace CinemaPOS.Api.Pages;
 
 [EnableRateLimiting("CustomerLogin")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, ReviewService reviews, MemberAccountService accounts) : PageModel
+public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, ReviewService reviews, MemberAccountService accounts,
+    ReviewModerationQueue moderation) : PageModel
 {
     internal const string Scheme = "CustomerPortal";
     internal const string CartClaim = "customer_cart";
@@ -28,6 +29,7 @@ public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, 
     public string? CustomerName { get; private set; }
     public bool IsGuest { get; private set; }
     public bool ShowLogin { get; private set; }
+    public int? RevealedReviewId { get; private set; }   // đánh giá spoiler khách đã chủ động bấm xem
     public List<MovieReview> PublicReviews { get; private set; } = [];
     public ReviewSummary? Summary { get; private set; }
     public bool CanReview { get; private set; }
@@ -35,8 +37,9 @@ public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, 
     public string? LoginError { get; private set; }
     public string? RegisterError { get; private set; }
 
-    public async Task<IActionResult> OnGetAsync(int? movieId, DateOnly? date, bool login = false)
+    public async Task<IActionResult> OnGetAsync(int? movieId, DateOnly? date, bool login = false, int? reveal = null)
     {
+        RevealedReviewId = reveal;
         if (!ModelState.IsValid || date == DateOnly.MinValue || date == DateOnly.MaxValue)
             return BadRequest();
 
@@ -62,8 +65,7 @@ public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, 
         if (Movie is null) return NotFound();
         PublicReviews = await db.MovieReviews.AsNoTracking().Where(r => r.MovieId == Movie.Id && r.Status == "Approved")
             .OrderByDescending(r => r.Id).ToListAsync(HttpContext.RequestAborted);
-        var cached = await db.Movies.Where(m => m.Id == Movie.Id).Select(m => m.ReviewSummaryJson).SingleAsync();
-        Summary = cached == null ? null : JsonSerializer.Deserialize<ReviewSummary>(cached);
+        Summary = ReviewSummary.From(await db.MovieReviewSummaries.AsNoTracking().SingleOrDefaultAsync(s => s.MovieId == Movie.Id));
         if (customer?.HasClaim("customer_type", "member") == true && int.TryParse(customer.FindFirstValue(ClaimTypes.NameIdentifier), out var memberId))
             CanReview = await reviews.WatchedAtAsync(Movie.Id, memberId) != null
                 && !await db.MovieReviews.AnyAsync(r => r.MovieId == Movie.Id && r.MemberId == memberId);
@@ -99,8 +101,9 @@ public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, 
             ReviewNotice = "Bạn đã gửi đánh giá cho phim này.";
             return RedirectToPage(new { movieId });
         }
-        await reviews.ModerateAsync(review, HttpContext.RequestAborted);
-        ReviewNotice = "Đã nhận đánh giá của bạn. Đánh giá được hiển thị sau khi duyệt.";
+        // AI kiểm duyệt ở nền (AI-05): khách không phải chờ LLM; nếu AI gián đoạn đánh giá vẫn được lưu chờ duyệt (BR-17)
+        moderation.Enqueue(review.Id);
+        ReviewNotice = "Đã nhận đánh giá của bạn. AI đang kiểm duyệt, đánh giá thường hiển thị sau vài giây.";
         return RedirectToPage(new { movieId });
     }
 

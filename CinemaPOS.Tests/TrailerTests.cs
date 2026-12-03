@@ -15,7 +15,12 @@ public class TrailerTests
             .UseSqlite("Data Source=:memory:").Options);
         await db.Database.OpenConnectionAsync();
         await db.Database.EnsureCreatedAsync();
-        var movie = new Movie { TrailerFileName = "dem_khong_ngu_trailer.mp4" };
+        // Tự tạo file trailer tạm cạnh file chạy test, không phụ thuộc thư mục CinemaPOS.Data/Trailer
+        var folder = Path.Combine(AppContext.BaseDirectory, "Trailer");
+        Directory.CreateDirectory(folder);
+        var fileName = $"test_{Guid.NewGuid():N}_trailer.mp4";
+        await File.WriteAllBytesAsync(Path.Combine(folder, fileName), new byte[1024]);
+        var movie = new Movie { TrailerFileName = fileName };
         var other = new Movie();
         db.AddRange(movie, other);
         await db.SaveChangesAsync();
@@ -26,5 +31,6 @@ public class TrailerTests
         Assert.True(File.Exists(result.FileName));
         Assert.True(result.EnableRangeProcessing);
         Assert.IsType<NotFoundResult>(await movies.Trailer(other.Id, default));
+        File.Delete(Path.Combine(folder, fileName));
     }
 }

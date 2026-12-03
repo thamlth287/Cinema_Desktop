@@ -117,6 +117,22 @@
                     <DataGridTextColumn Header="Nguồn" Binding="{Binding DemoLabel}" Width="*"/>
                 </DataGrid.Columns>
             </DataGrid>
+            <TextBlock Text="ĐÁNH GIÁ PHIM THEO RẠP (AI KIỂM DUYỆT)" FontWeight="Bold" Foreground="#6B7280" Margin="0,16,0,8"/>
+            <DataGrid ItemsSource="{Binding ReviewStats}" AutoGenerateColumns="False" IsReadOnly="True"
+                      HeadersVisibility="Column" RowHeight="32" CanUserAddRows="False">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Mã" Binding="{Binding CinemaCode}" Width="70"/>
+                    <DataGridTextColumn Header="Tên rạp" Binding="{Binding CinemaName}" Width="190"/>
+                    <DataGridTextColumn Header="Đánh giá" Binding="{Binding ReviewCount}" Width="90"/>
+                    <DataGridTextColumn Header="Công khai" Binding="{Binding PublicCount}" Width="90"/>
+                    <DataGridTextColumn Header="Điểm TB" Binding="{Binding AverageRating, StringFormat={}{0:0.00}, TargetNullValue=—}" Width="90"/>
+                    <DataGridTextColumn Header="Tích cực" Binding="{Binding PositiveCount}" Width="90"/>
+                    <DataGridTextColumn Header="Tiêu cực" Binding="{Binding NegativeCount}" Width="90"/>
+                    <DataGridTextColumn Header="Spoiler" Binding="{Binding SpoilerCount}" Width="80"/>
+                    <DataGridTextColumn Header="Bị ẩn (độc hại)" Binding="{Binding HiddenCount}" Width="120"/>
+                    <DataGridTextColumn Header="Chờ duyệt" Binding="{Binding PendingCount}" Width="*"/>
+                </DataGrid.Columns>
+            </DataGrid>
             <TextBlock Margin="0,12,0,0" Foreground="#6B7280" FontSize="13" TextWrapping="Wrap"
                        Text="Chỉ HN01 chạy POS thật. Các rạp gắn nhãn DỮ LIỆU DEMO dùng dữ liệu mẫu để minh họa báo cáo tổng hợp, không phải dữ liệu đồng bộ thực."/>
             <views:AnalystPanel DataContext="{Binding Analyst}"/>

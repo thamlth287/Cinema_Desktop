@@ -20,9 +20,7 @@ public class Cinema {
 public class Movie {
     public string? TrailerFileName { get; set; }
     public long ReviewVersion { get; set; }
-    public string? ReviewSummaryJson { get; set; }
-    public int SummarizedReviewCount { get; set; }
-    public DateTime? SummaryGeneratedAtUtc { get; set; }
+    public MovieReviewSummary? ReviewSummary { get; set; }   // cache tóm tắt AI (bảng MovieReviewSummaries, 1–1)
     public int Id { get; set; }
     public string Title { get; set; } = "";
     public int DurationMinutes { get; set; }

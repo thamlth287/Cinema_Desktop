@@ -76,6 +76,21 @@ public class BenefitUse {
 }
 
 // ===== Gift Card =====
+// Bán Gift Card tại quầy: hạch toán riêng, KHÔNG tạo Order nên không cộng vào doanh thu vé/F&B (spec mục 6.3)
+public class GiftCardSale {
+    public int Id { get; set; }
+    public int GiftCardId { get; set; }
+    public GiftCard GiftCard { get; set; } = null!;
+    public int CinemaId { get; set; }
+    public int TerminalId { get; set; }
+    public int EmployeeId { get; set; }
+    public decimal Amount { get; set; }
+    public string PaymentMethod { get; set; } = "";
+    public string? ProviderReference { get; set; }
+    public DateOnly BusinessDate { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+}
+
 public class GiftCard {
     public int Id { get; set; }
     public string Code { get; set; } = "";

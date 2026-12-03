@@ -28,7 +28,8 @@ public record CinemaDashboardDto(
     int Rooms, int Showtimes, int TicketsSold, int Orders,
     decimal TicketRevenue, decimal ProductRevenue, decimal Refunds, decimal NetRevenue,
     int TerminalsOnline, int TerminalsOffline, int TerminalsLocked,
-    int RefundCount = 0, int ReprintCount = 0, int ManualCashDrawerCount = 0);
+    int RefundCount = 0, int ReprintCount = 0, int ManualCashDrawerCount = 0,
+    decimal GiftCardSales = 0, int GiftCardSaleCount = 0);   // bán Gift Card: hạch toán riêng, không cộng vào doanh thu thuần
 
 // ===== Suất chiếu (MGR-03) =====
 public record RoomDto(int Id, string Name, int Capacity);
@@ -43,6 +44,11 @@ public record SaveMovieRequest(string Title, int DurationMinutes, string Format,
     string? Genre, string? Description);
 
 // ===== Khu vực (REG-01 → REG-04) =====
+// Ma trận quyền 2.2 + mục 6.1: quản lý khu vực xem thống kê đánh giá phim theo rạp (chỉ đọc)
+public record RegionReviewStatDto(int CinemaId, string CinemaCode, string CinemaName, bool IsDemo,
+    int ReviewCount, int PublicCount, double? AverageRating, int SpoilerCount, int HiddenCount, int PendingCount,
+    int PositiveCount, int NegativeCount);
+
 public record RegionCinemaDto(
     int Id, string Code, string Name, string Address, int Rooms, bool IsDemo,
     string? ManagerName, string? ManagerPhone,

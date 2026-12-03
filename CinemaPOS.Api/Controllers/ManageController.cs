@@ -48,7 +48,9 @@ public class ManageController(AppDbContext db, ReportService reports) : Controll
             terminals.Count(s => s == TerminalStatus.Online),
             terminals.Count(s => s == TerminalStatus.Offline),
             terminals.Count(s => s == TerminalStatus.Locked),
-            exceptions?.RefundCount ?? 0, exceptions?.ReprintCount ?? 0, exceptions?.ManualCashDrawerCount ?? 0);
+            exceptions?.RefundCount ?? 0, exceptions?.ReprintCount ?? 0, exceptions?.ManualCashDrawerCount ?? 0,
+            await db.GiftCardSales.Where(s => s.CinemaId == CinemaId && s.BusinessDate == day).SumAsync(s => (decimal?)s.Amount) ?? 0,
+            await db.GiftCardSales.CountAsync(s => s.CinemaId == CinemaId && s.BusinessDate == day));
     }
 
     // ===== MGR-05 Máy POS =====
