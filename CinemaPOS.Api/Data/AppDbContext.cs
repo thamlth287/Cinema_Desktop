@@ -51,6 +51,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<BookingChatMessage>().HasIndex(m => new { m.CartId, m.Id });
         b.Entity<Order>().Property(o => o.Channel).HasMaxLength(16).HasDefaultValue("POS");
         b.Entity<SeatHold>().Property(h => h.Source).HasMaxLength(16).HasDefaultValue("POS");
+        b.Entity<Member>().Property(m => m.PasswordHash).HasMaxLength(100);
+        b.Entity<PosTerminal>().Property(t => t.AcceptingOrders).HasDefaultValue(true);
+        b.Entity<PosCommand>().Property(c => c.Message).HasMaxLength(300);
+        b.Entity<PosCommand>().HasIndex(c => new { c.TerminalId, c.DeliveredAtUtc });
+        b.Entity<AiQueryLog>().Property(l => l.Reason).HasMaxLength(300);
         b.Entity<BookingChatMessage>().HasIndex(m => m.DraftKey).IsUnique().HasFilter("[DraftKey] IS NOT NULL");
         b.Entity<Seat>().HasIndex(s => new { s.RoomId, s.Row, s.Number }).IsUnique();
         b.Entity<Showtime>().HasOne(s => s.Room).WithMany()

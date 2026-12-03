@@ -18,7 +18,7 @@ public class ReviewTests
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var text = Results.Dequeue();
-            var body = JsonSerializer.Serialize(new { candidates = new[] { new { content = new { parts = new[] { new { text } } } } } });
+            var body = JsonSerializer.Serialize(new { candidates = new[] { new { finishReason = "STOP", content = new { parts = new[] { new { text } } } } } });
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) });
         }
     }
@@ -34,7 +34,7 @@ public class ReviewTests
             { ["GEMINI_API_KEY"] = "test", ["Reviews:RefreshThreshold"] = "2" }).Build();
         var gemini = new Gemini();
         using var http = new HttpClient(gemini);
-        var service = new ReviewService(db, http, config, NullLogger<ReviewService>.Instance);
+        var service = new ReviewService(db, new LlmGateway(http, config), config, NullLogger<ReviewService>.Instance);
         var movie = new Movie { Title = "Phim" };
         int number = 0;
         async Task<MovieReview> Add(string result)

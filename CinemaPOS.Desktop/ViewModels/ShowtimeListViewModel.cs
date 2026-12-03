@@ -91,6 +91,21 @@ public partial class ShowtimeListViewModel : ObservableObject, IDisposable
         _ = OpenShowtimeAsync(value.Id);
     }
 
+    [RelayCommand]
+    private void WatchTrailer()
+    {
+        if (SelectedShowtime is not { HasTrailer: true } show) return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                _api.TrailerUri(show.MovieId).AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            ErrorMessage = "Không thể mở trình duyệt để phát trailer.";
+        }
+    }
+
     private async Task OpenShowtimeAsync(int showtimeId)
     {
         await LoadPricesAsync(showtimeId);
@@ -250,6 +265,25 @@ public partial class ShowtimeListViewModel : ObservableObject, IDisposable
         var window = new PickupWindow(_api, Enum.Parse<PickupMode>(mode)) { Owner = Application.Current.MainWindow };
         window.ShowDialog();
         if (mode == nameof(PickupMode.Products)) await Con.LoadAsync();
+    }
+
+    // Phím Timeline (mục 3.5): xem nhanh các suất sắp chiếu; chọn một suất chỉ mở sơ đồ ghế, không đổi giỏ hàng
+    [RelayCommand]
+    private async Task OpenTimelineAsync()
+    {
+        var window = new TimelineWindow(_api) { Owner = Application.Current.MainWindow };
+        if (window.ShowDialog() != true || window.Selected is not { } picked) return;
+        var day = picked.StartAtLocal.Date;
+        if (SelectedDate.Date != day)
+        {
+            // Đổi ngày mà không kích hoạt tải lại hai lần
+#pragma warning disable MVVMTK0034
+            selectedDate = day;
+#pragma warning restore MVVMTK0034
+            OnPropertyChanged(nameof(SelectedDate));
+            await LoadAsync();
+        }
+        SelectedShowtime = Showtimes.FirstOrDefault(s => s.Id == picked.Id) ?? SelectedShowtime;
     }
 
     [RelayCommand]

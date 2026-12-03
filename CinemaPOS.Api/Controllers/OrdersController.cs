@@ -14,7 +14,7 @@ public class OrdersController(CheckoutService checkout) : ControllerBase
 {
     // POST /api/orders/checkout — thanh toán và phát hành vé
     [HttpPost("checkout")]
-    [TerminalActive]
+    [TerminalActive(NewOrder = true)]
     public async Task<ActionResult<CheckoutResultDto>> Checkout(CheckoutRequest req)
     {
         if (User.GetCinemaId() is not int cinemaId

@@ -15,12 +15,10 @@ namespace CinemaPOS.Api.Pages;
 
 [EnableRateLimiting("CustomerLogin")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class CustomerPortalModel(AppDbContext db, IConfiguration configuration, SeatHoldService holds, ReviewService reviews) : PageModel
+public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, ReviewService reviews, MemberAccountService accounts) : PageModel
 {
     internal const string Scheme = "CustomerPortal";
     internal const string CartClaim = "customer_cart";
-    private static readonly string MissingPasswordHash = BCrypt.Net.BCrypt.HashPassword(
-        Guid.NewGuid().ToString("N"));
 
     public List<MovieDto> Movies { get; private set; } = [];
     public MovieDto? Movie { get; private set; }
@@ -35,6 +33,7 @@ public sealed class CustomerPortalModel(AppDbContext db, IConfiguration configur
     public bool CanReview { get; private set; }
     [TempData] public string? ReviewNotice { get; set; }
     public string? LoginError { get; private set; }
+    public string? RegisterError { get; private set; }
 
     public async Task<IActionResult> OnGetAsync(int? movieId, DateOnly? date, bool login = false)
     {
@@ -52,7 +51,7 @@ public sealed class CustomerPortalModel(AppDbContext db, IConfiguration configur
 
         var movies = db.Movies.Where(m => movieId == null || m.Id == movieId)
             .OrderBy(m => m.Title)
-            .Select(m => new MovieDto(m.Id, m.Title, m.DurationMinutes, m.Format, m.AgeRating, m.Genre, m.Description));
+            .Select(m => new MovieDto(m.Id, m.Title, m.DurationMinutes, m.Format, m.AgeRating, m.Genre, m.Description, m.TrailerFileName != null));
         if (movieId is null)
         {
             Movies = await movies.ToListAsync(HttpContext.RequestAborted);
@@ -117,32 +116,43 @@ public sealed class CustomerPortalModel(AppDbContext db, IConfiguration configur
         return chat ? RedirectToPage("/CustomerChat") : RedirectToPage(new { date });
     }
 
+    // Đăng nhập bằng mã thành viên hoặc số điện thoại
     public async Task<IActionResult> OnPostLoginAsync(int? movieId, DateOnly? date,
         [FromForm] string? code, [FromForm] string? password)
     {
         if (!ModelState.IsValid) return BadRequest();
-        code = code?.Trim().ToUpperInvariant();
-        if (code is { Length: > 0 and <= 32 } && code.All(char.IsAsciiLetterOrDigit)
-            && password is { Length: > 0 } && Encoding.UTF8.GetByteCount(password) <= 72)
-        {
-            var hash = configuration[$"CustomerPortal:PasswordHashes:{code}"];
-            if (BCrypt.Net.BCrypt.Verify(password, hash ?? MissingPasswordHash) && hash is not null)
-            {
-                var member = await db.Members.SingleOrDefaultAsync(m => m.Code == code, HttpContext.RequestAborted);
-                if (member is not null)
-                {
-                    var current = (await HttpContext.AuthenticateAsync(Scheme)).Principal;
-                    await SignInAsync([new(ClaimTypes.NameIdentifier, member.Id.ToString()),
-                        new(ClaimTypes.Name, member.FullName), new("customer_type", "member")],
-                        current?.FindFirstValue(CartClaim));
-                    return RedirectToPage(new { date });
-                }
-            }
-        }
-
-        LoginError = "Mã thành viên hoặc mật khẩu chưa đúng.";
+        var member = await accounts.VerifyAsync(code, password, HttpContext.RequestAborted);
+        if (member is not null) return await SignInMemberAsync(member, movieId, date);
+        LoginError = "Mã thành viên/số điện thoại hoặc mật khẩu chưa đúng.";
         Response.StatusCode = StatusCodes.Status400BadRequest;
         return await OnGetAsync(movieId, date, login: true);
+    }
+
+    // Đăng ký thành viên mới, hoặc kích hoạt thẻ đã tạo tại quầy (cần mã in trên thẻ)
+    public async Task<IActionResult> OnPostRegisterAsync(int? movieId, DateOnly? date, [FromForm] string? fullName,
+        [FromForm] string? phone, [FromForm] string? newPassword, [FromForm] string? confirmPassword, [FromForm] string? cardCode)
+    {
+        if (!ModelState.IsValid) return BadRequest();
+        var result = newPassword != confirmPassword
+            ? new MemberAccountResult(null, "Mật khẩu nhập lại chưa khớp.")
+            : await accounts.RegisterAsync(fullName, phone, newPassword, cardCode, HttpContext.RequestAborted);
+        if (result.Member is { } member)
+        {
+            ReviewNotice = $"Chào {member.FullName}! Mã thành viên của bạn là {member.Code}.";
+            return await SignInMemberAsync(member, movieId, date);
+        }
+        RegisterError = result.Error;
+        Response.StatusCode = StatusCodes.Status400BadRequest;
+        return await OnGetAsync(movieId, date, login: true);
+    }
+
+    private async Task<IActionResult> SignInMemberAsync(Member member, int? movieId, DateOnly? date)
+    {
+        var current = (await HttpContext.AuthenticateAsync(Scheme)).Principal;
+        await SignInAsync([new(ClaimTypes.NameIdentifier, member.Id.ToString()),
+            new(ClaimTypes.Name, member.FullName), new("customer_type", "member")],
+            current?.FindFirstValue(CartClaim));
+        return RedirectToPage(new { movieId, date });
     }
 
     public async Task<IActionResult> OnPostLogoutAsync()

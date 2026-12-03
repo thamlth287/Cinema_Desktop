@@ -11,4 +11,5 @@ public sealed class BookingChatMessage
     public int? ShowtimeId { get; set; }
     public Guid? DraftKey { get; set; }
     public string? DraftJson { get; set; }
+    public string? ToolCallsJson { get; set; }   // chuỗi tool AI đã gọi trong lượt này (tên + tham số), để đối soát
 }

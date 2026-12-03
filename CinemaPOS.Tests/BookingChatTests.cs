@@ -29,10 +29,16 @@ public class BookingChatTests
         using var http = new HttpClient(handler);
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
             { ["BookingChat:ApiKey"] = "stub-key" }).Build();
-        var planner = new BookingChatPlanner(http, config);
-        handler.Body = """{"candidates":[{"content":{"parts":[{"text":"Đã thu tiền"}]}}]}""";
+        var planner = new BookingChatPlanner(new LlmGateway(http, config));
+        handler.Body = """{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"Đã thu tiền"}]}}]}""";
         Assert.Null(await planner.PlanAsync([], "Xem suất", default));
-        handler.Body = """{"candidates":[{"content":{"parts":[{"functionCall":{"name":"hold_seats_for_chat","args":{"showtimeId":4,"count":2,"ticketType":"ADULT","rows":["E"]}}}]}}]}""";
+        var complete = """{"candidates":[{"finishReason":"STOP","content":{"parts":[{"functionCall":{"name":"hold_seats_for_chat","args":{"showtimeId":4,"count":2,"ticketType":"ADULT","rows":["E"]}}}]}}]}""";
+        foreach (var reason in new[] { "MAX_TOKENS", "SAFETY" })
+        {
+            handler.Body = complete.Replace("STOP", reason);
+            await Assert.ThrowsAsync<System.Text.Json.JsonException>(() => planner.PlanAsync([], "Giữ hai vé", default));
+        }
+        handler.Body = complete;
         var call = await planner.PlanAsync([], "Giữ hai vé", default);
         Assert.Equal("hold_seats_for_chat", call!.Name);
         Assert.Equal(4, call.Args.ShowtimeId);
@@ -162,6 +168,10 @@ public class BookingChatTests
             Assert.IsType<RedirectToPageResult>(await page.OnPostConfirmAsync(show.Id, page.QuoteToken));
             var booking = await db.OnlineBookings.Include(b => b.Order).SingleAsync(b => b.Order.IdempotencyKey == draft.DraftKey);
             Assert.Equal("ONLINE_CHATBOT", booking.Order.Channel);
+            var lookup = new BookingArguments(BookingCode: booking.BookingCode);
+            Assert.Contains(booking.Order.OrderCode, (await Run("search_my_bookings", lookup)).Answer);
+            var foreign = await service.ExecuteAsync(new("search_my_bookings", lookup), Guid.NewGuid(), expiry, default);
+            Assert.DoesNotContain(booking.Order.OrderCode, foreign.Answer);
             Assert.Equal(page.Total, booking.Order.NetAmount);
             var pickup = new PickupService(db, checkout);
             var actor = new PosOperator(show.CinemaId, 1, 1);

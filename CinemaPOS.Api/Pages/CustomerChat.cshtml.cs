@@ -16,7 +16,7 @@ namespace CinemaPOS.Api.Pages;
 [Authorize(AuthenticationSchemes = CustomerPortalModel.Scheme)]
 [EnableRateLimiting("BookingChat")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class CustomerChatModel(AppDbContext db, BookingChatPlanner planner, BookingChatService booking,
+public sealed class CustomerChatModel(AppDbContext db, BookingChatAgent agent,
     ILogger<CustomerChatModel> logger) : PageModel
 {
     public List<BookingChatMessage> Messages { get; private set; } = [];
@@ -39,15 +39,14 @@ public sealed class CustomerChatModel(AppDbContext db, BookingChatPlanner planne
             || session.Properties?.ExpiresUtc is not { } expiry) return RedirectToPage("/CustomerPortal");
         question = question?.Trim();
         if (question is not { Length: > 0 and <= 600 }) return BadRequest();
-        BookingToolCall? call = null;
         try
         {
             Messages = await RecentAsync(cart, 24, ct);
-            call = await planner.PlanAsync(Messages.TakeLast(6).ToList(), question, ct);
-            if (call is not null)
+            int? memberId = session.Principal?.HasClaim("customer_type", "member") == true
+                && int.TryParse(session.Principal.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+            var reply = await agent.RunAsync(cart, Messages.TakeLast(6).ToList(), question, expiry.UtcDateTime, memberId, ct);
+            if (reply is not null)
             {
-                var reply = await booking.ExecuteAsync(call, cart, expiry.UtcDateTime, ct);
-                reply.Question = question;
                 db.ChatMessages.Add(reply);
                 await db.SaveChangesAsync(ct);
                 return RedirectToPage("/CustomerChat", null, null, "latest");

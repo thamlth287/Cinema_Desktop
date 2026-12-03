@@ -56,6 +56,12 @@
                         </UniformGrid>
                         <Button DockPanel.Dock="Top" Content="Ticket · Lấy vé online" Height="36" Margin="0,0,0,6"
                                 Command="{Binding OpenPickupCommand}" CommandParameter="Tickets"/>
+                        <Button DockPanel.Dock="Top" Content="Timeline · Suất sắp chiếu" Height="36" Margin="0,0,0,6"
+                                ToolTip="Các suất gần nhất kèm số ghế trống để tư vấn nhanh; không thay đổi giỏ hàng"
+                                Command="{Binding OpenTimelineCommand}"/>
+                        <Button DockPanel.Dock="Bottom" Content="Xem trailer" Height="36" Margin="0,6,0,0"
+                                Visibility="{Binding SelectedShowtime.HasTrailer, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}"
+                                Command="{Binding WatchTrailerCommand}"/>
                         <Button DockPanel.Dock="Bottom" Content="Tải lại" Height="36" Margin="0,8,0,0" Command="{Binding LoadCommand}"/>
                         <Border DockPanel.Dock="Bottom" Background="#FEF2F2" BorderBrush="#FCA5A5" BorderThickness="1" Padding="8" Margin="0,8,0,0"
                                 Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">

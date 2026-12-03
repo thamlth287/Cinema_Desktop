@@ -1,0 +1,154 @@
+# TẠO PHIM NGẮN: BIỆT ĐỘI NGÂN HÀ – ÁNH SÁNG CUỐI CÙNG: đặt tên file biet_doi_ngan_ha_trailer.mp4
+
+## 1. Yêu cầu tổng thể
+
+Hãy tạo một bộ phim hoạt hình ngắn hoàn chỉnh với các yêu cầu:
+
+- Thời lượng: 75–85 giây, tối đa 90 giây.
+- Tỷ lệ khung hình: 16:9.
+- Chất lượng: Full HD trở lên.
+- Phong cách: Cinematic 3D Animation, khoa học viễn tưởng, phiêu lưu, hành động và cảm xúc.
+- Có cốt truyện rõ ràng, mở đầu, cao trào và kết thúc.
+- Nhân vật phải thực sự chuyển động, tương tác với nhau và môi trường.
+- Có lồng tiếng tiếng Việt, giọng nói tự nhiên, thể hiện cảm xúc.
+- Đồng bộ chuyển động miệng với lời thoại.
+- Tự động lựa chọn, phối hợp nhạc nền và hiệu ứng âm thanh phù hợp với từng phân cảnh.
+
+## 2. Thiết kế nhân vật
+
+Xây dựng 4 nhân vật chính với ngoại hình riêng biệt:
+
+- **Atlas:** Đội trưởng, mặc giáp công nghệ xanh dương, tính cách mạnh mẽ, quyết đoán, giọng nam trầm.
+- **Luna:** Nữ chiến binh thông minh, tóc bạc, mặc giáp trắng tím, giọng nữ trẻ trung.
+- **Blaze:** Chiến binh sử dụng năng lượng lửa, mặc giáp đỏ cam, tính cách hài hước và dũng cảm.
+- **B-01:** Robot nhỏ có đôi mắt LED xanh, có khả năng phân tích dữ liệu, giọng nói dễ thương pha chất điện tử.
+
+Giữ nguyên ngoại hình, trang phục, tỷ lệ cơ thể, màu sắc và giọng nói của các nhân vật xuyên suốt bộ phim.
+
+## 3. Kịch bản chi tiết
+
+### Cảnh 1: Tín hiệu cầu cứu (0–10 giây)
+
+Máy quay bay xuyên qua một thiên hà rộng lớn với hàng triệu ngôi sao, tinh vân và các hành tinh.
+
+Một con tàu vũ trụ lao nhanh qua không gian. Bên trong khoang điều khiển, hệ thống cảnh báo bất ngờ phát sáng màu đỏ.
+
+B-01 chạy tới bảng điều khiển.
+
+**B-01:** "Cảnh báo! Hành tinh Nova đang mất toàn bộ năng lượng!"
+
+**Atlas:** "Biệt đội, chuẩn bị xuất phát!"
+
+Âm thanh: Tiếng động cơ, chuông cảnh báo, nhạc nền bí ẩn tăng dần.
+
+### Cảnh 2: Tiến vào vùng nguy hiểm (10–22 giây)
+
+Con tàu tăng tốc, vượt qua vành đai thiên thạch. Luna điều khiển tàu né tránh các vật thể đang lao tới.
+
+Blaze suýt ngã khi con tàu nghiêng mạnh.
+
+**Blaze:** "Chuyến đi này có vẻ không được êm ái cho lắm!"
+
+**Luna:** "Bám chắc vào!"
+
+Máy quay chuyển đổi linh hoạt giữa góc nhìn bên ngoài tàu và bên trong buồng lái.
+
+Âm thanh: Tiếng động cơ tăng tốc, thiên thạch va chạm, nhạc hành động dồn dập.
+
+### Cảnh 3: Kẻ thù xuất hiện (22–37 giây)
+
+Biệt đội hạ cánh xuống hành tinh Nova. Thành phố tương lai chìm trong bóng tối, các tòa nhà đổ nát, bầu trời xuất hiện những tia sét tím.
+
+Một cỗ máy khổng lồ mang tên Void đang hút năng lượng từ lõi hành tinh.
+
+Void quay đầu về phía biệt đội, đôi mắt đỏ rực.
+
+**Void:** "Ánh sáng của thiên hà sẽ thuộc về ta!"
+
+Atlas kích hoạt vũ khí năng lượng. Luna và Blaze bước lên bên cạnh.
+
+**Atlas:** "Muốn lấy nó, ngươi phải vượt qua chúng ta!"
+
+Nhạc nền trở nên căng thẳng và hùng tráng.
+
+### Cảnh 4: Trận chiến ngân hà (37–55 giây)
+
+Tạo một phân cảnh hành động điện ảnh với chuyển động nhanh, mạnh mẽ và tự nhiên.
+
+Atlas sử dụng khiên năng lượng để bảo vệ đồng đội. Luna bật nhảy, né tránh tia laser và phản công. Blaze phóng luồng năng lượng lửa vào lớp giáp của Void.
+
+Trong lúc đó, B-01 chạy qua những mảnh vỡ để tiếp cận bảng điều khiển trung tâm.
+
+**B-01:** "Tôi tìm thấy điểm yếu rồi! Lõi năng lượng phía sau!"
+
+**Atlas:** "Cả đội, phối hợp!"
+
+Ba chiến binh đồng loạt triển khai sức mạnh, tạo nên một luồng năng lượng xanh, tím và đỏ rực rỡ, vô hiệu hóa Void.
+
+Sử dụng hiệu ứng ánh sáng, chuyển động chậm tại khoảnh khắc cao trào, rung máy nhẹ, hiệu ứng va chạm và nhạc giao hưởng điện ảnh mạnh mẽ.
+
+### Cảnh 5: Khôi phục ánh sáng (55–70 giây)
+
+Void ngừng hoạt động. B-01 kết nối với lõi năng lượng và khởi động lại hệ thống.
+
+Một luồng ánh sáng khổng lồ lan tỏa khắp hành tinh. Thành phố dần sáng trở lại, bầu trời từ màu tím u tối chuyển thành xanh vàng rực rỡ.
+
+Luna mỉm cười nhìn thành phố.
+
+**Luna:** "Chúng ta làm được rồi."
+
+**Atlas:** "Không ai có thể bảo vệ cả thiên hà một mình."
+
+Blaze đặt tay lên vai Atlas. B-01 vui vẻ nhảy lên.
+
+Nhạc nền chuyển sang giai điệu nhẹ nhàng, xúc động và đầy hy vọng.
+
+### Cảnh 6: Hành trình mới (70–80 giây)
+
+Cả biệt đội đứng trên một ngọn đồi, nhìn mặt trời mọc phía chân trời.
+
+Con tàu vũ trụ cất cánh, bay về phía những vì sao.
+
+Giọng người dẫn chuyện nam trầm, truyền cảm:
+
+"Khi bóng tối bao trùm vũ trụ, chỉ cần còn hy vọng, ánh sáng sẽ không bao giờ biến mất."
+
+Màn hình xuất hiện tiêu đề:
+
+**BIỆT ĐỘI NGÂN HÀ**
+ 
+**HÀNH TRÌNH CHỈ MỚI BẮT ĐẦU...**
+
+Kết thúc bằng nhạc chủ đề hùng tráng và hiệu ứng âm thanh điện ảnh.
+
+## 4. Yêu cầu kỹ thuật sản xuất
+
+- Không tạo video dưới dạng slideshow ảnh tĩnh.
+- Nhân vật phải có chuyển động cơ thể, biểu cảm khuôn mặt, ánh mắt, cử chỉ tay và tương tác vật lý tự nhiên.
+- Sử dụng đa dạng góc máy: close-up, wide shot, tracking shot, dolly shot, cinematic slow motion.
+- Chuyển cảnh mượt mà, đảm bảo tính liên tục của câu chuyện.
+- Sử dụng ánh sáng điện ảnh, đổ bóng chân thực, volumetric lighting, motion blur và particle effects.
+- Giọng nói của từng nhân vật phải nhất quán.
+- Lời thoại không được chồng chéo hoặc bị nhạc nền lấn át.
+- Tự động giảm âm lượng nhạc nền khi nhân vật nói.
+- Thêm hiệu ứng âm thanh bước chân, động cơ, chiến đấu, môi trường và thiết bị điện tử.
+- Sử dụng nhạc nền nguyên bản hoặc không vướng bản quyền.
+- Không watermark, không logo thương hiệu, không lỗi biến dạng nhân vật.
+
+## 5. Đầu ra cuối cùng
+
+Hãy chủ động thực hiện toàn bộ quy trình sản xuất:
+
+1. Phân tích kịch bản.
+2. Thiết kế nhân vật và bối cảnh.
+3. Xây dựng storyboard.
+4. Tạo hoạt ảnh cho từng phân cảnh.
+5. Tạo giọng nói và đồng bộ khẩu hình.
+6. Thêm hiệu ứng âm thanh.
+7. Phối nhạc nền.
+8. Dựng phim, chỉnh màu và ghép các phân cảnh.
+9. Xuất video hoàn chỉnh định dạng MP4, Full HD, 16:9.
+
+Nếu không thể tạo toàn bộ video trong một lần, hãy chia thành các đoạn video ngắn rồi ghép nối, đảm bảo sự nhất quán giữa các phân cảnh.
+
+Không chỉ trả về kịch bản, hình ảnh minh họa hoặc hướng dẫn thực hiện. Mục tiêu cuối cùng là một bộ phim hoạt hình ngắn hoàn chỉnh, có thể phát trực tiếp.

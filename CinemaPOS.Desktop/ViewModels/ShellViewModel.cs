@@ -22,6 +22,19 @@ public partial class ShellViewModel : ObservableObject
     [ObservableProperty] private bool isLoggedIn;
     [ObservableProperty] private string headerInfo = "";
 
+    // MGR-06: trạng thái do quản lý điều khiển từ xa, hiện trên dải thông báo dưới thanh trên cùng
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBanner))]
+    private bool ordersPaused;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBanner), nameof(HasNotice))]
+    private string noticeText = "";
+    public bool HasNotice => NoticeText.Length > 0;
+    public bool HasBanner => OrdersPaused || HasNotice;
+
+    [RelayCommand]
+    private void DismissNotice() => NoticeText = "";
+
     public ShellViewModel(IServiceProvider sp, SessionStore session, ApiClient api)
     {
         _sp = sp;
@@ -102,6 +115,8 @@ public partial class ShellViewModel : ObservableObject
     {
         if (!_session.IsLoggedIn) return;   // đã kết thúc rồi
         _heartbeat.Stop();
+        OrdersPaused = false;
+        NoticeText = "";
         (CurrentView as IDisposable)?.Dispose();
         _session.Clear();
         _api.SetToken(null);
@@ -114,7 +129,14 @@ public partial class ShellViewModel : ObservableObject
         try
         {
             var r = await _api.HeartbeatAsync();
-            if (r.Status == "Locked") OnTerminalLocked("Máy POS đã bị quản lý rạp khóa.");
+            if (r.Status == "Locked") { OnTerminalLocked("Máy POS đã bị quản lý rạp khóa."); return; }
+            OrdersPaused = !r.AcceptingOrders;
+            if (r.Notices is { Count: > 0 } notices)
+            {
+                var lines = notices.Select(n => $"[{DateTime.Now:HH:mm}] {n}");
+                NoticeText = string.Join("\n", HasNotice ? lines.Prepend(NoticeText) : lines);
+                System.Media.SystemSounds.Asterisk.Play();
+            }
         }
         catch { /* mất mạng tạm thời: thử lại lần sau */ }
     }

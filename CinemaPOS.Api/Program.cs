@@ -68,7 +68,8 @@ builder.Services.AddRateLimiter(options =>
         : RateLimitPartition.GetNoLimiter("browse"));
     options.AddPolicy("CustomerLogin", context =>
         HttpMethods.IsPost(context.Request.Method)
-        && string.Equals(context.Request.Query["handler"], "Login", StringComparison.OrdinalIgnoreCase)
+        && (string.Equals(context.Request.Query["handler"], "Login", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(context.Request.Query["handler"], "Register", StringComparison.OrdinalIgnoreCase))
             ? RateLimitPartition.GetFixedWindowLimiter(
                 context.Connection.RemoteIpAddress?.ToString() ?? "local",
                 _ => new FixedWindowRateLimiterOptions
@@ -92,11 +93,16 @@ builder.Services.AddScoped<PickupService>();
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<RefundService>();
 builder.Services.AddScoped<BenefitService>();
-builder.Services.AddHttpClient<BookingChatPlanner>(client => client.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddScoped<MemberAccountService>();
+// ===== AI Orchestration (SRS v3 mục 6.3): mọi lời gọi LLM đi qua LlmGateway =====
+builder.Services.AddHttpClient<LlmGateway>(client => client.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddScoped<BookingChatPlanner>();
 builder.Services.AddScoped<BookingChatService>();
-builder.Services.AddHttpClient<TextToSqlService>(client => client.Timeout = TimeSpan.FromSeconds(15));
-builder.Services.AddHttpClient<ReviewService>(client => client.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddScoped<BookingChatAgent>();
+builder.Services.AddScoped<TextToSqlService>();
+builder.Services.AddScoped<ReviewService>();
 builder.Services.AddHostedService<ReleaseExpiredHoldsJob>();
+builder.Services.AddHostedService<PendingReviewModerationJob>();
 
 var app = builder.Build();
 
@@ -105,7 +111,11 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await SeedData.InitializeAsync(db);
-    if (app.Environment.IsDevelopment()) await DemoOnlineBooking.SeedAsync(db);
+    if (app.Environment.IsDevelopment())
+    {
+        await DemoOnlineBooking.SeedAsync(db);
+        await DemoReviews.SeedAsync(db);
+    }
 }
 
 // Configure the HTTP request pipeline.

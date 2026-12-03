@@ -23,7 +23,7 @@ public class SeatsController(SeatHoldService holds) : ControllerBase
 
     // POST /api/holds — giữ ghế
     [HttpPost("holds")]
-    [TerminalActive]
+    [TerminalActive(NewOrder = true)]
     [Authorize(Roles = Roles.Staff)]
     public async Task<ActionResult<HoldResultDto>> Hold(HoldRequest req)
     {

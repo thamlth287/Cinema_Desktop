@@ -253,6 +253,8 @@ Thành viên: `TV0001` Nguyễn Văn An — 0912345678; `TV0002` Trần Thị B�
 | MGR-04, BR-04 | Danh mục F&B quản lý sản phẩm, giá, tồn và ẩn/hiện theo rạp. Bảng giá vé đặt giá cơ bản theo loại vé, ghế và ngày. |
 | MGR-03 | Tạo / xóa suất chiếu, chặn trùng giờ trong phòng (+15 phút vệ sinh) |
 | MGR-05, TC-13 | Danh sách máy POS (Online/Offline/Locked), khóa / mở khóa từ xa |
+| MGR-06, BR-12 | Điều khiển máy POS từ xa: đăng xuất phiên, bật/tắt nhận đơn mới, gửi thông báo; mọi lệnh ghi `PosCommands` và `AuditLogs` |
+| 3.5 Timeline | Phím **Timeline · Suất sắp chiếu** trên BOX: các suất gần nhất kèm thời gian còn lại và số ghế trống; chọn suất chỉ mở sơ đồ ghế, không đổi giỏ hàng |
 | REG-01 → REG-04, BR-14 | Danh sách rạp, trưởng rạp, biểu đồ so sánh doanh thu và số liệu ngoại lệ theo từng rạp và tổng khu vực trong khoảng ngày đã chọn. |
 
 ### MVP mở rộng — đang làm
@@ -342,6 +344,8 @@ Hộp thoại máy in Windows chỉ gửi yêu cầu nhận vé hoặc Reprint s
 | TC-07 | Gift Card + Cash | Đơn > 100.000, dùng `GC100K`, phần còn lại trả tiền mặt |
 | TC-08 | Mã hết hạn / hết lượt | Nhập `KMHETHAN`, `VCDADUNG`: hiện lý do |
 | TC-13 | Khóa máy POS | QLR01 khóa POS-01 khi NV01 đang bán |
+| MGR-06 | Điều khiển từ xa | QLR01 tab **Máy POS**: chọn POS-01 → **Bật/Tắt nhận đơn** (POS-01 hiện dải vàng, giữ ghế/thanh toán bị chặn, lấy vé online vẫn được); nhập nội dung → **Gửi thông báo** (hiện trên POS-01 trong ~10 giây); **Đăng xuất từ xa** (POS-01 trả ghế và về màn hình đăng nhập, NV01 đăng nhập lại được) |
+| 3.5 Timeline | Phím Timeline | NV01 bấm **Timeline · Suất sắp chiếu**, chọn một suất → sơ đồ ghế mở đúng suất, giỏ hàng giữ nguyên |
 | TC-14 | Tổng khu vực | QLKV01: tổng = cộng 3 rạp |
 | TC-09 | Nhận vé online | BOX → Lấy vé online → `ONLINE-HN01-01` → in. Tra lại thấy vé đã nhận. |
 | TC-10 | Đổi bắp nước | CON → Đổi bắp nước → cùng mã → xác nhận giao. Lần hai hiển thị đã nhận. |
@@ -368,6 +372,60 @@ ALTER ROLE CinemaAnalystReader ADD MEMBER CinemaAiReader;
 - **Thời gian:** lưu UTC trong database, đổi sang giờ Việt Nam (`SeedData.VnOffset`) khi trả về.
 - **API trả lỗi nghiệp vụ** dạng `{ "message": "..." }` (`ApiError`): 401 hết phiên, 403 không có quyền, 409 xung đột (ghế, tồn kho), 422 mã ưu đãi không áp dụng được, 423 máy bị khóa.
 - **Git:** không commit `bin/`, `obj/`, `.idea/`, `.vs/` (đã có `.gitignore`). Làm tính năng mới trên nhánh riêng `feat/...`, tạo Pull Request vào `main`.
+
+### Tầng AI dùng chung (AI Orchestration — SRS v3 mục 6.3)
+
+Mọi lời gọi LLM đi qua `Services/LlmGateway.cs`, nên đổi nhà cung cấp (Gemini, OpenAI, LLM cục bộ) chỉ cần sửa một lớp.
+Khóa API vẫn đọc theo thứ tự `Ai__ApiKey`, `BookingChat__ApiKey`, `GEMINI_API_KEY`. Model chọn theo từng tính năng:
+`Ai__Chat__Model`, `Ai__Review__Model`, `Ai__Analyst__Model`; để trống thì dùng `Ai__Model` rồi `BookingChat__Model`.
+Khi nhà cung cấp trả 429/5xx, gateway thử lại một lần (`Ai:MaxAttempts`, `Ai:RetryDelayMs`) và ghi log số token mỗi lần gọi.
+
+- **Chatbot đặt vé:** prompt nhận trạng thái ghế đang giữ do Backend tính, nên LLM lập đơn nháp đúng mã suất.
+  Công cụ `clarify` cho LLM soạn câu hỏi lại, nhưng câu hỏi có chữ số hoặc tiền tệ bị thay bằng câu mặc định (BR-15).
+  Gợi ý combo xét số khách, vé đôi, phim gia đình (nhãn P/K, hoạt hình) và suất khuya.
+- **Review:** prompt kiểm duyệt gửi kèm tên, thể loại và phần giới thiệu phim để phân biệt spoiler với nội dung đã công khai.
+  `PendingReviewModerationJob` cứ `Ai:Review:RetryMinutes` phút duyệt lại các đánh giá còn `PendingModeration` (BR-17).
+- **Text-to-SQL:** plan dùng structured output có `chart` (bar/line/pie/none); Backend kiểm tra gợi ý theo dữ liệu thật.
+  Sau khi chạy SQL, LLM diễn giải kết quả (tắt bằng `Ai:Analyst:Explain=false`). Câu diễn giải có con số không nằm trong
+  bảng kết quả sẽ bị bỏ, giữ câu trả lời dựng sẵn. Panel Desktop có câu hỏi mẫu, biểu đồ đường và tỷ trọng %.
+
+### Tài khoản thành viên trên Cổng khách
+
+Tại `/khach` → **Đăng nhập**, khách đăng nhập bằng mã thành viên hoặc số điện thoại. Khách mới đăng ký bằng họ tên, số điện thoại
+và mật khẩu (ít nhất 8 ký tự), hệ thống cấp mã `TVxxxx`. Thẻ tạo nhanh tại quầy chưa có mật khẩu: nhập số điện thoại cùng mã in
+trên thẻ để kích hoạt. Mật khẩu lưu dạng BCrypt trong `Members.PasswordHash` (migration `MemberAccountsAndAiLogs`).
+Cấu hình cũ `CustomerPortal:PasswordHashes:{mã}` vẫn dùng được.
+
+Môi trường Development nạp thêm dữ liệu demo đánh giá (`Data/DemoReviews.cs`): một suất *Biệt Đội Ngân Hà* đã chiếu xong tại HN01,
+vé đã thanh toán cho TV0001, TV0002 và TV9001–TV9006. Mật khẩu Cổng khách của các tài khoản này là `CinemaDemo26!`.
+TV9001–TV9006 có sẵn 6 đánh giá chờ duyệt, trong đó có 1 spoiler và 1 spam. Khi API có khóa Gemini, job kiểm duyệt chạy khoảng
+10 giây sau khi khởi động, gắn cờ và tạo bản tóm tắt (TC-17, TC-18). TV0001, TV0002 chưa đánh giá, dùng để gửi đánh giá trực tiếp khi demo.
+
+### Chatbot nhiều bước và Text-to-SQL có điều kiện lọc
+
+Một tin nhắn có thể chạy tối đa `BookingChat:MaxSteps` (mặc định 4) công cụ nối tiếp, ví dụ “Đặt 2 vé Adult phim Biệt Đội Ngân Hà
+suất tối nay” sẽ tìm suất rồi giữ ghế. Chỉ công cụ chỉ đọc (tìm suất, xem ghế/giá, `get_movie_info`) được nối tiếp. Giữ ghế,
+lập đơn, hủy giữ và hỏi lại luôn kết thúc lượt. `get_movie_info` trả nội dung phim, điểm và tóm tắt đánh giá đã cache để tư vấn phim.
+Các tool đã gọi kèm tham số được lưu ở `ChatMessages.ToolCallsJson`.
+
+AI Analyst chấp nhận `WHERE cột toán_tử giá_trị [AND …]` (tối đa 5 điều kiện, có `LIKE`). Giá trị luôn đi qua tham số `@w0…`.
+Không lọc được RegionId, CinemaId, CinemaName, BusinessDate: phạm vi do Backend gắn. Cột ảo `StartHour` (giờ bắt đầu suất, 0–23)
+dùng để hỏi theo khung giờ. Khi kết quả có đúng hai kỳ theo tháng hoặc ngày, Backend tự tính chênh lệch và %.
+`AiQueryLogs.Reason` ghi lý do từ chối hoặc lỗi.
+
+### Điều khiển máy POS từ xa (MGR-06) và phím Timeline
+
+API mới cho quản lý rạp (chỉ máy thuộc rạp của mình):
+
+| Phương thức | Đường dẫn | Mục đích |
+| --- | --- | --- |
+| POST | `/api/manage/terminals/{id}/logout` | Đăng xuất từ xa: phiên đăng nhập trước thời điểm này nhận 423, máy trả ghế và về màn hình đăng nhập |
+| POST | `/api/manage/terminals/{id}/orders` | `{ "accepting": false/true }` tạm ngưng/mở lại nhận đơn mới; khi ngưng, giữ ghế và thanh toán trả 409 |
+| POST | `/api/manage/terminals/{id}/notify` | `{ "message": "..." }` gửi thông báo (≤ 300 ký tự), máy nhận một lần qua heartbeat |
+| GET | `/api/showtimes/upcoming?count=12` | Phím Timeline: suất còn bán được gần nhất, kèm số ghế trống (nhân viên và quản lý rạp) |
+
+Token đăng nhập mang claim `loginAt`; `PosTerminals.SessionsRevokedAtUtc` lưu mốc thu hồi phiên. Heartbeat trả thêm
+`AcceptingOrders` và danh sách `Notices`. Migration `RemoteTerminalControl` thêm các cột tương ứng.
 
 ## 10. Hạn chế và việc còn lại
 

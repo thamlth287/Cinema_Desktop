@@ -26,6 +26,7 @@ public class TokenService(IOptions<JwtSettings> options)
         if (emp.CinemaId is int cid) claims.Add(new(AppClaims.CinemaId, cid.ToString()));
         if (emp.RegionId is int rid) claims.Add(new(AppClaims.RegionId, rid.ToString()));
         if (terminal is not null) claims.Add(new(AppClaims.TerminalId, terminal.Id.ToString()));
+        claims.Add(new(AppClaims.LoginAt, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString()));
 
         var descriptor = new SecurityTokenDescriptor
         {

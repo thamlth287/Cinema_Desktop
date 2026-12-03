@@ -15,7 +15,8 @@
     <h1>Trợ lý đặt vé</h1>
     @if (Model.Messages.Count == 0)
     {
-        <p>Bạn có thể hỏi “Tối nay sau 19 giờ có suất nào còn hai ghế?”</p>
+        <p>Bạn có thể hỏi “Tối nay sau 19 giờ có suất nào còn hai ghế?”, “Phim nào hợp cho trẻ em?”
+            hoặc đặt luôn: “Đặt 2 vé Adult phim Biệt Đội Ngân Hà suất tối nay, ghế hàng E”.</p>
     }
     @foreach (var m in Model.Messages)
     {

@@ -108,8 +108,11 @@ public partial class ManagerViewModel : ObservableObject, IDisposable
     public ObservableCollection<TerminalDto> Terminals { get; } = new();
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(LockCommand), nameof(UnlockCommand))]
+    [NotifyCanExecuteChangedFor(nameof(LockCommand), nameof(UnlockCommand), nameof(RemoteLogoutCommand),
+        nameof(ToggleOrdersCommand), nameof(SendNoticeCommand))]
     private TerminalDto? selectedTerminal;
+
+    [ObservableProperty] private string noticeMessage = "";
 
     [RelayCommand]
     private Task LoadTerminalsAsync() => TryAsync(async () =>
@@ -142,6 +145,41 @@ public partial class ManagerViewModel : ObservableObject, IDisposable
         if (await TryAsync(() => _api.UnlockTerminalAsync(t.Id))) Show($"Đã mở khóa {t.Code}.");
         await LoadTerminalsAsync();
         await LoadDashboardAsync();
+    }
+
+    // ===================== MGR-06 Điều khiển từ xa =====================
+    [RelayCommand(CanExecute = nameof(HasTerminal))]
+    private async Task RemoteLogoutAsync()
+    {
+        var t = SelectedTerminal!;
+        if (MessageBox.Show($"Đăng xuất phiên bán hàng trên {t.Code}{(t.CurrentEmployee is { } e ? $" ({e})" : "")}?\n" +
+                "Ghế đang giữ trên máy sẽ được trả lại; nhân viên có thể đăng nhập lại nếu còn quyền.", "Đăng xuất từ xa",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (await TryAsync(() => _api.RemoteLogoutTerminalAsync(t.Id))) Show($"Đã gửi lệnh đăng xuất tới {t.Code}.");
+        await LoadTerminalsAsync();
+    }
+
+    [RelayCommand(CanExecute = nameof(HasTerminal))]
+    private async Task ToggleOrdersAsync()
+    {
+        var t = SelectedTerminal!;
+        bool accept = !t.AcceptingOrders;
+        if (await TryAsync(() => _api.SetTerminalAcceptingOrdersAsync(t.Id, accept)))
+            Show(accept ? $"{t.Code} nhận đơn mới trở lại." : $"{t.Code} tạm ngưng nhận đơn mới.");
+        await LoadTerminalsAsync();
+    }
+
+    [RelayCommand(CanExecute = nameof(HasTerminal))]
+    private async Task SendNoticeAsync()
+    {
+        var t = SelectedTerminal!;
+        var message = NoticeMessage.Trim();
+        if (message.Length == 0) { Show("Nhập nội dung thông báo."); return; }
+        if (await TryAsync(() => _api.NotifyTerminalAsync(t.Id, message)))
+        {
+            NoticeMessage = "";
+            Show($"Đã gửi thông báo tới {t.Code}. Máy nhận trong khoảng 10 giây nếu đang Online.");
+        }
     }
 
     [ObservableProperty] private string terminalCode = "";

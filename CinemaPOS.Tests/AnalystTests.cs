@@ -14,6 +14,39 @@ namespace CinemaPOS.Tests;
 
 public class AnalystTests
 {
+    private sealed class PlanReply(string cinema) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var plan = System.Text.Json.JsonSerializer.Serialize(new { sql = "SELECT SUM(NetRevenue) FROM vw_AI_RevenueDaily", cinema, refused = false });
+            var body = System.Text.Json.JsonSerializer.Serialize(new { candidates = new[] { new { finishReason = "STOP",
+                content = new { parts = new object[] { new { thought = true, text = "draft" }, new { text = plan[..8] }, new { text = plan[8..] } } } } } });
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(body) });
+        }
+    }
+
+    [Theory]
+    [InlineData("HN01", true)]
+    [InlineData("HN02", false)]
+    [InlineData("", false)]
+    public async Task RegionalAnswerMustMatchTheCinemaInTheQuestion(string plannedCinema, bool matches)
+    {
+        using var connection = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var region = new CinemaPOS.Api.Entities.Region { Name = "Hà Nội" };
+        var cinema = new CinemaPOS.Api.Entities.Cinema { Code = "HN01", Name = "Rạp A", Region = region };
+        db.Cinemas.AddRange(cinema, new() { Code = "HN02", Name = "Rạp B", Region = region });
+        await db.SaveChangesAsync();
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["BookingChat:ApiKey"] = "stub" }).Build();
+        using var http = new HttpClient(new PlanReply(plannedCinema));
+        var service = new TextToSqlService(db, new LlmGateway(http, config), config);
+        var result = service.PlanAsync("Doanh thu HN01?", region.Id, true, default);
+        if (matches) Assert.Equal(cinema.Id, (await result).Cinema);
+        else await Assert.ThrowsAsync<AnalystDenied>(() => result);
+    }
+
     [Theory]
     [InlineData("SELECT EmployeeName FROM Employees")]
     [InlineData("SELECT NetRevenue FROM vw_AI_RevenueDaily; SELECT NetRevenue FROM vw_AI_RevenueDaily")]
@@ -52,7 +85,7 @@ public class AnalystTests
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>
             { ["ConnectionStrings:AnalyticsReadOnly"] = "Server=localhost;Database=OtherDb;Integrated Security=True" }).Build();
         using var http = new HttpClient();
-        var service = new TextToSqlService(db,http,config);
+        var service = new TextToSqlService(db,new LlmGateway(http,config),config);
         await Assert.ThrowsAsync<AnalystUnavailable>(() => service.ReadAsync(
             new AnalystPlan("SELECT NetRevenue FROM vw_AI_RevenueDaily",null,null,null,false),false,1,null,default));
     }

@@ -10,6 +10,7 @@ public class Member {
     public int Points { get; set; }
     public DateTime CreatedAtUtc { get; set; }
     public int? CreatedByEmployeeId { get; set; }     // log người tạo (Quick Membership)
+    public string? PasswordHash { get; set; }         // BCrypt; null = chưa kích hoạt tài khoản trên Cổng khách
 }
 
 // Lịch sử cộng/trừ điểm — điểm chỉ cộng sau khi đơn Paid

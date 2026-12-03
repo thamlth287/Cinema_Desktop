@@ -5,6 +5,13 @@
     var movie = Model.Movie;
     var date = Model.SelectedDate.ToString("yyyy-MM-dd");
     var signedIn = Model.CustomerName is not null || Model.IsGuest;
+    // movieId là tham số tùy chọn có ràng buộc int: truyền null làm Url.Page trả về rỗng ở trang chủ,
+    // nên chỉ thêm movieId khi đang xem một phim.
+    var pageRoute = new Dictionary<string, string> { ["date"] = date };
+    if (movie is not null) pageRoute["movieId"] = movie.Id.ToString();
+    var loginUrl = movie is null
+        ? Url.Page("/CustomerPortal", new { date, login = true })
+        : Url.Page("/CustomerPortal", new { movieId = movie.Id, date, login = true });
 }
 <!doctype html>
 <html lang="vi">
@@ -26,7 +33,7 @@
             }
             @if (Model.CustomerName is null)
             {
-                <a class="button" href="@Url.Page("/CustomerPortal", new { movieId = movie?.Id, date, login = true })#dang-nhap">Đăng nhập</a>
+                <a class="button" href="@(loginUrl)#dang-nhap">Đăng nhập</a>
             }
             @if (signedIn)
             {
@@ -47,11 +54,32 @@
                 <p class="error" role="alert">@Model.LoginError</p>
             }
             <form method="post" asp-page-handler="Login" asp-route-date="@date">
-                <label for="code">Mã thành viên</label>
-                <input id="code" name="code" required maxlength="32" autocomplete="username" autocapitalize="characters">
+                <label for="code">Mã thành viên hoặc số điện thoại</label>
+                <input id="code" name="code" required maxlength="32" autocomplete="username">
                 <label for="password">Mật khẩu</label>
                 <input type="password" id="password" name="password" required maxlength="72" autocomplete="current-password">
                 <button class="button primary" type="submit">Đăng nhập</button>
+            </form>
+        </section>
+        <section class="panel login" id="dang-ky" aria-labelledby="register-title">
+            <h2 id="register-title">Đăng ký hoặc kích hoạt thẻ thành viên</h2>
+            <p>Đã làm thẻ tại quầy? Nhập số điện thoại và mã in trên thẻ để đặt mật khẩu.</p>
+            @if (Model.RegisterError is not null)
+            {
+                <p class="error" role="alert">@Model.RegisterError</p>
+            }
+            <form method="post" asp-page-handler="Register" asp-all-route-data="pageRoute">
+                <label for="full-name">Họ tên</label>
+                <input id="full-name" name="fullName" required maxlength="100" autocomplete="name">
+                <label for="phone">Số điện thoại</label>
+                <input id="phone" name="phone" required maxlength="15" inputmode="tel" autocomplete="tel">
+                <label for="card-code">Mã thẻ (chỉ khi kích hoạt thẻ làm tại quầy)</label>
+                <input id="card-code" name="cardCode" maxlength="32" autocapitalize="characters">
+                <label for="new-password">Mật khẩu (ít nhất 8 ký tự)</label>
+                <input type="password" id="new-password" name="newPassword" required minlength="8" maxlength="72" autocomplete="new-password">
+                <label for="confirm-password">Nhập lại mật khẩu</label>
+                <input type="password" id="confirm-password" name="confirmPassword" required minlength="8" maxlength="72" autocomplete="new-password">
+                <button class="button primary" type="submit">Đăng ký</button>
             </form>
         </section>
     }
@@ -72,6 +100,25 @@
                 <span>@movie.Format</span><span>@movie.AgeRating</span><span>@movie.DurationMinutes phút</span>
                 @if (!string.IsNullOrWhiteSpace(movie.Genre)) { <span>@movie.Genre</span> }
             </div>
+            @if (movie.HasTrailer)
+            {
+                <button type="button" class="button" id="open-trailer">▶ Xem trailer</button>
+                <dialog id="trailer-dialog" aria-labelledby="trailer-title">
+                    <form method="dialog"><strong id="trailer-title">Trailer · @movie.Title</strong><button class="button" autofocus>Đóng</button></form>
+                    <video controls playsinline preload="none" aria-label="Trailer @movie.Title" src="@Url.RouteUrl("MovieTrailer", new { id = movie.Id })"></video>
+                    <p role="alert" hidden>Không thể phát trailer. Vui lòng thử lại sau.</p>
+                </dialog>
+                <script>
+                    const dialog = document.getElementById('trailer-dialog');
+                    const player = dialog.querySelector('video');
+                    document.getElementById('open-trailer').addEventListener('click', () => {
+                        dialog.showModal();
+                        player.play().catch(() => {});
+                    });
+                    player.addEventListener('error', () => dialog.querySelector('[role=alert]').hidden = false);
+                    dialog.addEventListener('close', () => player.pause());
+                </script>
+            }
             @if (!string.IsNullOrWhiteSpace(movie.Description))
             {
                 <p class="movie-description">@movie.Description</p>

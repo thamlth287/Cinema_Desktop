@@ -1,13 +1,19 @@
 namespace CinemaPOS.Shared.Dtos;
 
 // ===== Máy POS =====
-public record HeartbeatResultDto(string TerminalCode, string Status);
+// AcceptingOrders = false: quản lý tạm ngưng nhận đơn mới; Notices: thông báo quản lý gửi tới máy (MGR-06)
+public record HeartbeatResultDto(string TerminalCode, string Status, bool AcceptingOrders = true, List<string>? Notices = null);
 
 public record TerminalDto(
     int Id, string Code, string Name, string Counter,
     string Status,                 // Online / Offline / Locked (Offline = quá 60 giây không có heartbeat)
     DateTime? LastSeenLocal,
-    string? CurrentEmployee);
+    string? CurrentEmployee,
+    bool AcceptingOrders = true);
+
+// ===== Điều khiển máy POS từ xa (MGR-06) =====
+public record TerminalOrdersRequest(bool Accepting);
+public record TerminalNoticeRequest(string Message);
 
 public record RegisterTerminalRequest(string Code, string Name, string Counter);
 public record TerminalStaffDto(string Code, string FullName);

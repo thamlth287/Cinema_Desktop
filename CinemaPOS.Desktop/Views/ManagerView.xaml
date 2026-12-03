@@ -229,10 +229,18 @@
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
                         <Button Content="Khóa máy" Padding="16,0" Height="40" FontWeight="Bold" Foreground="#B91C1C" Command="{Binding LockCommand}"/>
                         <Button Content="Mở khóa" Padding="16,0" Height="40" Margin="8,0" Command="{Binding UnlockCommand}"/>
+                        <Button Content="Đăng xuất từ xa" Padding="16,0" Height="40" Command="{Binding RemoteLogoutCommand}"/>
+                        <Button Content="Bật/Tắt nhận đơn" Padding="16,0" Height="40" Margin="8,0" Command="{Binding ToggleOrdersCommand}"/>
                         <Button Content="Làm mới" Padding="16,0" Height="40" Command="{Binding LoadTerminalsCommand}"/>
                         <TextBlock Text="  Tự cập nhật mỗi 10 giây. Offline = quá 60 giây không nhận heartbeat."
                                    VerticalAlignment="Center" Foreground="#6B7280" FontSize="13"/>
                     </StackPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <Label DockPanel.Dock="Left" Content="Thông báo tới máy đang chọn" Target="{Binding ElementName=TerminalNotice}"/>
+                        <Button DockPanel.Dock="Right" Content="Gửi thông báo" Command="{Binding SendNoticeCommand}" Height="34" Padding="12,0" Margin="8,0,0,0"/>
+                        <TextBox x:Name="TerminalNotice" Text="{Binding NoticeMessage, UpdateSourceTrigger=PropertyChanged}" MaxLength="300" Height="34"
+                                 VerticalContentAlignment="Center"/>
+                    </DockPanel>
                     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
                         <Label Content="Mã máy" Target="{Binding ElementName=NewTerminalCode}"/>
                         <TextBox x:Name="NewTerminalCode" Text="{Binding TerminalCode}" MaxLength="32" Width="100" Height="34"/>
@@ -260,6 +268,7 @@
                             <DataGridTextColumn Header="Mã máy" Binding="{Binding Code}" Width="110"/>
                             <DataGridTextColumn Header="Tên máy" Binding="{Binding Name}" Width="140"/>
                             <DataGridTextColumn Header="Quầy" Binding="{Binding Counter}" Width="150"/>
+                            <DataGridCheckBoxColumn Header="Nhận đơn mới" Binding="{Binding AcceptingOrders, Mode=OneWay}" Width="120"/>
                             <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="110"/>
                             <DataGridTextColumn Header="Nhân viên đang dùng" Binding="{Binding CurrentEmployee}" Width="*"/>
                             <DataGridTextColumn Header="Kết nối cuối" Binding="{Binding LastSeenLocal, StringFormat=HH:mm:ss dd/MM}" Width="150"/>

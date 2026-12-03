@@ -35,13 +35,14 @@ public class AnalystController(AppDbContext db, TextToSqlService analyst) : Cont
             var result = await analyst.ReadAsync(plan,regional,scope.Value,cinema,ct);
             log.GeneratedSql = result.Sql;
             log.Status = "Success";
-            return Ok(result);
+            return Ok(await analyst.ExplainAsync(question, result, ct));
         }
-        catch (AnalystDenied ex) { log.Status = "Denied"; return BadRequest(new { message = ex.Message }); }
-        catch (AnalystUnavailable ex) { log.Status = "Unavailable"; return StatusCode(503,new { message = ex.Message }); }
+        catch (AnalystDenied ex) { log.Status = "Denied"; log.Reason = Trim(ex.Message); return BadRequest(new { message = ex.Message }); }
+        catch (AnalystUnavailable ex) { log.Status = "Unavailable"; log.Reason = Trim(ex.Message); return StatusCode(503,new { message = ex.Message }); }
         catch (Exception ex) when (ex is SqlException or HttpRequestException or JsonException or OperationCanceledException or InvalidOperationException or KeyNotFoundException or IndexOutOfRangeException)
         {
             log.Status = ex is OperationCanceledException ? "CancelledOrTimeout" : "Error";
+            log.Reason = Trim(ex is SqlException sql ? $"SqlException {sql.Number}" : ex.GetType().Name);
             return StatusCode(503,new { message = "Không thể hoàn tất phân tích. Hãy kiểm tra kết nối Gemini, SQL chỉ đọc hoặc thu hẹp câu hỏi." });
         }
         finally
@@ -50,4 +51,6 @@ public class AnalystController(AppDbContext db, TextToSqlService analyst) : Cont
             await db.SaveChangesAsync(CancellationToken.None);
         }
     }
+
+    private static string Trim(string text) => text.Length <= 300 ? text : text[..300];
 }

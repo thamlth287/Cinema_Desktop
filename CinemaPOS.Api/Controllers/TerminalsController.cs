@@ -45,18 +45,36 @@ public class TerminalsController(AppDbContext db) : ControllerBase
             || await db.PosTerminals.AsNoTracking().SingleOrDefaultAsync(t => t.Id == tid) is not { } t)
             return Forbid();
 
+        // MGR-06: phiên đã bị quản lý đăng xuất từ xa → máy POS kết thúc phiên (423)
+        if (TerminalAccess.IsRevoked(User, t.SessionsRevokedAtUtc))
+            return StatusCode(StatusCodes.Status423Locked, new ApiError(TerminalAccess.RevokedMessage));
+
         var now = DateTime.UtcNow;
         var terminal = db.PosTerminals.Where(p => p.Id == tid && p.Status != TerminalStatus.Locked);
         var grants = TerminalAccess.CurrentGrants(db, tid, employeeId, now);
         var updated = await terminal.Where(p => grants.Any()).ExecuteUpdateAsync(s => s
             .SetProperty(p => p.LastSeenAtUtc, now).SetProperty(p => p.Status, TerminalStatus.Online)
             .SetProperty(p => p.CurrentEmployeeId, employeeId));
-        if (updated > 0) return new HeartbeatResultDto(t.Code, TerminalStatus.Online);
+        if (updated > 0)
+            return new HeartbeatResultDto(t.Code, TerminalStatus.Online, t.AcceptingOrders, await TakeNoticesAsync(tid, now));
 
         await terminal.Where(p => p.CurrentEmployeeId == employeeId && !grants.Any()).ExecuteUpdateAsync(s => s
             .SetProperty(p => p.Status, TerminalStatus.Offline).SetProperty(p => p.CurrentEmployeeId, (int?)null));
         if (await db.PosTerminals.AnyAsync(p => p.Id == tid && p.Status == TerminalStatus.Locked))
             return new HeartbeatResultDto(t.Code, TerminalStatus.Locked);
         return StatusCode(StatusCodes.Status423Locked, new ApiError(TerminalAccess.DeniedMessage));
+    }
+
+    // Thông báo quản lý gửi trong 1 giờ gần nhất mà máy chưa nhận; đánh dấu đã nhận để không hiện lại.
+    private async Task<List<string>> TakeNoticesAsync(int terminalId, DateTime now)
+    {
+        var pending = await db.PosCommands.Where(c => c.TerminalId == terminalId && c.Action == "Notify"
+                && c.DeliveredAtUtc == null && c.CreatedAtUtc > now.AddHours(-1))
+            .OrderBy(c => c.Id).Take(5).ToListAsync();
+        if (pending.Count == 0) return [];
+        var ids = pending.Select(c => c.Id).ToList();
+        await db.PosCommands.Where(c => ids.Contains(c.Id) && c.DeliveredAtUtc == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.DeliveredAtUtc, now));
+        return pending.Select(c => c.Message ?? "").Where(m => m.Length > 0).ToList();
     }
 }

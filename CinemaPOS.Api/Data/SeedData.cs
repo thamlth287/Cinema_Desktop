@@ -58,11 +58,11 @@ public static class SeedData
         // Phim mẫu (tên tự đặt để demo)
         var movies = new List<Movie>
         {
-            new() { Title = "Hành Tinh Bắp Rang", DurationMinutes = 115, Format = "2D", AgeRating = "P" },
-            new() { Title = "Đêm Không Ngủ", DurationMinutes = 102, Format = "2D", AgeRating = "T18" },
-            new() { Title = "Biệt Đội Ngân Hà", DurationMinutes = 128, Format = "3D", AgeRating = "T13" },
-            new() { Title = "Mùa Hè Ở Phố Cổ", DurationMinutes = 96, Format = "2D", AgeRating = "T13" },
-            new() { Title = "Cuộc Đua Cuối Cùng", DurationMinutes = 120, Format = "IMAX", AgeRating = "T16" },
+            new() { Title = "Hành Tinh Bắp Rang", TrailerFileName = "hanh_tinh_bap_rang_trailer.mp4", DurationMinutes = 115, Format = "2D", AgeRating = "P" },
+            new() { Title = "Đêm Không Ngủ", TrailerFileName = "dem_khong_ngu_trailer.mp4", DurationMinutes = 102, Format = "2D", AgeRating = "T18" },
+            new() { Title = "Biệt Đội Ngân Hà", TrailerFileName = "biet_doi_ngan_ha_trailer.mp4", DurationMinutes = 128, Format = "3D", AgeRating = "T13" },
+            new() { Title = "Mùa Hè Ở Phố Cổ", TrailerFileName = "mua_he_o_pho_co_trailer.mp4", DurationMinutes = 96, Format = "2D", AgeRating = "T13" },
+            new() { Title = "Cuộc Đua Cuối Cùng", TrailerFileName = "cuoc_dua_cuoi_cung_trailer.mp4", DurationMinutes = 120, Format = "IMAX", AgeRating = "T16" },
         };
         db.Movies.AddRange(movies);
         await db.SaveChangesAsync();   // lưu để có Id

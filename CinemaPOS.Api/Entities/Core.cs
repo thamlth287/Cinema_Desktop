@@ -18,6 +18,7 @@ public class Cinema {
 }
 
 public class Movie {
+    public string? TrailerFileName { get; set; }
     public long ReviewVersion { get; set; }
     public string? ReviewSummaryJson { get; set; }
     public int SummarizedReviewCount { get; set; }

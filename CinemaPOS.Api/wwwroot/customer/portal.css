@@ -124,3 +124,8 @@ label { display: block; font-weight: 650; }
 .booking { margin-bottom: 24px; }
 .booking-code { font-size: 1.25rem; overflow-wrap: anywhere; }
 .booking img { display: block; margin-block: 16px; max-width: 100%; height: auto; }
+
+#trailer-dialog { width: min(56rem, 94vw); max-height: 94vh; box-sizing: border-box; padding: 1rem; background: #17191e; color: white; border: 0; border-radius: 12px; }
+#trailer-dialog::backdrop { background: rgb(0 0 0 / 80%); }
+#trailer-dialog form { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0 0 .75rem; }
+#trailer-dialog video { display: block; width: 100%; max-height: 75vh; aspect-ratio: 16 / 9; background: black; }

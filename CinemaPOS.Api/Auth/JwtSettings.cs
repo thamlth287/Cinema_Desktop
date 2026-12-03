@@ -19,4 +19,5 @@ public static class AppClaims
     public const string CinemaId = "cinemaId";
     public const string RegionId = "regionId";
     public const string TerminalId = "terminalId";
+    public const string LoginAt = "loginAt";        // thời điểm đăng nhập (Unix ms), để thu hồi phiên từ xa
 }

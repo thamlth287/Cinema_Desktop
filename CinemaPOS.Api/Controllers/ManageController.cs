@@ -65,7 +65,8 @@ public class ManageController(AppDbContext db, ReportService reports) : Controll
             var status = ReportService.DisplayStatus(t, now);
             return new TerminalDto(t.Id, t.Code, t.Name, t.Counter, status,
                 t.LastSeenAtUtc + SeedData.VnOffset,
-                status == TerminalStatus.Online && t.CurrentEmployeeId is int id ? emps.GetValueOrDefault(id) : null);
+                status == TerminalStatus.Online && t.CurrentEmployeeId is int id ? emps.GetValueOrDefault(id) : null,
+                t.AcceptingOrders);
         }).ToList();
     }
 
@@ -76,16 +77,57 @@ public class ManageController(AppDbContext db, ReportService reports) : Controll
     [HttpPost("terminals/{id:int}/unlock")]
     public Task<IActionResult> Unlock(int id) => SetTerminalStatus(id, TerminalStatus.Offline, "Unlock");
 
-    private async Task<IActionResult> SetTerminalStatus(int id, string status, string action)
+    private Task<IActionResult> SetTerminalStatus(int id, string status, string action) =>
+        TerminalCommand(id, action, null, t =>
+        {
+            t.Status = status;
+            if (status == TerminalStatus.Locked) t.CurrentEmployeeId = null;
+        });
+
+    // ===== MGR-06 Điều khiển từ xa an toàn (mức ứng dụng) =====
+
+    // Đăng xuất từ xa: mọi phiên đăng nhập trước thời điểm này trên máy bị từ chối (API trả 423),
+    // máy POS nhận ở lần heartbeat kế tiếp, trả ghế đang giữ và về màn hình đăng nhập.
+    [HttpPost("terminals/{id:int}/logout")]
+    public Task<IActionResult> RemoteLogout(int id) => TerminalCommand(id, "Logout", null, t =>
+    {
+        t.SessionsRevokedAtUtc = DateTime.UtcNow;
+        t.CurrentEmployeeId = null;
+        if (t.Status != TerminalStatus.Locked) t.Status = TerminalStatus.Offline;
+    });
+
+    // Bật/tắt nhận đơn mới: khi tắt, máy không giữ ghế hay thanh toán đơn mới
+    // nhưng vẫn lấy vé online, tra QR, in lại để phục vụ khách đã mua.
+    [HttpPost("terminals/{id:int}/orders")]
+    public Task<IActionResult> SetAcceptingOrders(int id, TerminalOrdersRequest req) =>
+        TerminalCommand(id, req.Accepting ? "ResumeOrders" : "PauseOrders", null, t => t.AcceptingOrders = req.Accepting);
+
+    // Gửi thông báo tới máy POS; máy hiển thị ở lần heartbeat kế tiếp (tối đa ~10 giây)
+    [HttpPost("terminals/{id:int}/notify")]
+    public Task<IActionResult> Notify(int id, TerminalNoticeRequest req)
+    {
+        var message = req.Message?.Trim() ?? "";
+        if (message.Length is 0 or > 300)
+            return Task.FromResult<IActionResult>(BadRequest(new ApiError("Nhập nội dung thông báo từ 1 đến 300 ký tự.")));
+        return TerminalCommand(id, "Notify", message, _ => { });
+    }
+
+    // Mọi lệnh điều khiển máy POS đều ghi PosCommands và AuditLogs (BR-12)
+    private async Task<IActionResult> TerminalCommand(int id, string action, string? message, Action<PosTerminal> apply)
     {
         var t = await db.PosTerminals.FirstOrDefaultAsync(x => x.Id == id && x.CinemaId == CinemaId);
         if (t is null) return NotFound(new ApiError("Máy POS không thuộc rạp của bạn."));
-        t.Status = status;
-        if (status == TerminalStatus.Locked) t.CurrentEmployeeId = null;
+        var issuer = User.GetEmployeeId() ?? 0;
+        var now = DateTime.UtcNow;
+        apply(t);
         db.PosCommands.Add(new PosCommand
         {
-            TerminalId = t.Id, IssuerEmployeeId = User.GetEmployeeId() ?? 0,
-            Action = action, CreatedAtUtc = DateTime.UtcNow,
+            TerminalId = t.Id, IssuerEmployeeId = issuer, Action = action, Message = message, CreatedAtUtc = now,
+        });
+        db.AuditLogs.Add(new AuditLog
+        {
+            Action = "Terminal" + action, Reason = message, CinemaId = t.CinemaId,
+            EmployeeId = issuer, TerminalId = t.Id, CreatedAtUtc = now,
         });
         await db.SaveChangesAsync();
         return NoContent();

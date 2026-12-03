@@ -44,8 +44,14 @@ public class ApiClient
     }
 
     // ===== Dữ liệu =====
+    public Uri TrailerUri(int movieId) => new(_http.BaseAddress!, $"api/movies/{movieId}/trailer");
+
     public Task<List<MovieDto>> GetMoviesAsync() =>
         GetAsync<List<MovieDto>>("api/movies");
+
+    // Phím Timeline: các suất sắp chiếu gần nhất (mục 3.5)
+    public Task<List<UpcomingShowtimeDto>> GetUpcomingShowtimesAsync(int count = 12) =>
+        GetAsync<List<UpcomingShowtimeDto>>($"api/showtimes/upcoming?count={count}");
 
     public Task<List<ShowtimeDto>> GetShowtimesAsync(DateTime date) =>
         GetAsync<List<ShowtimeDto>>($"api/showtimes?date={date:yyyy-MM-dd}");
@@ -170,6 +176,12 @@ public class ApiClient
 
     public Task LockTerminalAsync(int id) => PostAsync($"api/manage/terminals/{id}/lock", null);
     public Task UnlockTerminalAsync(int id) => PostAsync($"api/manage/terminals/{id}/unlock", null);
+    // MGR-06: đăng xuất từ xa, bật/tắt nhận đơn mới, gửi thông báo
+    public Task RemoteLogoutTerminalAsync(int id) => PostAsync($"api/manage/terminals/{id}/logout", null);
+    public Task SetTerminalAcceptingOrdersAsync(int id, bool accepting) =>
+        PostAsync($"api/manage/terminals/{id}/orders", new TerminalOrdersRequest(accepting));
+    public Task NotifyTerminalAsync(int id, string message) =>
+        PostAsync($"api/manage/terminals/{id}/notify", new TerminalNoticeRequest(message));
     public Task RegisterTerminalAsync(RegisterTerminalRequest request) => PostAsync("api/manage/terminals", request);
     public Task<List<TerminalStaffDto>> GetTerminalStaffAsync() => GetAsync<List<TerminalStaffDto>>("api/manage/terminals/staff");
     public Task<List<TerminalGrantDto>> GetTerminalGrantsAsync(int id) =>

@@ -1,0 +1,68 @@
+using System.Text.Json;
+using CinemaPOS.Api.Entities;
+
+namespace CinemaPOS.Api.Services;
+
+/// <summary>
+/// Điều phối một lượt chat đặt vé (AI-01 → AI-04): LLM được gọi nối tiếp nhiều công cụ trong cùng một tin nhắn,
+/// ví dụ "Đặt 2 vé Biệt Đội Ngân Hà 20h tối nay" → tìm suất → giữ ghế (kèm gợi ý combo).
+/// - Chỉ công cụ chỉ đọc mới được nối tiếp; giữ ghế, lập đơn, hủy giữ, hỏi lại luôn kết thúc lượt.
+/// - Câu trả lời cho khách ghép từ kết quả công cụ do Backend tạo, không lấy văn bản tự do của LLM (BR-15).
+/// - Nếu LLM lỗi giữa chừng, khách vẫn nhận kết quả các bước đã chạy.
+/// </summary>
+public sealed class BookingChatAgent(BookingChatPlanner planner, BookingChatService booking, IConfiguration config,
+    ILogger<BookingChatAgent>? log = null)
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    /// <returns>null khi AI không đưa ra được lệnh nào (giao diện báo trợ lý tạm thời chưa sẵn sàng).</returns>
+    public async Task<BookingChatMessage?> RunAsync(Guid cart, IReadOnlyList<BookingChatMessage> history, string question,
+        DateTime sessionExpiry, int? memberId, CancellationToken ct)
+    {
+        var state = await booking.DescribeSessionAsync(cart, ct);
+        int maxSteps = Math.Clamp(config.GetValue("BookingChat:MaxSteps", 4), 1, 6);
+        var steps = new List<BookingStep>();
+        var replies = new List<BookingChatMessage>();
+        for (int i = 0; i < maxSteps; i++)
+        {
+            BookingToolCall? call;
+            try
+            {
+                call = await planner.PlanAsync(history, question, ct, state, steps);
+            }
+            catch (Exception ex) when (steps.Count > 0 && (ex is HttpRequestException or JsonException or InvalidOperationException
+                || ex is OperationCanceledException && !ct.IsCancellationRequested))
+            {
+                log?.LogWarning("Chatbot dừng sau {Steps} bước vì LLM lỗi ({Type}).", steps.Count, ex.GetType().Name);
+                break;
+            }
+            if (call is null) { if (steps.Count == 0) return null; break; }
+            if (call.Name == "finish") break;
+            var key = call.Name + JsonSerializer.Serialize(call.Args, Json);
+            if (steps.Any(s => s.Call.Name + JsonSerializer.Serialize(s.Call.Args, Json) == key)) break;   // chống lặp
+
+            var reply = await booking.ExecuteAsync(call, cart, sessionExpiry, ct, memberId);
+            replies.Add(reply);
+            steps.Add(new(call, reply.Answer));
+            if (!BookingChatPlanner.ReadOnlyTools.Contains(call.Name)) break;
+        }
+
+        if (replies.Count == 0)
+            return new BookingChatMessage { CartId = cart, CreatedAtUtc = DateTime.UtcNow, Tool = "finish", Question = question,
+                Answer = "Bạn muốn xem phim nào, ngày nào và mấy vé? Mình có thể tra lịch chiếu, giá vé hoặc giới thiệu phim." };
+        var last = replies[^1];
+        return new BookingChatMessage
+        {
+            CartId = cart, CreatedAtUtc = DateTime.UtcNow, Question = question,
+            Tool = string.Join(" → ", replies.Select(r => r.Tool)),
+            Answer = string.Join("\n\n", replies.Select(r => r.Answer)),
+            ShowtimeId = replies.LastOrDefault(r => r.ShowtimeId != null)?.ShowtimeId,
+            DraftKey = last.DraftKey, DraftJson = last.DraftJson,
+            ToolCallsJson = JsonSerializer.Serialize(steps.Select(s => new { tool = s.Call.Name, args = s.Call.Args }), Json),
+        };
+    }
+}

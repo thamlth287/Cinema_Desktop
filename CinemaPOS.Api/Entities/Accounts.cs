@@ -25,6 +25,8 @@ public class PosTerminal {
     public string Status { get; set; } = TerminalStatus.Offline;
     public DateTime? LastSeenAtUtc { get; set; }
     public int? CurrentEmployeeId { get; set; }     // nhân viên đang đăng nhập
+    public bool AcceptingOrders { get; set; } = true;   // MGR-06: quản lý tạm ngưng nhận đơn mới
+    public DateTime? SessionsRevokedAtUtc { get; set; } // MGR-06: phiên đăng nhập trước thời điểm này bị đăng xuất từ xa
     public Cinema Cinema { get; set; } = null!;
 }
 
@@ -52,6 +54,8 @@ public class PosCommand {
     public int Id { get; set; }
     public int TerminalId { get; set; }
     public int IssuerEmployeeId { get; set; }
-    public string Action { get; set; } = "";        // Lock / Unlock
+    public string Action { get; set; } = "";        // Lock / Unlock / Logout / PauseOrders / ResumeOrders / Notify
+    public string? Message { get; set; }            // nội dung thông báo gửi tới máy POS
     public DateTime CreatedAtUtc { get; set; }
+    public DateTime? DeliveredAtUtc { get; set; }   // thời điểm máy POS nhận thông báo qua heartbeat
 }

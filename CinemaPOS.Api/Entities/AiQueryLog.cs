@@ -11,4 +11,5 @@ public class AiQueryLog
     public string? GeneratedSql { get; set; }
     public string Status { get; set; } = "Started";
     public int DurationMs { get; set; }
+    public string? Reason { get; set; }          // lý do từ chối/lỗi (ngoài phạm vi, sai cú pháp, timeout…)
 }
