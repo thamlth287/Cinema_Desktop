@@ -47,6 +47,7 @@ public sealed class BookingChatAgent(BookingChatPlanner planner, BookingChatServ
         int maxSteps = Math.Clamp(config.GetValue("BookingChat:MaxSteps", 4), 1, 6);
         var steps = new List<BookingStep>();
         var replies = new List<BookingChatMessage>();
+        bool heldThisTurn = false;
         for (int i = 0; i < maxSteps; i++)
         {
             BookingToolCall? call;
@@ -69,6 +70,8 @@ public sealed class BookingChatAgent(BookingChatPlanner planner, BookingChatServ
             }
             if (call is null) { if (steps.Count == 0) return null; break; }
             if (call.Name == "finish") break;
+            // Sau khi giữ ghế trong lượt này, chỉ được lập đơn nháp (khách vẫn phải tự xác nhận thanh toán, BR-16)
+            if (heldThisTurn && call.Name != "create_online_booking_draft") break;
             var key = call.Name + JsonSerializer.Serialize(call.Args, Json);
             if (steps.Any(s => s.Call.Name + JsonSerializer.Serialize(s.Call.Args, Json) == key)) break;   // chống lặp
 
@@ -77,7 +80,15 @@ public sealed class BookingChatAgent(BookingChatPlanner planner, BookingChatServ
             replies.Add(reply);
             steps.Add(new(call, reply.Answer));
             if (progress is not null) await progress(new("step", call.Name, reply.Answer));
-            if (!BookingChatPlanner.ReadOnlyTools.Contains(call.Name)) break;
+            if (BookingChatPlanner.ReadOnlyTools.Contains(call.Name)) continue;
+            // Khách đã nói luôn combo / muốn chốt đơn: cho phép thêm đúng một bước lập đơn nháp sau khi giữ ghế thành công
+            if (call.Name == "hold_seats_for_chat" && !heldThisTurn && reply.Answer.Split('\n').Any(l => l.StartsWith(BookingChatService.HeldPrefix, StringComparison.Ordinal)))
+            {
+                heldThisTurn = true;
+                state = await booking.DescribeSessionAsync(cart, ct);
+                continue;
+            }
+            break;
         }
 
         if (replies.Count == 0)
@@ -89,11 +100,18 @@ public sealed class BookingChatAgent(BookingChatPlanner planner, BookingChatServ
         {
             CartId = cart, CreatedAtUtc = DateTime.UtcNow, Question = question,
             Tool = string.Join(" → ", replies.Select(r => r.Tool)),
-            Answer = string.Join("\n\n", replies.Select(r => r.Answer)),
+            Answer = string.Join("\n\n", replies.Select((r, i) => i < replies.Count - 1 ? DropTrailingQuestion(r.Answer) : r.Answer)),
             ShowtimeId = replies.LastOrDefault(r => r.ShowtimeId != null)?.ShowtimeId,
             DraftKey = last.DraftKey, DraftJson = last.DraftJson,
             ToolCallsJson = JsonSerializer.Serialize(steps.Select(s => new { tool = s.Call.Name, args = s.Call.Args }), Json),
             LlmCalls = llmCalls,
         };
+    }
+
+    // Bước giữa đã được bước sau trả lời: bỏ câu hỏi cuối (vd. "Bạn chọn suất nào…?") để khách không bị hỏi điều đã xong
+    public static string DropTrailingQuestion(string answer)
+    {
+        var lines = answer.TrimEnd().Split('\n');
+        return lines.Length > 1 && lines[^1].TrimEnd().EndsWith('?') ? string.Join('\n', lines[..^1]).TrimEnd() : answer;
     }
 }

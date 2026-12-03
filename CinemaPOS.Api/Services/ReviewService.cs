@@ -112,12 +112,20 @@ public class ReviewService(AppDbContext db, LlmGateway llm, IConfiguration confi
         var source = db.MovieReviews.Where(r => r.MovieId == movieId && r.Status == "Approved" && !r.IsSpoiler && !r.IsToxic);
         var count = await source.CountAsync(ct);
         if (count == 0) return false;
-        if (!force && cached != null &&
+        // Bản tóm tắt cũ không có điểm chê trong khi có đánh giá thấp: tạo lại (tối đa 6 giờ một lần để không gọi LLM liên tục)
+        bool missingCons = cached is { ConsJson: "[]" } && cached.LastGeneratedAt < DateTime.UtcNow.AddHours(-6)
+            && await source.AnyAsync(r => r.Rating <= 2, ct);
+        if (!force && !missingCons && cached != null &&
             count - cached.ReviewedCountAtGen < Math.Max(1, config.GetValue("Reviews:RefreshThreshold", 5))) return true;
-        var entries = await source.OrderByDescending(r => r.Id).Take(80).Select(r => new { r.Rating, r.Content }).ToListAsync(ct);
+        // Lấy đánh giá mới nhất kèm các đánh giá điểm thấp để điểm chê không bị lấn át bởi số đông khen
+        var recent = await source.OrderByDescending(r => r.Id).Take(60).Select(r => new { r.Id, r.Rating, r.Content }).ToListAsync(ct);
+        var low = await source.Where(r => r.Rating <= 3).OrderBy(r => r.Rating).ThenByDescending(r => r.Id).Take(20)
+            .Select(r => new { r.Id, r.Rating, r.Content }).ToListAsync(ct);
+        var entries = recent.Concat(low).DistinctBy(r => r.Id).Select(r => new { r.Rating, r.Content }).ToList();
         var summary = await GenerateAsync<ReviewSummary>(
-            "Tóm tắt ý kiến khán giả bằng tiếng Việt, tránh tiết lộ cốt truyện. Pros gồm tối đa 4 điểm khen, " +
-            "cons tối đa 3 điểm chê (để trống nếu thiếu bằng chứng), overall là một kết luận ngắn về đối tượng phù hợp.",
+            "Tóm tắt ý kiến khán giả bằng tiếng Việt, tránh tiết lộ cốt truyện. Pros gồm tối đa 4 điểm khen. " +
+            "Cons gồm tối đa 3 điểm chê mà ít nhất một đánh giá nêu ra (đặc biệt các đánh giá 1–3 sao); " +
+            "chỉ để trống cons khi không đánh giá nào chê. Overall là một kết luận ngắn, cân bằng, về đối tượng phù hợp.",
             entries, new { pros = BulletList, cons = BulletList, overall = TextField }, ["pros","cons","overall"], ct);
         if (summary?.Pros is not { Length: <= 4 } || summary.Cons is not { Length: <= 3 } ||
             string.IsNullOrWhiteSpace(summary.Overall) || summary.Pros.Concat(summary.Cons).Any(string.IsNullOrWhiteSpace)) return false;

@@ -201,13 +201,22 @@ public sealed class BookingChatService(AppDbContext db, SeatHoldService holds, P
         if (exact.Length > 0)
         {
             var wanted = map.Seats.Where(s => exact.Contains(Label(s), StringComparer.OrdinalIgnoreCase)).ToList();
-            if (wanted.Count != exact.Length || wanted.Count != a.Count * (couple ? 2 : 1)
-                || wanted.Any(s => s.Status != SeatStatus.Available || s.CoupleGroup.HasValue != couple)
-                || (couple && wanted.GroupBy(s => s.CoupleGroup).Any(g => g.Count() != 2)))
-                return Alternative(picked);
+            // Nói rõ vì sao không giữ được đúng ghế khách chọn, rồi mới đề xuất ghế khác
+            string? reason = null;
+            var missing = exact.Where(e => !wanted.Any(s => string.Equals(Label(s), e, StringComparison.OrdinalIgnoreCase))).ToList();
+            var taken = wanted.Where(s => s.Status != SeatStatus.Available).ToList();
+            if (missing.Count > 0) reason = $"Phòng này không có ghế {string.Join(", ", missing)}.";
+            else if (taken.Count > 0) reason = $"Ghế {string.Join(", ", taken.Select(Label))} đang có người giữ hoặc đã bán.";
+            else if (wanted.Any(s => s.CoupleGroup.HasValue != couple))
+                reason = couple ? "Vé Couple chỉ dùng cho ghế đôi (hàng ghế đôi)." : "Ghế đôi chỉ bán theo vé Couple.";
+            else if (wanted.Count != a.Count * (couple ? 2 : 1) || (couple && wanted.GroupBy(s => s.CoupleGroup).Any(g => g.Count() != 2)))
+                reason = couple ? $"{a.Count} vé Couple cần đúng {a.Count} cặp ghế đôi." : $"Số ghế chọn ({wanted.Count}) khác số vé ({a.Count}).";
+            if (reason is not null) return reason + " " + Alternative(picked);
             picked = wanted;
         }
-        if (picked.Count == 0) return Alternative(Suggest(map.Seats, a.Count.Value, couple, []));
+        if (picked.Count == 0)
+            return (a.Rows is { Length: > 0 } ? $"Hàng {string.Join(", ", a.Rows)} không còn đủ ghế trống liền nhau. " : "")
+                + Alternative(Suggest(map.Seats, a.Count.Value, couple, []));
         var prices = await pricing.GetPriceListAsync(cinemaId, map.ShowtimeId);
         var ticket = prices?.TicketTypes.FirstOrDefault(t => t.Code == type);
         if (ticket == null || picked.Any(s => !prices!.Prices.Any(p => p.TicketTypeId == ticket.Id && p.SeatType == s.SeatType)))
@@ -218,13 +227,16 @@ public sealed class BookingChatService(AppDbContext db, SeatHoldService holds, P
             var latest = await holds.GetSeatMapAsync(cinemaId, map.ShowtimeId, cart, online: true);
             return result.Message + " " + Alternative(Suggest(latest?.Seats ?? [], a.Count.Value, couple, []));
         }
-        return $"Đã giữ {string.Join(", ", picked.Select(Label))} đến {(result.ExpiresAtUtc + SeedData.VnOffset):HH:mm:ss}.\n"
+        return $"{HeldPrefix}{string.Join(", ", picked.Select(Label))} đến {(result.ExpiresAtUtc + SeedData.VnOffset):HH:mm:ss}.\n"
             + await RecommendAsync(cinemaId, picked.Count, a.Preference, context) + "\nBạn muốn thêm combo nào hay lập đơn chỉ có vé?";
     }
 
+    /// <summary>Đầu câu trả lời khi giữ ghế thành công; agent dựa vào đây để cho phép lập đơn nháp ngay trong lượt.</summary>
+    public const string HeldPrefix = "Đã giữ ";
+
     private static string Alternative(List<SeatDto> available) => available.Count == 0
-        ? "Không còn cụm ghế trống phù hợp. Bạn có thể chọn suất khác."
-        : $"Cụm yêu cầu không khả dụng. Bạn muốn giữ {string.Join(", ", available.Select(Label))} thay thế không?";
+        ? "Suất này không còn đủ ghế trống liền nhau. Bạn có thể chọn suất khác."
+        : $"Bạn muốn giữ {string.Join(", ", available.Select(Label))} thay thế không?";
 
     /// <summary>Ngữ cảnh suất chiếu để gợi ý combo (AI-03): thể loại, nhãn tuổi, khung giờ, loại vé.</summary>
     public sealed record UpsellContext(string? Genre, string? AgeRating, int Hour, string? TicketType);

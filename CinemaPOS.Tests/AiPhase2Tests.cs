@@ -168,6 +168,49 @@ public class AiPhase2Tests
         Assert.Equal("get_movie_info", reply!.Tool);
     }
 
+    // Khách nói luôn combo khi đặt: giữ ghế rồi lập đơn nháp trong cùng một lượt; sau khi giữ không chạy thao tác nào khác
+    [Fact]
+    public async Task ChatMayDraftRightAfterAHoldButNothingElse()
+    {
+        var (connection, db) = await NewDbAsync();
+        await using var _ = db; using var __ = connection;
+        await SeedData.InitializeAsync(db);
+        var room = await db.Rooms.FirstAsync(r => !r.Cinema.IsDemo);
+        var start = DateTime.UtcNow.AddDays(2);
+        var show = new Showtime { CinemaId = room.CinemaId, RoomId = room.Id, MovieId = await db.Movies.Select(m => m.Id).FirstAsync(),
+            StartAt = start, EndAt = start.AddHours(2) };
+        db.Add(show);
+        await db.SaveChangesAsync();
+        var combo = await db.Products.Where(p => p.IsCombo).Select(p => p.Id).FirstAsync();
+        var expiry = DateTime.UtcNow.AddMinutes(15);
+
+        var handler = new Scripted();
+        handler.Call("hold_seats_for_chat", new { showtimeId = show.Id, count = 1, ticketType = "ADULT" });
+        handler.Call("create_online_booking_draft", new { showtimeId = show.Id, combos = new[] { new { productId = combo, quantity = 1 } } });
+        var reply = await Agent(db, handler).RunAsync(Guid.NewGuid(), [], "Đặt 1 vé Adult kèm 1 combo, lập đơn luôn", expiry, null, default);
+        Assert.Equal("hold_seats_for_chat → create_online_booking_draft", reply!.Tool);
+        Assert.NotNull(reply.DraftKey);
+        Assert.Contains("\n" + BookingChatService.HeldPrefix, "\n" + reply.Answer);
+        Assert.DoesNotContain("Bạn muốn thêm combo nào", reply.Answer);   // câu hỏi của bước giữa đã được bước sau trả lời
+
+        handler = new Scripted();
+        handler.Call("hold_seats_for_chat", new { showtimeId = show.Id, count = 1, ticketType = "ADULT" });
+        handler.Call("cancel_hold", new { showtimeId = show.Id });           // không được chạy sau khi vừa giữ
+        var cart = Guid.NewGuid();
+        reply = await Agent(db, handler).RunAsync(cart, [], "Giữ 1 ghế", expiry, null, default);
+        Assert.Equal("hold_seats_for_chat", reply!.Tool);
+        Assert.Equal(2, handler.Bodies.Count);
+        Assert.True(await db.SeatHolds.AnyAsync(h => h.CartId == cart));
+        Assert.EndsWith("?", reply.Answer);                                   // bước cuối giữ nguyên câu hỏi combo
+    }
+
+    [Theory]
+    [InlineData("#1 · Phim A\nBạn chọn suất nào?", "#1 · Phim A")]
+    [InlineData("Chỉ một dòng?", "Chỉ một dòng?")]
+    [InlineData("Dòng 1\nDòng 2", "Dòng 1\nDòng 2")]
+    public void IntermediateStepsDropOnlyTheirClosingQuestion(string answer, string expected) =>
+        Assert.Equal(expected, BookingChatAgent.DropTrailingQuestion(answer));
+
     // ===== Mục 5: Text-to-SQL có WHERE =====
 
     [Fact]

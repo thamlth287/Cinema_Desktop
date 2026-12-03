@@ -23,7 +23,8 @@ public class RefundsController(AppDbContext db, RefundService refunds) : Control
     [HttpGet, Authorize(Roles = Roles.CinemaManager)]
     public Task<List<RefundRow>> List() => db.Refunds.Where(r => r.Order.CinemaId == User.GetCinemaId())
         .OrderByDescending(r => r.Status == "Pending").ThenByDescending(r => r.Id)
-        .Select(r => new RefundRow(r.Id,r.Order.OrderCode,r.Amount,r.Reason,r.Status,r.RequestedBy,r.RequestedAtUtc + SeedData.VnOffset)).ToListAsync();
+        .Select(r => new RefundRow(r.Id,r.Order.OrderCode,r.Amount,r.Reason,r.Status,r.RequestedBy,r.RequestedAtUtc + SeedData.VnOffset,
+            db.Employees.Where(e => e.Id == r.RequestedBy).Select(e => e.Code).FirstOrDefault() ?? "")).ToListAsync();
 
     [HttpPost("{id:int}/decision"), Authorize(Roles = Roles.CinemaManager)]
     public async Task<IActionResult> Decide(int id, [FromBody] bool approve)

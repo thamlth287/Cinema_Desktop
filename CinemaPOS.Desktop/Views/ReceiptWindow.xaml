@@ -105,6 +105,15 @@
                     <Run Text="Ưu đãi: "/><Run Text="{Binding BenefitName, Mode=OneWay, TargetNullValue=—}"/>
                 </TextBlock>
                 <TextBlock Foreground="#374151" TextWrapping="Wrap">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding MemberName}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
                     <Run Text="Thành viên: "/><Run Text="{Binding MemberName, Mode=OneWay, TargetNullValue=—}"/>
                     <Run Text=" · +"/><Run Text="{Binding PointsEarned, Mode=OneWay}"/><Run Text=" điểm · tổng "/>
                     <Run Text="{Binding MemberPoints, Mode=OneWay}"/><Run Text=" điểm"/>

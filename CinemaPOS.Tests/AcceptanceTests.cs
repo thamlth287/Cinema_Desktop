@@ -184,6 +184,8 @@ public sealed class AcceptanceTests : IAsyncLifetime
         Assert.Equal(["RefundApproved", "RefundRequested"], await _db.AuditLogs.Where(a => a.OrderId == order.OrderId)
             .Select(a => a.Action).OrderBy(a => a).ToListAsync());
         Assert.False(await _db.TicketSeats.AnyAsync(t => t.SeatId == seat[0].Id && t.IsActive));            // ghế bán lại được
+        var rows = await new RefundsController(_db, refunds) { ControllerContext = As((AppClaims.CinemaId, Cinema)) }.List();
+        Assert.Equal("NV01", rows.Single().RequestedByCode);                                                // màn duyệt hiện mã NV, không phải Id
     }
 
     // ---------- TC-12: mở két thủ công ----------

@@ -75,8 +75,12 @@ public partial class AnalystViewModel(ApiClient api) : ObservableObject
         {
             var result = await api.AskAnalystAsync(Question);
             var data = new DataTable();
+            // Giữ tên cột gốc cho binding; tiêu đề tiếng Việt do AnalystPanel gán khi DataGrid tạo cột
             foreach (var name in result.Columns) data.Columns.Add(name);
-            foreach (var row in result.Rows) data.Rows.Add(row.ToArray());
+            var numeric = result.Columns.Select(IsMeasure).ToArray();
+            foreach (var row in result.Rows)
+                data.Rows.Add(row.Select((v, i) => numeric[i] && decimal.TryParse(v, System.Globalization.NumberStyles.Number,
+                    System.Globalization.CultureInfo.InvariantCulture, out var d) ? Number(d) : v).ToArray<object?>());
             Table = data.DefaultView;
             Sql = result.Sql;
             Answer = result.Answer;
@@ -84,6 +88,50 @@ public partial class AnalystViewModel(ApiClient api) : ObservableObject
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException) { Answer = ex.Message; }
         finally { IsBusy = false; }
+    }
+
+    // Số nguyên (tiền, số vé) không in phần thập phân; tỷ lệ giữ tối đa 2 chữ số
+    internal static string Number(decimal value) => value == decimal.Truncate(value) ? value.ToString("N0") : value.ToString("#,##0.##");
+
+    private static readonly Dictionary<string, string> Headers = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["BusinessDate"] = "Ngày", ["BusinessMonth"] = "Tháng", ["CinemaId"] = "Mã rạp", ["CinemaName"] = "Rạp",
+        ["RegionId"] = "Mã khu vực", ["IsDemoData"] = "Dữ liệu demo", ["Channel"] = "Kênh bán",
+        ["TicketRevenue"] = "doanh thu vé", ["FnBRevenue"] = "doanh thu F&B", ["DiscountAmount"] = "giảm giá",
+        ["RefundAmount"] = "tiền hoàn", ["NetRevenue"] = "doanh thu thuần", ["PaidOrderCount"] = "số đơn",
+        ["ShowtimeId"] = "Mã suất", ["MovieTitle"] = "Phim", ["Genre"] = "Thể loại", ["RoomName"] = "Phòng",
+        ["StartTime"] = "Giờ chiếu", ["StartHour"] = "Khung giờ", ["TotalSeats"] = "tổng ghế", ["SoldSeats"] = "ghế đã bán",
+        ["OccupancyRate"] = "tỷ lệ lấp đầy", ["ProductName"] = "Sản phẩm", ["Category"] = "Nhóm", ["IsCombo"] = "Combo",
+        ["QuantitySold"] = "số lượng bán", ["FnBNetRevenue"] = "doanh thu F&B thuần", ["EmployeeCode"] = "Mã NV",
+        ["EmployeeName"] = "Nhân viên", ["RefundCount"] = "lượt hoàn", ["RefundTotal"] = "tiền hoàn",
+        ["ReprintCount"] = "lượt in lại", ["ManualCashDrawerCount"] = "lượt mở két",
+    };
+    private static readonly Dictionary<string, string> Aggregates = new(StringComparer.OrdinalIgnoreCase)
+        { ["SUM"] = "Tổng", ["AVG"] = "Trung bình", ["COUNT"] = "Số dòng", ["MIN"] = "Thấp nhất", ["MAX"] = "Cao nhất" };
+
+    // "SUM_NetRevenue" → "Tổng doanh thu thuần"; cột chưa biết giữ nguyên tên, bỏ dấu "_"
+    internal static string ColumnHeader(string name)
+    {
+        var cut = name.IndexOf('_');
+        if (cut > 0 && Aggregates.TryGetValue(name[..cut], out var agg))
+        {
+            var column = name[(cut + 1)..];
+            return agg == "Số dòng" ? agg : $"{agg} {(Headers.TryGetValue(column, out var h) ? h : column)}";
+        }
+        if (Headers.TryGetValue(name, out var header)) return char.ToUpper(header[0]) + header[1..];
+        return name.Replace("_", " ");
+    }
+
+    // Cột số liệu (tổng/trung bình… hoặc chỉ số) mới định dạng nghìn; mã rạp, mã suất giữ nguyên
+    private static readonly HashSet<string> Measures = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "TicketRevenue", "FnBRevenue", "DiscountAmount", "RefundAmount", "NetRevenue", "PaidOrderCount", "TotalSeats",
+        "SoldSeats", "OccupancyRate", "QuantitySold", "FnBNetRevenue", "RefundCount", "RefundTotal", "ReprintCount", "ManualCashDrawerCount",
+    };
+    private static bool IsMeasure(string name)
+    {
+        var cut = name.IndexOf('_');
+        return (cut > 0 && Aggregates.ContainsKey(name[..cut])) || Measures.Contains(name);
     }
 
     // Vẽ các lát bằng cung tròn; một lát duy nhất 100% vẽ thành hình tròn đầy đủ
@@ -97,7 +145,7 @@ public partial class AnalystViewModel(ApiClient api) : ObservableObject
         {
             double sweep = (double)(bars[i].Value / total) * 360;
             var fill = Palette[i % Palette.Length];
-            var tip = $"{bars[i].Label}: {bars[i].Value:N2} ({bars[i].Value / total:P1})";
+            var tip = $"{bars[i].Label}: {Number(bars[i].Value)} ({bars[i].Value / total:P1})";
             if (sweep >= 359.99)
             {
                 slices.Add(new(new EllipseGeometry(center, r, r), fill, tip));
@@ -120,7 +168,7 @@ public partial class AnalystViewModel(ApiClient api) : ObservableObject
         Maximum = Math.Max(1, bars.Select(b => b.Value).DefaultIfEmpty().Max());
         var total = bars.Sum(b => b.Value);
         Chart = bars.Select((b, i) => new AnalystChartRow(b.Label, b.Value, type == "pie" && total > 0
-            ? $"{b.Value:N2} ({b.Value / total:P1})" : $"{b.Value:N2}", type == "pie" ? Palette[i % Palette.Length] : null)).ToList();
+            ? $"{Number(b.Value)} ({b.Value / total:P1})" : Number(b.Value), type == "pie" ? Palette[i % Palette.Length] : null)).ToList();
         if (type == "pie" && total > 0)
         {
             PieSlices = BuildPie(bars, total);

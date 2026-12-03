@@ -393,7 +393,7 @@
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Đơn" Binding="{Binding OrderCode}"/>
                             <DataGridTextColumn Header="Số tiền (đ)" Binding="{Binding Amount, StringFormat=N0}"/>
-                            <DataGridTextColumn Header="Mã NV" Binding="{Binding RequestedBy}"/>
+                            <DataGridTextColumn Header="Mã NV" Binding="{Binding RequestedByCode}"/>
                             <DataGridTextColumn Header="Lúc gửi" Binding="{Binding RequestedAt, StringFormat=dd/MM/yyyy HH:mm}"/>
                             <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}"/>
                             <DataGridTextColumn Header="Lý do" Binding="{Binding Reason}" Width="*"/>

@@ -23,6 +23,9 @@ public partial class App : Application
         CultureInfo.DefaultThreadCurrentUICulture = vi;
         FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
             new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(vi.IetfLanguageTag)));
+        // Run/Span (vd. số tiền trong biểu đồ so sánh khu vực) là FrameworkContentElement, cần gán riêng
+        FrameworkContentElement.LanguageProperty.OverrideMetadata(typeof(System.Windows.Documents.TextElement),
+            new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(vi.IetfLanguageTag)));
 
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
         {
