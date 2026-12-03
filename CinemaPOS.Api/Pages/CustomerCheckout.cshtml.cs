@@ -17,17 +17,21 @@ namespace CinemaPOS.Api.Pages;
 
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds, PricingService pricing,
-    ProductService products, CheckoutService checkout, IDataProtectionProvider protection) : PageModel
+    ProductService products, CheckoutService checkout, IDataProtectionProvider protection, BenefitService benefits) : PageModel
 {
     private readonly IDataProtector quoteProtector = protection.CreateProtector("CustomerCheckout.Quote.v1");
     private readonly IDataProtector receiptProtector = protection.CreateProtector("CustomerCheckout.Receipt.v1");
 
+    public int CinemaId { get; private set; }
     public int ShowtimeId { get; private set; }
     public SeatMapDto? Map { get; private set; }
     public List<ProductDto> Combos { get; private set; } = [];
     public List<TicketLine> Tickets { get; } = [];
     public List<ComboLine> SelectedCombos { get; } = [];
-    public decimal Total => Tickets.Sum(t => t.Price) + SelectedCombos.Sum(c => c.Product.Price * c.Quantity);
+    public string? BenefitCode { get; private set; }
+    public decimal Discount { get; private set; }
+    public string Method { get; private set; } = PaymentMethods.QR;
+    public decimal Total => Tickets.Sum(t => t.Price) + SelectedCombos.Sum(c => c.Product.Price * c.Quantity) - Discount;
     public string? QuoteToken { get; private set; }
     public bool IsRefunded { get; private set; }
     public string? BookingCode { get; private set; }
@@ -52,6 +56,7 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
         if (reference is null || reference.CartId != cartId || reference.ShowtimeId != showtimeId)
             return NotFound();
 
+        CinemaId = reference.CinemaId;
         BookingCode = await FindBookingCodeAsync(reference);
         if (BookingCode is null) return NotFound();
         IsRefunded = await db.OnlineBookings.AnyAsync(b => b.BookingCode == BookingCode && b.Order.Status == OrderStatus.Refunded);
@@ -64,8 +69,21 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
         return Page();
     }
 
-    public Task<IActionResult> OnPostReviewAsync(int showtimeId, [FromForm] Dictionary<int, int> quantities) =>
-        LoadCartAsync(showtimeId, quantities);
+    public async Task<IActionResult> OnGetBookingAsync(int showtimeId, int orderId)
+    {
+        var (cart, member) = await GetCustomerAsync();
+        if (cart is null) return NotFound();
+        var order = await db.CustomerBookings(cart.Value, member)
+            .Where(b => b.OrderId == orderId && b.Order.Tickets.Any(t => t.ShowtimeId == showtimeId))
+            .Select(b => new { b.Order.IdempotencyKey, b.Order.CinemaId }).SingleOrDefaultAsync();
+        if (order is null) return NotFound();
+        var reference = new ReceiptReference(order.IdempotencyKey, cart.Value, order.CinemaId, showtimeId);
+        return RedirectToPage(new { showtimeId, receipt = receiptProtector.Protect(JsonSerializer.Serialize(reference)) });
+    }
+
+    public Task<IActionResult> OnPostReviewAsync(int showtimeId, [FromForm] Dictionary<int, int> quantities,
+        [FromForm] string? benefitCode, [FromForm] string method = PaymentMethods.QR) =>
+        LoadCartAsync(showtimeId, quantities, benefitCode: benefitCode, method: method);
 
     public async Task<IActionResult> OnPostConfirmAsync(int showtimeId, [FromForm] string quoteToken)
     {
@@ -82,8 +100,8 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
                 return await ConflictCartAsync(showtimeId, "Ghế đã hết thời gian giữ. Vui lòng chọn lại.");
 
             var request = new CheckoutRequest(reference.Key, reference.CartId, quote.Tickets, quote.Products,
-                [new PaymentInput(PaymentMethods.QR, quote.Total, null, "DEMO-" + reference.Key.ToString("N"))],
-                memberId);
+                quote.Total == 0 ? [] : [new PaymentInput(quote.Method ?? PaymentMethods.QR, quote.Total, null, "DEMO-" + reference.Key.ToString("N"))],
+                memberId, quote.BenefitCode);
             try
             {
                 await checkout.CheckoutOnlineAsync(reference.CinemaId, request, quote.FromChat);
@@ -101,7 +119,7 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
     }
 
     private async Task<IActionResult> LoadCartAsync(int showtimeId, Dictionary<int, int>? quantities = null,
-        ChatDraft? draft = null, Guid? draftKey = null)
+        ChatDraft? draft = null, Guid? draftKey = null, string? benefitCode = null, string method = PaymentMethods.QR)
     {
         if (!ModelState.IsValid) return BadRequest();
         ShowtimeId = showtimeId;
@@ -113,6 +131,7 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
             where show.Id == showtimeId && !venue.IsDemo
             select (int?)venue.Id).SingleOrDefaultAsync(HttpContext.RequestAborted);
         if (cinemaId is not int cinema) return NotFound();
+        CinemaId = cinema;
         var reference = new ReceiptReference(draftKey ?? Guid.NewGuid(), cartId.Value, cinema, showtimeId);
         if (draft is not null && await FindBookingCodeAsync(reference) is not null)
             return RedirectToPage(new { showtimeId, receipt = receiptProtector.Protect(JsonSerializer.Serialize(reference)) });
@@ -165,10 +184,29 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
             if (quantity > 0) SelectedCombos.Add(new(combo, quantity));
         }
 
+        if (!PaymentMethods.IsSimulated(method) || benefitCode?.Length > 64) return BadRequest();
+        Method = method;
+        if (!string.IsNullOrWhiteSpace(benefitCode))
+        {
+            BenefitCode = benefitCode.Trim();
+            try
+            {
+                var benefit = await benefits.ValidateAsync(BenefitCode, 0, CheckoutService.BusinessDateOf(DateTime.UtcNow));
+                if (benefit.BenefitType == BenefitTypes.PPCard) throw new BenefitException("Mã này dành cho nhân viên.");
+                var lines = Tickets.Select(t => new PricedLine("Ticket", t.Line.TicketTypeId, null, 1, t.Price))
+                    .Concat(SelectedCombos.Select(c => new PricedLine("Product", null, c.Product.Id, c.Quantity, c.Product.Price))).ToList();
+                Discount = benefits.Calculate(benefit, lines).Discount;
+            }
+            catch (BenefitException ex)
+            {
+                ErrorMessage = ex.Message;
+                return Page();
+            }
+        }
         QuoteToken = quoteProtector.Protect(JsonSerializer.Serialize(new Quote(reference, memberId,
             draft is not null && draft.ExpiresAtUtc < expires ? draft.ExpiresAtUtc : expires,
             Tickets.Select(t => t.Line).ToList(),
-            SelectedCombos.Select(c => new CheckoutProductLine(c.Product.Id, c.Quantity)).ToList(), Total, draft is not null)));
+            SelectedCombos.Select(c => new CheckoutProductLine(c.Product.Id, c.Quantity)).ToList(), Total, draft is not null, BenefitCode, Method)));
         return Page();
     }
 
@@ -204,5 +242,5 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
     public sealed record ComboLine(ProductDto Product, int Quantity);
     private sealed record ReceiptReference(Guid Key, Guid CartId, int CinemaId, int ShowtimeId);
     private sealed record Quote(ReceiptReference Reference, int? MemberId, DateTime ExpiresAtUtc,
-        List<CheckoutTicketLine> Tickets, List<CheckoutProductLine> Products, decimal Total, bool FromChat = false);
+        List<CheckoutTicketLine> Tickets, List<CheckoutProductLine> Products, decimal Total, bool FromChat = false, string? BenefitCode = null, string? Method = null);
 }

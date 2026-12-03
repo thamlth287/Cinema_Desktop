@@ -1,0 +1,91 @@
+@page "/khach/xem/{section}"
+@model CinemaPOS.Api.Pages.CustomerExploreModel
+@using CinemaPOS.Api.Data
+@using CinemaPOS.Api.Entities
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@{
+    var title = Model.Section switch { "lich" => "Lịch chiếu", "bap" => "Bắp & nước", _ => "Vé của tôi" };
+}
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@title · CinemaHub</title>
+    <link rel="stylesheet" href="~/customer/portal.css" asp-append-version="true">
+</head>
+<body>
+<header><div class="shell topbar"><a class="brand" asp-page="/CustomerPortal">Cinema<span>Hub</span></a><partial name="_CustomerNav" /></div></header>
+<main class="shell">
+    <h1>@title</h1>
+    @if (Model.Section == "lich")
+    {
+        <form method="get" class="date-filter">
+            @if (Model.CinemaId.HasValue) { <input type="hidden" name="cinemaId" value="@Model.CinemaId"> }
+            <div><label for="date">Ngày chiếu</label><input required id="date" type="date" name="date" value="@Model.Day.ToString("yyyy-MM-dd")"></div>
+            <button class="button primary">Xem suất chiếu</button>
+        </form>
+        <p class="local-time">Giờ Việt Nam (UTC+7)</p>
+        @if (Model.Shows.Count == 0) { <p>Chưa có suất chiếu vào ngày này.</p> }
+        @foreach (var movie in Model.Shows.GroupBy(s => s.MovieId))
+        {
+            <article class="panel cinema"><h2><a asp-page="/CustomerPortal" asp-route-movieId="@movie.Key" asp-route-date="@Model.Day.ToString("yyyy-MM-dd")">@movie.First().Movie</a></h2>
+                <ul class="times">
+                @foreach (var show in movie)
+                {
+                    <li><strong>@show.Start.Add(SeedData.VnOffset).ToString("HH:mm")</strong><span>@show.Cinema · @show.Room</span>
+                    @if (show.Start <= DateTime.UtcNow) { <span>Đã bắt đầu</span> }
+                    else if (Model.HasSession) { <a class="button" asp-page="/CustomerSeats" asp-route-showtimeId="@show.Id">Chọn ghế</a> }
+                    else { <form method="post" asp-page="/CustomerPortal" asp-page-handler="Guest"><button class="button" name="showtimeId" value="@show.Id">Chọn ghế</button></form> }
+                    </li>
+                }
+                </ul>
+            </article>
+        }
+    }
+    else if (Model.Section == "bap")
+    {
+        <form method="get" class="date-filter">
+            <div><label for="cinema">Rạp</label><select id="cinema" name="cinemaId">
+            @foreach (var cinema in Model.Cinemas) { <option value="@cinema.Id" selected="@(cinema.Id == Model.CinemaId)">@cinema.Name</option> }
+            </select></div><button class="button">Xem combo</button>
+        </form>
+        <p>Chọn suất chiếu và giữ ghế để thêm combo vào đơn vé.</p>
+        @if (Model.Combos.Count == 0) { <p>Chưa có combo tại rạp này.</p> }
+        <form id="combo-picker" data-cinema="@Model.CinemaId" method="get" asp-page="/CustomerExplore" asp-route-section="lich">
+        <input type="hidden" name="cinemaId" value="@Model.CinemaId">
+        <ul class="movies">
+        @foreach (var combo in Model.Combos)
+        {
+            <li class="panel"><h2>@combo.Name</h2><p>@combo.ComboDescription</p><strong>@combo.Price.ToString("N0") ₫</strong><p>@(combo.Available > 0 ? $"Còn {combo.Available}" : "Hết hàng")</p>
+                @if (combo.Available > 0)
+                {
+                    <label hidden data-combo-control>Số lượng @combo.Name
+                        <input type="number" min="0" max="@Math.Min(combo.Available,20)" value="0" data-product="@combo.Id" required>
+                    </label>
+                }
+            </li>
+        }
+        </ul>
+        <button class="button primary">Chọn suất chiếu</button>
+        </form>
+        <script defer src="~/customer/combos.js" asp-append-version="true"></script>
+        <h2>Ưu đãi</h2>
+        @if (Model.Offers.Count == 0) { <p>Hiện chưa có mã ưu đãi công khai.</p> }
+        @foreach (var offer in Model.Offers) { <p class="panel"><strong>@offer.Code</strong> · @offer.Name · Đến @offer.ValidToUtc.Add(SeedData.VnOffset).ToString("dd/MM/yyyy")</p> }
+
+    }
+    else
+    {
+        @if (Model.Bookings.Count == 0) { <p>Chưa có vé trong phiên hoặc tài khoản này.</p><a class="button" asp-page="/CustomerPortal">Chọn phim</a> }
+        @foreach (var booking in Model.Bookings)
+        {
+            <article class="panel cinema"><h2>@booking.Code</h2>
+                <p>@booking.Created.Add(SeedData.VnOffset).ToString("dd/MM/yyyy HH:mm") · @booking.Amount.ToString("N0") ₫ · @(booking.Status == OrderStatus.Refunded ? "Đã hoàn tiền" : booking.Status == OrderStatus.PartiallyRefunded ? "Đã hoàn một phần" : "Đã thanh toán")</p>
+                <a class="button" asp-page="/CustomerCheckout" asp-page-handler="Booking" asp-route-showtimeId="@booking.ShowtimeId" asp-route-orderId="@booking.OrderId">Xem vé</a>
+            </article>
+        }
+    }
+</main>
+</body>
+</html>

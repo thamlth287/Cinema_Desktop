@@ -73,9 +73,8 @@ public sealed class BookingChatService(AppDbContext db, SeatHoldService holds, P
     {
         if (string.IsNullOrWhiteSpace(bookingCode)) return "Bạn muốn tra mã đặt vé nào?";
         var code = bookingCode.Trim().ToUpperInvariant();
-        var order = await db.Orders.Where(o => db.OnlineBookings.Any(b => b.OrderId == o.Id && (b.BookingCode == code || o.OrderCode == code))
-                && ((memberId != null && o.MemberId == memberId)
-                    || db.ChatMessages.Any(m => m.CartId == cart && m.DraftKey == o.IdempotencyKey)))
+        var owned = db.CustomerBookings(cart, memberId).Where(b => b.BookingCode == code || b.Order.OrderCode == code);
+        var order = await db.Orders.Where(o => owned.Any(b => b.OrderId == o.Id))
             .Include(o => o.Items).Include(o => o.Tickets).ThenInclude(t => t.Seats)
             .AsNoTracking().AsSplitQuery().SingleOrDefaultAsync(ct);
         if (order == null) return "Không tìm thấy đơn đặt vé của bạn với mã này.";

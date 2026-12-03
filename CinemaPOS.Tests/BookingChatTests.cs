@@ -5,6 +5,7 @@ using CinemaPOS.Api.Data;
 using CinemaPOS.Api.Entities;
 using CinemaPOS.Api.Pages;
 using CinemaPOS.Api.Services;
+using CinemaPOS.Shared;
 using CinemaPOS.Shared.Dtos;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -108,7 +109,7 @@ public class BookingChatTests
     {
         try
         {
-            await db.Database.OpenConnectionAsync();
+            if (db.Database.IsSqlite()) await db.Database.OpenConnectionAsync();
             await SeedData.InitializeAsync(db);
             var start = DateTime.UtcNow.AddDays(30);
             var room = await db.Rooms.Include(r => r.Cinema).Where(r => !r.Cinema.IsDemo).FirstAsync();
@@ -171,10 +172,15 @@ public class BookingChatTests
                     [new Claim("customer_cart", owner.ToString())], "CustomerPortal")), "CustomerPortal");
                 var context = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
                 context.Request.Headers.Cookie = options.Cookie.Name + "=" + options.TicketDataFormat.Protect(ticket);
-                return new(db, holds, prices, products, checkout, protection) { PageContext = new PageContext { HttpContext = context } };
+                return new(db, holds, prices, products, checkout, protection, new BenefitService(db, prices)) { PageContext = new PageContext { HttpContext = context } };
             }
             var other = Page(Guid.NewGuid(), otherScope);
             Assert.IsType<NotFoundResult>(await other.OnGetAsync(show.Id, null, draft.DraftKey));
+            var web = Page(cart, ownerScope);
+            Assert.IsType<PageResult>(await web.OnPostReviewAsync(show.Id, [], "KM20VE", PaymentMethods.Credit));
+            Assert.NotNull(web.QuoteToken);
+            Assert.True(web.Discount > 0);
+            Assert.Equal(PaymentMethods.Credit, web.Method);
             var page = Page(cart, ownerScope);
             Assert.IsType<PageResult>(await page.OnGetAsync(show.Id, null, draft.DraftKey));
             Assert.Equal(combo.Id, Assert.Single(page.SelectedCombos).Product.Id);
@@ -185,6 +191,9 @@ public class BookingChatTests
             Assert.IsType<RedirectToPageResult>(await page.OnPostConfirmAsync(show.Id, page.QuoteToken));
             var booking = await db.OnlineBookings.Include(b => b.Order).SingleAsync(b => b.Order.IdempotencyKey == draft.DraftKey);
             Assert.Equal("ONLINE_CHATBOT", booking.Order.Channel);
+            Assert.Equal(cart, booking.CustomerCartId);
+            Assert.IsType<RedirectToPageResult>(await page.OnGetBookingAsync(show.Id, booking.OrderId));
+            Assert.IsType<NotFoundResult>(await other.OnGetBookingAsync(show.Id, booking.OrderId));
             var lookup = new BookingArguments(BookingCode: booking.BookingCode);
             Assert.Contains(booking.Order.OrderCode, (await Run("search_my_bookings", lookup)).Answer);
             var foreign = await service.ExecuteAsync(new("search_my_bookings", lookup), Guid.NewGuid(), expiry, default);

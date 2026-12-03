@@ -249,7 +249,7 @@ public class CheckoutService(AppDbContext db, PricingService pricing, BenefitSer
             if (online)
                 db.OnlineBookings.Add(new OnlineBooking
                 {
-                    BookingCode = "WEB-" + NewCode(20), Order = order, StockDeductedAtCheckout = true,
+                    CustomerCartId = req.CartId, BookingCode = "WEB-" + NewCode(20), Order = order, StockDeductedAtCheckout = true,
                 });
             else
                 db.Orders.Add(order);

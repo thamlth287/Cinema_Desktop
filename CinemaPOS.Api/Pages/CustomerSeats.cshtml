@@ -16,6 +16,7 @@
     <script defer src="~/customer/seats.js" asp-append-version="true"></script>
 </head>
 <body>
+<header><div class="shell topbar"><a class="brand" asp-page="/CustomerPortal">Cinema<span>Hub</span></a><partial name="_CustomerNav" /></div></header>
 <main class="shell">
     <a class="back" asp-page="/CustomerPortal" asp-route-movieId="@Model.MovieId" asp-route-date="@date">← Lịch chiếu</a>
     <h1>Chọn ghế</h1>

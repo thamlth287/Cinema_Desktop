@@ -3,6 +3,7 @@ namespace CinemaPOS.Api.Entities;
 // Vé, ghế, dòng hàng và thanh toán thuộc đơn gốc. Hai quyền nhận độc lập tại quầy.
 public class OnlineBooking
 {
+    public Guid? CustomerCartId { get; set; }
     public int OrderId { get; set; }
     public Order Order { get; set; } = null!;
     public string BookingCode { get; set; } = "";

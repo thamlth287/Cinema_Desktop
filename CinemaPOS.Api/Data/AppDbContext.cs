@@ -5,6 +5,11 @@ namespace CinemaPOS.Api.Data;
 
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
+    public IQueryable<OnlineBooking> CustomerBookings(Guid cart, int? memberId) =>
+        OnlineBookings.Where(b => b.CustomerCartId == cart
+            || (memberId != null && b.Order.MemberId == memberId)
+            || (b.CustomerCartId == null && ChatMessages.Any(m => m.CartId == cart && m.DraftKey == b.Order.IdempotencyKey)));
+
     public DbSet<Region> Regions => Set<Region>();
     public DbSet<Cinema> Cinemas => Set<Cinema>();
     public DbSet<Movie> Movies => Set<Movie>();
@@ -104,6 +109,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             .OnDelete(DeleteBehavior.Restrict);
         b.Entity<ProductStock>().HasIndex(s => new { s.CinemaId, s.ProductId }).IsUnique();
 
+        b.Entity<OnlineBooking>().HasIndex(x => x.CustomerCartId);
         b.Entity<OnlineBooking>().HasKey(x => x.OrderId);
         b.Entity<OnlineBooking>().HasOne(x => x.Order).WithOne().HasForeignKey<OnlineBooking>(x => x.OrderId);
         b.Entity<OnlineBooking>().Property(x => x.BookingCode).HasMaxLength(64);

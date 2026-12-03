@@ -21,7 +21,9 @@ public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, 
     internal const string Scheme = "CustomerPortal";
     internal const string CartClaim = "customer_cart";
 
-    public List<MovieDto> Movies { get; private set; } = [];
+    public sealed record Film(int Id, string Title, string Format, string AgeRating, int DurationMinutes,
+        string Genre, string? TrailerFileName, DateTime? NextShow);
+    public List<Film> Movies { get; private set; } = [];
     public MovieDto? Movie { get; private set; }
     public List<Screening> Screenings { get; private set; } = [];
     public DateOnly Today { get; } = DateOnly.FromDateTime(DateTime.UtcNow.Add(SeedData.VnOffset));
@@ -57,7 +59,10 @@ public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, 
             .Select(m => new MovieDto(m.Id, m.Title, m.DurationMinutes, m.Format, m.AgeRating, m.Genre, m.Description, m.TrailerFileName != null));
         if (movieId is null)
         {
-            Movies = await movies.ToListAsync(HttpContext.RequestAborted);
+            var now = DateTime.UtcNow;
+            Movies = await db.Movies.Select(m => new Film(m.Id, m.Title, m.Format, m.AgeRating, m.DurationMinutes,
+                m.Genre, m.TrailerFileName, db.Showtimes.Where(s => s.MovieId == m.Id && !s.Room.Cinema.IsDemo && s.StartAt > now)
+                    .Min(s => (DateTime?)s.StartAt))).ToListAsync(HttpContext.RequestAborted);
             return Page();
         }
 
@@ -107,7 +112,7 @@ public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, 
         return RedirectToPage(new { movieId });
     }
 
-    public async Task<IActionResult> OnPostGuestAsync(int? movieId, DateOnly? date, bool chat = false)
+    public async Task<IActionResult> OnPostGuestAsync(int? movieId, DateOnly? date, bool chat = false, int? showtimeId = null)
     {
         if (!ModelState.IsValid) return BadRequest();
         var customer = (await HttpContext.AuthenticateAsync(Scheme)).Principal;
@@ -116,7 +121,8 @@ public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, 
                 new("customer_type", "guest")]);
         else if (!customer.HasClaim(c => c.Type == CartClaim))
             await SignInAsync(customer.Claims.ToArray());
-        return chat ? RedirectToPage("/CustomerChat") : RedirectToPage(new { date });
+        if (showtimeId.HasValue) return RedirectToPage("/CustomerSeats", new { showtimeId });
+        return chat ? RedirectToPage("/CustomerChat") : ReturnToPortal(movieId, date);
     }
 
     // Đăng nhập bằng mã thành viên hoặc số điện thoại
@@ -155,7 +161,15 @@ public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, 
         await SignInAsync([new(ClaimTypes.NameIdentifier, member.Id.ToString()),
             new(ClaimTypes.Name, member.FullName), new("customer_type", "member")],
             current?.FindFirstValue(CartClaim));
-        return RedirectToPage(new { movieId, date });
+        return ReturnToPortal(movieId, date);
+    }
+
+    private RedirectToPageResult ReturnToPortal(int? movieId, DateOnly? date)
+    {
+        var routes = new RouteValueDictionary();
+        if (movieId.HasValue) routes["movieId"] = movieId.Value;
+        if (date.HasValue) routes["date"] = date.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        return RedirectToPage("/CustomerPortal", routes);
     }
 
     public async Task<IActionResult> OnPostLogoutAsync()

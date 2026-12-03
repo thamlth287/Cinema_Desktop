@@ -704,6 +704,9 @@ namespace CinemaPOS.Api.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<Guid?>("CustomerCartId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime?>("ProductsCollectedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -717,6 +720,8 @@ namespace CinemaPOS.Api.Migrations
 
                     b.HasIndex("BookingCode")
                         .IsUnique();
+
+                    b.HasIndex("CustomerCartId");
 
                     b.ToTable("OnlineBookings");
                 });
