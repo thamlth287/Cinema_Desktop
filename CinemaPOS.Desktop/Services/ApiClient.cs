@@ -161,9 +161,9 @@ public class ApiClient
         GetAsync<CinemaDashboardDto>($"api/manage/dashboard?date={date:yyyy-MM-dd}");
 
     public Task<List<TerminalDto>> GetTerminalsAsync() => GetAsync<List<TerminalDto>>("api/manage/terminals");
-    public async Task<AnalystResult> AskAnalystAsync(string question)
+    public async Task<AnalystResult> AskAnalystAsync(string question, string? previousQuestion = null, string? previousAnswer = null)
     {
-        using var response = await _http.PostAsJsonAsync("api/analyst", new AnalystQuestion(question));
+        using var response = await _http.PostAsJsonAsync("api/analyst", new AnalystQuestion(question, previousQuestion, previousAnswer));
         await EnsureOkAsync(response, isLogin: false);
         return (await response.Content.ReadFromJsonAsync<AnalystResult>())!;
     }

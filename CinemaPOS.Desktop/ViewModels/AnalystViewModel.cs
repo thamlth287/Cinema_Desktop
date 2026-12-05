@@ -45,20 +45,45 @@ public partial class AnalystViewModel(ApiClient api) : ObservableObject
     private static readonly Brush[] Palette = new[] { "#2563EB", "#F59E0B", "#10B981", "#EF4444", "#8B5CF6", "#EC4899", "#14B8A6", "#6B7280" }
         .Select(c => (Brush)new SolidColorBrush((Color)ColorConverter.ConvertFromString(c))).ToArray();
     [ObservableProperty] private bool isBusy;
+    // Câu hỏi nối tiếp: gửi kèm câu hỏi và câu trả lời trước để AI hiểu "còn tháng trước thì sao?"
+    [ObservableProperty] private bool followUp = true;
+    [ObservableProperty] private List<string> suggestions = [];
+    [ObservableProperty] private string contextHint = "";
+    private string? lastQuestion, lastAnswer;
 
     public const double LineWidth = 520, LineHeight = 140;
 
+    // Câu hỏi mẫu là câu độc lập: không gửi ngữ cảnh câu trước
     [RelayCommand]
     private Task UseSampleAsync(string sample)
     {
         Question = sample;
-        return AskAsync();
+        return RunAsync(withContext: false);
+    }
+
+    // Câu hỏi AI gợi ý luôn nối tiếp kết quả vừa xem
+    [RelayCommand]
+    private Task UseSuggestionAsync(string suggestion)
+    {
+        Question = suggestion;
+        return RunAsync(withContext: true);
     }
 
     [RelayCommand]
-    private async Task AskAsync()
+    private void NewTopic()
+    {
+        lastQuestion = lastAnswer = null;
+        ContextHint = "";
+        Suggestions = [];
+    }
+
+    [RelayCommand]
+    private Task AskAsync() => RunAsync(FollowUp);
+
+    private async Task RunAsync(bool withContext)
     {
         if (IsBusy) return;
+        Suggestions = [];
         Table = null;
         Sql = "";
         Chart = [];
@@ -73,7 +98,9 @@ public partial class AnalystViewModel(ApiClient api) : ObservableObject
         IsBusy = true;
         try
         {
-            var result = await api.AskAnalystAsync(Question);
+            bool context = withContext && lastQuestion is not null;
+            var asked = Question.Trim();
+            var result = await api.AskAnalystAsync(asked, context ? lastQuestion : null, context ? lastAnswer : null);
             var data = new DataTable();
             // Giữ tên cột gốc cho binding; tiêu đề tiếng Việt do AnalystPanel gán khi DataGrid tạo cột
             foreach (var name in result.Columns) data.Columns.Add(name);
@@ -84,6 +111,11 @@ public partial class AnalystViewModel(ApiClient api) : ObservableObject
             Table = data.DefaultView;
             Sql = result.Sql;
             Answer = result.Answer;
+            Suggestions = result.Suggestions ?? [];
+            lastQuestion = asked;
+            lastAnswer = result.Answer;
+            ContextHint = $"Đang hỏi tiếp từ: “{asked}”";
+            Question = "";
             ShowChart(result.ChartType, result.Chart);
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException) { Answer = ex.Message; }

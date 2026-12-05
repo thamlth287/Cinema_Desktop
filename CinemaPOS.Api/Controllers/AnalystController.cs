@@ -30,7 +30,8 @@ public class AnalystController(AppDbContext db, TextToSqlService analyst) : Cont
         await db.SaveChangesAsync(ct);
         try
         {
-            var (plan, cinema) = await analyst.PlanAsync(question,scope.Value,regional,ct);
+            var (plan, cinema) = await analyst.PlanAsync(question,scope.Value,regional,ct,
+                Clip(input.PreviousQuestion, 600), Clip(input.PreviousAnswer, 800));
             log.GeneratedSql = plan.Sql;
             var result = await analyst.ReadAsync(plan,regional,scope.Value,cinema,ct);
             log.GeneratedSql = result.Sql;
@@ -50,6 +51,12 @@ public class AnalystController(AppDbContext db, TextToSqlService analyst) : Cont
             log.DurationMs = (int)timer.ElapsedMilliseconds;
             await db.SaveChangesAsync(CancellationToken.None);
         }
+    }
+
+    private static string? Clip(string? text, int max)
+    {
+        var t = text?.Trim();
+        return string.IsNullOrEmpty(t) ? null : t.Length <= max ? t : t[..max];
     }
 
     private static string Trim(string text) => text.Length <= 300 ? text : text[..300];

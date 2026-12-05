@@ -255,6 +255,9 @@ namespace CinemaPOS.Api.Migrations
                     b.Property<string>("ToolCallsJson")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("UiJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("DraftKey")
@@ -273,6 +276,9 @@ namespace CinemaPOS.Api.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("HistoryClearedAtUtc")
                         .HasColumnType("datetime2");
 
                     b.Property<DateTime>("LastActivityAtUtc")

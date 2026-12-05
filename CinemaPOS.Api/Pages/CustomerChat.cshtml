@@ -1,6 +1,7 @@
 @page "/khach/tro-ly"
 @model CinemaPOS.Api.Pages.CustomerChatModel
 @addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@using CinemaPOS.Api.Services
 <!doctype html>
 <html lang="vi">
 <head>
@@ -18,9 +19,16 @@
     {
         <p>Bạn có thể hỏi “Tối nay sau 19 giờ có suất nào còn hai ghế?”, “Phim nào hợp cho trẻ em?”
             hoặc đặt luôn: “Đặt 2 vé Adult phim Biệt Đội Ngân Hà suất tối nay, ghế hàng E”.</p>
+        <form method="post" class="chips" aria-label="Câu hỏi gợi ý">
+            @foreach (var q in ChatQuickReplies.Starters)
+            {
+                <button class="chip" name="question" value="@q.Question">@q.Label</button>
+            }
+        </form>
     }
     @foreach (var m in Model.Messages)
     {
+        var quick = ReferenceEquals(m, Model.Messages[^1]) ? ChatQuickReplies.For(m) : [];
         <article class="panel">
             <p class="question"><strong>Bạn</strong> · @m.Question</p>
             <p class="answer">@m.Answer</p>
@@ -34,6 +42,15 @@
                     <a class="button" asp-page="/CustomerSeats" asp-route-showtimeId="@m.ShowtimeId">Mở sơ đồ ghế</a>
                 }
             </div>
+            @if (quick.Count > 0)
+            {
+                <form method="post" class="chips" aria-label="Chọn nhanh">
+                    @foreach (var q in quick)
+                    {
+                        <button class="chip" name="question" value="@q.Question" title="@q.Question">@q.Label</button>
+                    }
+                </form>
+            }
         </article>
     }
     @if (Model.Notice is not null) { <p class="error" role="alert">@Model.Notice <a asp-page="/CustomerPortal">Đặt vé thủ công</a></p> }

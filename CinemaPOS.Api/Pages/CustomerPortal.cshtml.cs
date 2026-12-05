@@ -119,12 +119,7 @@ public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, 
     public async Task<IActionResult> OnPostGuestAsync(int? movieId, DateOnly? date, bool chat = false, int? showtimeId = null)
     {
         if (!ModelState.IsValid) return BadRequest();
-        var customer = (await HttpContext.AuthenticateAsync(Scheme)).Principal;
-        if (customer is null)
-            await SignInAsync([new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString("N")),
-                new("customer_type", "guest")]);
-        else if (!customer.HasClaim(c => c.Type == CartClaim))
-            await SignInAsync(customer.Claims.ToArray());
+        await StartGuestAsync(HttpContext);
         if (showtimeId.HasValue) return RedirectToPage("/CustomerSeats", new { showtimeId });
         return chat ? RedirectToPage("/CustomerChat") : ReturnToPortal(movieId, date);
     }
@@ -185,9 +180,21 @@ public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, 
         return RedirectToPage("/CustomerPortal");
     }
 
-    private Task SignInAsync(Claim[] claims, string? cartId = null) =>
-        HttpContext.SignInAsync(Scheme, new ClaimsPrincipal(new ClaimsIdentity(
+    private Task SignInAsync(Claim[] claims, string? cartId = null) => SignInAsync(HttpContext, claims, cartId);
+
+    private static Task SignInAsync(HttpContext http, Claim[] claims, string? cartId = null) =>
+        http.SignInAsync(Scheme, new ClaimsPrincipal(new ClaimsIdentity(
             [.. claims, new Claim(CartClaim, cartId ?? Guid.NewGuid().ToString("N"))], Scheme)));
+
+    /// <summary>Bắt đầu phiên khách vãng lai nếu chưa có phiên (dùng chung cho nút "Tiếp tục với tư cách khách" và widget trợ lý).</summary>
+    internal static async Task StartGuestAsync(HttpContext http)
+    {
+        var customer = (await http.AuthenticateAsync(Scheme)).Principal;
+        if (customer is null)
+            await SignInAsync(http, [new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString("N")), new("customer_type", "guest")]);
+        else if (!customer.HasClaim(c => c.Type == CartClaim))
+            await SignInAsync(http, customer.Claims.ToArray());
+    }
 
     public sealed record Screening(int Id, int CinemaId, string CinemaName, string Address, string Room,
         DateTime Start, DateTime End, int AvailableSeats);

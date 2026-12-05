@@ -26,6 +26,14 @@ public sealed class LlmGateway(HttpClient http, IConfiguration config, ILogger<L
     public string ModelFor(AiFeature feature) =>
         FirstNonEmpty(config[$"Ai:{feature}:Model"], config["Ai:Model"], config["BookingChat:Model"]) ?? DefaultModel;
 
+    /// <summary>
+    /// Mức suy nghĩ tùy chọn theo tính năng (Ai:Chat:ThinkingLevel = minimal | low | medium | high) để giảm độ trễ với model Gemini 3.
+    /// Để trống thì dùng mặc định của model (Flash-Lite mặc định đã là minimal). Model 2.5 không hỗ trợ tham số này.
+    /// </summary>
+    public string? ThinkingLevel(AiFeature feature) =>
+        config[$"Ai:{feature}:ThinkingLevel"] is { Length: > 0 } level && level.ToLowerInvariant() is "minimal" or "low" or "medium" or "high"
+            ? level.ToLowerInvariant() : null;
+
     /// <summary>Gửi một yêu cầu generateContent và trả về JSON gốc của nhà cung cấp.</summary>
     public async Task<JsonDocument> GenerateAsync(AiFeature feature, object body, CancellationToken ct)
     {

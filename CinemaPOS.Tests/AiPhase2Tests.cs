@@ -81,6 +81,9 @@ public class AiPhase2Tests
         public void Call(string name, object args) => Responses.Enqueue(() => Ok(JsonSerializer.Serialize(new { candidates = new[] {
             new { finishReason = "STOP", content = new { role = "model", parts = new object[] {
                 new { functionCall = new { name, args } , thoughtSignature = "sig-" + name } } } } } })));
+        public void Reply(string text) => Responses.Enqueue(() => Ok(JsonSerializer.Serialize(new { candidates = new[] {
+            new { finishReason = "STOP", content = new { role = "model", parts = new object[] {
+                new { text = JsonSerializer.Serialize(new { reply = text }) } } } } } })));
         private static HttpResponseMessage Ok(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
@@ -108,13 +111,69 @@ public class AiPhase2Tests
         return (connection, db, Guid.NewGuid());
     }
 
-    private static BookingChatAgent Agent(AppDbContext db, HttpMessageHandler handler)
+    private static BookingChatAgent Agent(AppDbContext db, HttpMessageHandler handler, bool compose = false)
     {
         var config = Config();
         var rules = Options.Create(new PosRules());
         var booking = new BookingChatService(db, new SeatHoldService(db, rules, config), new PricingService(db, rules), new ProductService(db));
-        return new BookingChatAgent(new BookingChatPlanner(new LlmGateway(new HttpClient(handler), config)), booking, config);
+        var llm = new LlmGateway(new HttpClient(handler), config);
+        return new BookingChatAgent(new BookingChatPlanner(llm), booking, config,
+            composer: compose ? new BookingChatComposer(llm, config) : null);
     }
+
+    // Lời tư vấn trả lời đúng câu hỏi, đặt trước dữ liệu gốc; chỉ giữ khi mọi con số có trong kết quả công cụ (BR-15)
+    [Fact]
+    public async Task ChatLeadsWithASpecificGroundedAdviceAndFallsBackToToolResults()
+    {
+        var (connection, db, cart) = await ChatDbAsync();
+        await using var _ = db; using var __ = connection;
+        var show = await db.Showtimes.SingleAsync();
+        var time = (show.StartAt + SeedData.VnOffset).ToString("HH:mm");
+        var date = (show.StartAt + SeedData.VnOffset).ToString("yyyy-MM-dd");
+
+        var handler = new Scripted();
+        handler.Call("get_movie_info", new { title = "Biệt Đội" });
+        handler.Call("search_movies_and_showtimes", new { title = "Biệt Đội", date });
+        handler.Call("finish", new { });
+        handler.Reply($"Biệt Đội Ngân Hà hợp với bạn nếu mê khoa học viễn tưởng: khán giả khen kỹ xảo đẹp, chỉ chê hơi dài. " +
+            $"Hôm nay còn suất #{show.Id} lúc {time} với 4 ghế trống. Bạn muốn giữ mấy ghế?");
+        var reply = await Agent(db, handler, compose: true).RunAsync(cart, [], "Biệt Đội có hay không, hôm nay chiếu mấy giờ?",
+            DateTime.UtcNow.AddMinutes(15), null, default);
+        Assert.StartsWith("Biệt Đội Ngân Hà hợp với bạn", reply!.Answer);
+        Assert.Contains("ghế trống", reply.Answer);                                   // dữ liệu gốc vẫn hiển thị
+        Assert.DoesNotContain("Bạn chọn suất nào để xem giá", reply.Answer);          // câu hỏi khuôn mẫu nhường cho lời tư vấn
+        Assert.Equal(4, reply.LlmCalls);
+        var composeBody = JsonDocument.Parse(handler.Bodies[3]).RootElement;
+        Assert.False(composeBody.TryGetProperty("tools", out var __1));
+        Assert.Contains("Phi hành đoàn", composeBody.GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString());
+
+        // Lời tư vấn bịa giá → bỏ, chỉ trả kết quả công cụ
+        handler = new Scripted();
+        handler.Call("search_movies_and_showtimes", new { title = "Biệt Đội", date });
+        handler.Call("finish", new { });
+        handler.Reply("Suất này giá chỉ 75.000 ₫, bạn đặt ngay nhé?");
+        reply = await Agent(db, handler, compose: true).RunAsync(cart, [], "Còn suất Biệt Đội không?", DateTime.UtcNow.AddMinutes(15), null, default);
+        Assert.StartsWith("#" + show.Id, reply!.Answer);
+        Assert.DoesNotContain("75.000", reply.Answer);
+        Assert.EndsWith("?", reply.Answer);
+
+        // LLM lỗi ở bước soạn → vẫn trả kết quả công cụ
+        handler = new Scripted();
+        handler.Call("search_movies_and_showtimes", new { title = "Biệt Đội", date });
+        handler.Call("finish", new { });
+        handler.Responses.Enqueue(() => new HttpResponseMessage(HttpStatusCode.BadRequest));
+        reply = await Agent(db, handler, compose: true).RunAsync(cart, [], "Còn suất Biệt Đội không?", DateTime.UtcNow.AddMinutes(15), null, default);
+        Assert.StartsWith("#" + show.Id, reply!.Answer);
+    }
+
+    [Theory]
+    [InlineData("Suất #12 lúc 20:30 còn 40 ghế, giá 95.000 ₫.", true)]
+    [InlineData("Cả 2 phim đều hợp đi cùng con.", true)]
+    [InlineData("Suất 21:15 còn chỗ.", false)]                      // giờ không có trong kết quả
+    [InlineData("Giá vé chỉ 120.000 ₫.", false)]                    // giá bịa
+    [InlineData("Mình đã thanh toán xong cho bạn.", false)]          // BR-16
+    public void ComposedAdviceMayOnlyUseNumbersFromToolResults(string reply, bool ok) =>
+        Assert.Equal(ok, BookingChatComposer.IsGrounded(reply, ["#12 · Biệt Đội (T13) · 20:30 05/12 · P1 · 40 ghế trống", "ADULT · STANDARD 95.000 ₫"]));
 
     [Fact]
     public async Task ChatChainsReadOnlyToolsAndSendsResultsBackToTheModel()
@@ -253,6 +312,11 @@ public class AiPhase2Tests
             [["2026-12-01 00:00", "12000000.00"], ["2026-11-01 00:00", "10000000.00"]]);
         Assert.Equal("12/2026 so với 11/2026: tăng 2.000.000 (20%).", change);
         Assert.Null(TextToSqlService.DescribeChange(["ProductName", "SUM_QuantitySold"], [["A", "1"], ["B", "2"]]));
+        var highlights = TextToSqlService.DescribeHighlights(["ProductName", "SUM_QuantitySold"], [["Combo Solo", "30"], ["Combo Couple", "50"], ["Nước", "20"]]);
+        Assert.Equal("Tổng 100. Cao nhất: Combo Couple với 50 (50% tổng). Hơn Combo Solo (30) 20. Thấp nhất: Nước với 20.", highlights);
+        Assert.StartsWith("Từ 2026-10-01 đến 2026-12-01: tăng 50 (50%).", TextToSqlService.DescribeHighlights(["BusinessMonth", "SUM_NetRevenue"],
+            [["2026-11-01", "120"], ["2026-10-01", "100"], ["2026-12-01", "150"]]));
+        Assert.Null(TextToSqlService.DescribeHighlights(["ProductName", "X"], [["A", "1"]]));
         // Câu diễn giải được phép dùng số chênh lệch do Backend tính
         List<List<string?>> rows = [["2026-11-01 00:00", "10000000.00"], ["2026-12-01 00:00", "12000000.00"], [change]];
         Assert.True(TextToSqlService.IsGrounded("Doanh thu bắp nước tháng 12 tăng 2.000.000 ₫, tương đương 20%.", rows));

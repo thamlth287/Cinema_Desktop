@@ -13,6 +13,12 @@
                     </TextBox.InputBindings>
                 </TextBox>
             </DockPanel>
+            <DockPanel Margin="0,4,0,0">
+                <Button DockPanel.Dock="Right" Command="{Binding NewTopicCommand}" Content="Chủ đề mới" Padding="8,1"/>
+                <CheckBox IsChecked="{Binding FollowUp}" VerticalAlignment="Center"
+                          Content="Hỏi tiếp câu trước (vd. “còn tháng trước thì sao?”, “theo từng phim”)"/>
+            </DockPanel>
+            <TextBlock Text="{Binding ContextHint}" Foreground="Gray" FontStyle="Italic" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
             <TextBlock Text="Câu hỏi mẫu:" Margin="0,6,0,2" Foreground="Gray"/>
             <ItemsControl ItemsSource="{Binding Samples}">
                 <ItemsControl.ItemsPanel>
@@ -28,6 +34,20 @@
             </ItemsControl>
             <ProgressBar IsIndeterminate="True" Height="4" Margin="0,6,0,0" Visibility="{Binding IsBusy, Converter={StaticResource Visible}}"/>
             <TextBlock Text="{Binding Answer}" TextWrapping="Wrap" Margin="0,8" FontWeight="SemiBold"/>
+            <ItemsControl ItemsSource="{Binding Suggestions}" Margin="0,0,0,6">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Margin="0,0,6,4" Padding="8,2" ToolTip="AI gợi ý câu hỏi tiếp theo"
+                                Command="{Binding DataContext.UseSuggestionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                CommandParameter="{Binding}">
+                            <TextBlock><Run Text="↳ "/><Run Text="{Binding Mode=OneWay}"/></TextBlock>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
             <DataGrid ItemsSource="{Binding Table}" IsReadOnly="True" AutoGenerateColumns="True" MaxHeight="300" CanUserAddRows="False"
                       AutoGeneratingColumn="OnAutoGeneratingColumn"/>
             <TextBlock Text="{Binding ChartTitle}" Margin="0,10,0,4" Foreground="Gray"/>

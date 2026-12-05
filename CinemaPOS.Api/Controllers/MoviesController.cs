@@ -1,4 +1,5 @@
 using CinemaPOS.Api.Data;
+using CinemaPOS.Api.Services;
 using CinemaPOS.Shared.Dtos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -9,7 +10,7 @@ namespace CinemaPOS.Api.Controllers;
 [ApiController]
 [Route("api/movies")]
 [Authorize]
-public class MoviesController(AppDbContext db) : ControllerBase
+public class MoviesController(AppDbContext db, TrailerStorage storage) : ControllerBase
 {
     [AllowAnonymous]
     [HttpGet("{id:int}/trailer", Name = "MovieTrailer")]
@@ -21,7 +22,7 @@ public class MoviesController(AppDbContext db) : ControllerBase
             || !name.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase))
             return NotFound();
 
-        var path = Path.Combine(AppContext.BaseDirectory, "Trailer", name);
+        var path = Path.Combine(storage.DirectoryPath, name);
         return System.IO.File.Exists(path)
             ? PhysicalFile(path, "video/mp4", enableRangeProcessing: true)
             : NotFound();

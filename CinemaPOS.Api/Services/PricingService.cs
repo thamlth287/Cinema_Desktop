@@ -15,6 +15,9 @@ public class PricingService(AppDbContext db, IOptions<PosRules> rules)
         return d is DayOfWeek.Saturday or DayOfWeek.Sunday ? DayTypes.Weekend : DayTypes.Weekday;
     }
 
+    /// <summary>Phụ thu mỗi ghế theo định dạng phim (cấu hình Pos:FormatSurcharge).</summary>
+    public IReadOnlyDictionary<string, decimal> FormatSurcharges() => rules.Value.FormatSurcharge;
+
     public async Task<PriceListDto?> GetPriceListAsync(int cinemaId, int showtimeId)
     {
         var st = await db.Showtimes.Include(s => s.Movie)

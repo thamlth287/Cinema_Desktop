@@ -106,13 +106,21 @@ builder.Services.AddScoped<MemberAccountService>();
 builder.Services.AddHttpClient<LlmGateway>(client => client.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddScoped<BookingChatPlanner>();
 builder.Services.AddScoped<BookingChatService>();
+builder.Services.AddScoped<BookingChatComposer>();
 builder.Services.AddScoped<BookingChatAgent>();
+builder.Services.AddScoped<ChatConversationService>();
 builder.Services.AddSingleton<ChatLlmBudget>();
 builder.Services.AddScoped<TextToSqlService>();
 builder.Services.AddScoped<ReviewService>();
 builder.Services.AddSingleton<ReviewModerationQueue>();
 builder.Services.AddHostedService<ReleaseExpiredHoldsJob>();
 builder.Services.AddHostedService<PendingReviewModerationJob>();
+builder.Services.AddSingleton(TrailerStorage.FromContentRoot(builder.Environment.ContentRootPath));
+builder.Services.AddSingleton(sp => new PosterGenerator(
+    Path.Combine(builder.Environment.ContentRootPath, "wwwroot", "customer", "posters"),
+    builder.Configuration["Trailers:FfmpegPath"] is { Length: > 0 } ffmpeg ? ffmpeg : "ffmpeg",
+    sp.GetRequiredService<ILogger<PosterGenerator>>()));
+builder.Services.AddHostedService<TrailerSyncJob>();
 
 var app = builder.Build();
 

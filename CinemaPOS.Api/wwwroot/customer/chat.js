@@ -24,6 +24,16 @@
         return { steps, live };
     }
 
+    // Nút chọn nhanh: điền câu hỏi vào ô chat rồi gửi qua luồng stream như khách tự gõ
+    document.querySelectorAll('form.chips').forEach(chips => chips.addEventListener('submit', event => {
+        const value = event.submitter && event.submitter.value;
+        if (!value || button.disabled) return;
+        event.preventDefault();
+        input.value = value;
+        chips.querySelectorAll('button').forEach(b => b.disabled = true);
+        if (form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new Event('submit', { cancelable: true }));
+    }));
+
     form.addEventListener('submit', async event => {
         const question = input.value.trim();
         if (!question) return;

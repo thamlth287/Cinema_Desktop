@@ -195,8 +195,12 @@ public class AiImprovementTests
         var call = await planner.PlanAsync([], "Đặt vé", default, "Đang giữ suất #7, ghế E5, E6.");
         Assert.Equal("clarify", call!.Name);
         Assert.Equal("Bạn đi mấy người?", call.Args.Question);
-        var instruction = JsonDocument.Parse(handler.Requests[0].Body).RootElement
-            .GetProperty("systemInstruction").GetProperty("parts")[0].GetProperty("text").GetString();
-        Assert.Contains("Đang giữ suất #7", instruction);
+        var request = JsonDocument.Parse(handler.Requests[0].Body).RootElement;
+        var instruction = request.GetProperty("systemInstruction").GetProperty("parts")[0].GetProperty("text").GetString();
+        // Trạng thái đi cùng tin nhắn mới nhất; phần prompt cố định không đổi giữa các lượt để Gemini cache được
+        Assert.DoesNotContain("Đang giữ suất #7", instruction);
+        var latest = request.GetProperty("contents")[0].GetProperty("parts");
+        Assert.Contains("Đang giữ suất #7", latest[0].GetProperty("text").GetString());
+        Assert.Equal("Đặt vé", latest[1].GetProperty("text").GetString());
     }
 }
