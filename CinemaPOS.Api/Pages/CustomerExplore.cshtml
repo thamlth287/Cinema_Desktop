@@ -1,10 +1,20 @@
 @page "/khach/xem/{section}"
 @model CinemaPOS.Api.Pages.CustomerExploreModel
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Host
 @using CinemaPOS.Api.Data
 @using CinemaPOS.Api.Entities
 @addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
 @{
+    var nowUtc = DateTime.UtcNow;
     var title = Model.Section switch { "lich" => "Lịch chiếu", "bap" => "Bắp & nước", _ => "Vé của tôi" };
+    var popcornPhoto = "https://raw.githubusercontent.com/bnigar660-dev/popcorn/main/public/assets/img/product/caramel.webp";
+    var drinkPhoto = "https://raw.githubusercontent.com/aaxxeellii/lumen-cinema/main/static/img/snacks/soda.jpg";
+    string? Poster(string? trailer)
+    {
+        if (string.IsNullOrWhiteSpace(trailer)) return null;
+        var path = "customer/posters/" + System.IO.Path.GetFileNameWithoutExtension(trailer) + ".jpg";
+        return Host.WebRootFileProvider.GetFileInfo(path).Exists ? Url.Content("~/" + path) : null;
+    }
 }
 <!doctype html>
 <html lang="vi">
@@ -14,9 +24,9 @@
     <title>@title · CinemaHub</title>
     <link rel="stylesheet" href="~/customer/portal.css" asp-append-version="true">
 </head>
-<body>
+<body class="customer-portal customer-inner">
 <header><div class="shell topbar"><a class="brand" asp-page="/CustomerPortal">Cinema<span>Hub</span></a><partial name="_CustomerNav" /></div></header>
-<main class="shell">
+<main class="shell explore-page">
     <h1>@title</h1>
     @if (Model.Section == "lich")
     {
@@ -25,21 +35,54 @@
             <div><label for="date">Ngày chiếu</label><input required id="date" type="date" name="date" value="@Model.Day.ToString("yyyy-MM-dd")"></div>
             <button class="button primary">Xem suất chiếu</button>
         </form>
-        <p class="local-time">Giờ Việt Nam (UTC+7)</p>
+        <p class="local-time">Giờ Việt Nam (UTC+7) · Số ghế trống tại thời điểm tải trang.</p>
         @if (Model.Shows.Count == 0) { <p>Chưa có suất chiếu vào ngày này.</p> }
         @foreach (var movie in Model.Shows.GroupBy(s => s.MovieId))
         {
-            <article class="panel cinema"><h2><a asp-page="/CustomerPortal" asp-route-movieId="@movie.Key" asp-route-date="@Model.Day.ToString("yyyy-MM-dd")">@movie.First().Movie</a></h2>
+            <article class="panel cinema schedule-movie">
+                <a class="schedule-poster" asp-page="/CustomerPortal" asp-route-movieId="@movie.Key" asp-route-date="@Model.Day.ToString("yyyy-MM-dd")" aria-label="Chi tiết @movie.First().Movie">
+                    @if (Poster(movie.First().TrailerFileName) is string poster)
+                    {
+                        <img src="@poster" alt="" loading="lazy">
+                    }
+                    else { <span>Ảnh đang cập nhật</span> }
+                </a>
+                <div class="schedule-content">
+                <h2><a asp-page="/CustomerPortal" asp-route-movieId="@movie.Key" asp-route-date="@Model.Day.ToString("yyyy-MM-dd")">@movie.First().Movie</a></h2>
+                <p>@movie.First().Format</p>
                 <ul class="times">
                 @foreach (var show in movie)
                 {
-                    <li><strong>@show.Start.Add(SeedData.VnOffset).ToString("HH:mm")</strong><span>@show.Cinema · @show.Room</span>
-                    @if (show.Start <= DateTime.UtcNow) { <span>Đã bắt đầu</span> }
-                    else if (Model.HasSession) { <a class="button" asp-page="/CustomerSeats" asp-route-showtimeId="@show.Id">Chọn ghế</a> }
-                    else { <form method="post" asp-page="/CustomerPortal" asp-page-handler="Guest"><button class="button" name="showtimeId" value="@show.Id">Chọn ghế</button></form> }
+                    var closed = show.Start <= nowUtc;
+                    <li class="@(closed ? "show-closed" : null)">
+                        <strong>@show.Start.Add(SeedData.VnOffset).ToString("HH:mm")</strong>
+                        <span>@show.Cinema · @show.Room</span>
+                        @if (closed)
+                        {
+                            <span>Đã bắt đầu hoặc kết thúc</span>
+                            <button class="button" type="button" disabled>Đã đóng đặt vé</button>
+                        }
+                        else if (show.AvailableSeats <= 0)
+                        {
+                            <span class="seat-availability sold-out">Hết vé</span>
+                            <button class="button" type="button" disabled>Hết vé</button>
+                        }
+                        else
+                        {
+                            <span class="seat-availability @(show.AvailableSeats <= 10 ? "low-stock" : null)">@(show.AvailableSeats <= 10 ? $"Chỉ còn {show.AvailableSeats} vé trống" : $"Còn {show.AvailableSeats} vé trống")</span>
+                            @if (Model.HasSession)
+                            {
+                                <a class="button primary" asp-page="/CustomerSeats" asp-route-showtimeId="@show.Id">Đặt vé</a>
+                            }
+                            else
+                            {
+                                <form method="post" asp-page="/CustomerPortal" asp-page-handler="Guest"><button class="button primary" name="showtimeId" value="@show.Id">Đặt vé</button></form>
+                            }
+                        }
                     </li>
                 }
                 </ul>
+                </div>
             </article>
         }
     }
@@ -54,10 +97,30 @@
         @if (Model.Combos.Count == 0) { <p>Chưa có combo tại rạp này.</p> }
         <form id="combo-picker" data-cinema="@Model.CinemaId" method="get" asp-page="/CustomerExplore" asp-route-section="lich">
         <input type="hidden" name="cinemaId" value="@Model.CinemaId">
-        <ul class="movies">
+        <ul class="movies explore-combos">
         @foreach (var combo in Model.Combos)
         {
-            <li class="panel"><h2>@combo.Name</h2><p>@combo.ComboDescription</p><strong>@combo.Price.ToString("N0") ₫</strong><p>@(combo.Available > 0 ? $"Còn {combo.Available}" : "Hết hàng")</p>
+            <li class="panel explore-combo-card">
+                @{
+                    var artType = combo.Code switch { "COMBO-SOLO" => "solo", "COMBO-COUPLE" => "couple", "COMBO-FAMILY" => "family", _ => "generic" };
+                    var artLabel = artType switch { "solo" => "Solo", "couple" => "Couple", "family" => "Gia đình", _ => "Snack bar" };
+                    var cups = artType == "family" ? 3 : artType == "couple" ? 2 : 1;
+                    var buckets = artType == "family" ? 2 : 1;
+                }
+                <div class="snack-art explore-combo-art @artType" role="img" aria-label="Ảnh minh họa bắp và nước cho @combo.Name">
+                    <span class="combo-art-caption">@artLabel</span>
+                    <span class="snack-image-group" aria-hidden="true">
+                        @for (var j = 0; j < buckets; j++)
+                        {
+                            <img class="snack-popcorn" src="@popcornPhoto" alt="" loading="lazy" decoding="async">
+                        }
+                        @for (var j = 0; j < cups; j++)
+                        {
+                            <img class="snack-drink" src="@drinkPhoto" alt="" loading="lazy" decoding="async">
+                        }
+                    </span>
+                </div>
+                <h2>@combo.Name</h2><p>@combo.ComboDescription</p><strong>@combo.Price.ToString("N0") ₫</strong><p>@(combo.Available > 0 ? $"Còn {combo.Available}" : "Hết hàng")</p>
                 @if (combo.Available > 0)
                 {
                     <label hidden data-combo-control>Số lượng @combo.Name
@@ -67,6 +130,7 @@
             </li>
         }
         </ul>
+        <p class="snack-note">Hình ảnh minh họa. Thành phần, giá và tồn kho theo thông tin từng combo bên trên.</p>
         <button class="button primary">Chọn suất chiếu</button>
         </form>
         <script defer src="~/customer/combos.js" asp-append-version="true"></script>

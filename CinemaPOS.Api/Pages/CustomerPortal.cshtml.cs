@@ -75,6 +75,7 @@ public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, 
             CanReview = await reviews.WatchedAtAsync(Movie.Id, memberId) != null
                 && !await db.MovieReviews.AnyAsync(r => r.MovieId == Movie.Id && r.MemberId == memberId);
 
+        var availabilityNow = DateTime.UtcNow;
         var startUtc = SelectedDate.ToDateTime(TimeOnly.MinValue) - SeedData.VnOffset;
         var endUtc = startUtc.AddDays(1);
         Screenings = await (
@@ -84,7 +85,10 @@ public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, 
                 && show.StartAt >= startUtc && show.StartAt < endUtc
             orderby cinema.Name, show.StartAt, show.Room.Name
             select new Screening(show.Id, cinema.Id, cinema.Name, cinema.Address, show.Room.Name,
-                show.StartAt + SeedData.VnOffset, show.EndAt + SeedData.VnOffset))
+                show.StartAt + SeedData.VnOffset, show.EndAt + SeedData.VnOffset,
+                show.Room.Seats.Count(seat => !seat.IsBlocked
+                    && !db.TicketSeats.Any(t => t.ShowtimeId == show.Id && t.SeatId == seat.Id && t.IsActive)
+                    && !db.SeatHolds.Any(h => h.ShowtimeId == show.Id && h.SeatId == seat.Id && h.ExpiresAtUtc > availabilityNow))))
             .ToListAsync(HttpContext.RequestAborted);
         return Page();
     }
@@ -183,8 +187,8 @@ public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, 
 
     private Task SignInAsync(Claim[] claims, string? cartId = null) =>
         HttpContext.SignInAsync(Scheme, new ClaimsPrincipal(new ClaimsIdentity(
-            [..claims, new Claim(CartClaim, cartId ?? Guid.NewGuid().ToString("N"))], Scheme)));
+            [.. claims, new Claim(CartClaim, cartId ?? Guid.NewGuid().ToString("N"))], Scheme)));
 
     public sealed record Screening(int Id, int CinemaId, string CinemaName, string Address, string Room,
-        DateTime Start, DateTime End);
+        DateTime Start, DateTime End, int AvailableSeats);
 }

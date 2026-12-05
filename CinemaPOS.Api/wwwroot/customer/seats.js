@@ -2,7 +2,46 @@ const form = document.querySelector("#seat-map");
 const panel = form.querySelector("fieldset");
 const message = document.querySelector("#seat-message");
 const expiry = document.querySelector("#hold-expiry");
-const cart = document.querySelector("#seat-cart");
+const comboForm = document.querySelector("#combo-cart");
+const checkout = document.querySelector("#bill-checkout");
+const billLines = document.querySelector("#bill-lines");
+const billEmpty = document.querySelector("#bill-empty");
+const billError = document.querySelector("#bill-error");
+const billTotal = document.querySelector("#bill-total");
+const money = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
+const formatMoney = value => money.format(value) + " ₫";
+function setCheckoutEnabled(enabled) {
+    checkout.disabled = !enabled;
+}
+comboForm.addEventListener("submit", event => {
+    if (checkout.disabled || panel.disabled) event.preventDefault();
+});
+
+function renderBill(state) {
+    const rows = state.bill ?? [];
+    const items = rows.map(line => {
+        const li = document.createElement("li");
+        const info = document.createElement("span");
+        const seats = document.createElement("strong");
+        const name = document.createElement("small");
+        const price = document.createElement("strong");
+        seats.textContent = line.seats;
+        name.textContent = line.name;
+        price.textContent = formatMoney(line.price);
+        info.append(seats, name);
+        li.append(info, price);
+        return li;
+    });
+    billLines.replaceChildren(...items);
+    billEmpty.hidden = rows.length > 0 || !!state.billError;
+    billError.hidden = !state.billError;
+    billError.textContent = state.billError ?? "";
+    billTotal.textContent = state.billError ? "—" : formatMoney(state.ticketTotal ?? 0);
+    comboForm.dataset.ticketTotal = state.ticketTotal ?? 0;
+    comboForm.dataset.ticketInvalid = state.billError ? "yes" : "no";
+    comboForm.dispatchEvent(new Event("ticket-total-changed"));
+    setCheckoutEnabled(!!state.canCheckout);
+}
 const buttons = new Map(Array.from(panel.querySelectorAll(".seat"), button => [Number(button.value), button]));
 let generation = 0;
 let refreshing = false;
@@ -28,6 +67,7 @@ async function update(button) {
     for (const seat of state.seats) {
         const control = buttons.get(seat.id);
         const mine = seat.status === "HeldByMe";
+        if (!control) continue;
         control.dataset.status = seat.status;
         control.disabled = !state.canHold || (!mine && seat.status !== "Available");
         control.setAttribute("aria-pressed", String(mine));
@@ -37,7 +77,8 @@ async function update(button) {
     }
     expiry.hidden = !state.expires;
     expiry.querySelector("strong").textContent = state.expires ?? "";
-    cart.hidden = !state.canHold || !state.expires;
+    renderBill(state);
+    document.querySelector(".seat-combos").hidden = !state.canHold;
     document.querySelector("#show-started").hidden = state.canHold;
     if (state.message) message.textContent = state.message;
     else if (message.textContent === reconnecting) message.textContent = "";
@@ -48,7 +89,7 @@ form.addEventListener("submit", async event => {
     if (!event.submitter || panel.disabled) return;
     generation++;
     panel.disabled = true;
-    cart.hidden = true;
+    setCheckoutEnabled(false);
     message.textContent = "Đang cập nhật ghế…";
     try {
         await update(event.submitter);
@@ -66,7 +107,10 @@ async function refresh() {
     try {
         await update();
     } catch {
-        if (version === generation) message.textContent = reconnecting;
+        if (version === generation) {
+            message.textContent = reconnecting;
+            setCheckoutEnabled(false);
+        }
     } finally {
         refreshing = false;
     }

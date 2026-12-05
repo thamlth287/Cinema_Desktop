@@ -5,6 +5,10 @@
 @{
     var map = Model.Map;
     var date = map.StartAtLocal.ToString("yyyy-MM-dd");
+    var culture = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    var invariant = System.Globalization.CultureInfo.InvariantCulture;
+    var popcornPhoto = "https://raw.githubusercontent.com/bnigar660-dev/popcorn/main/public/assets/img/product/caramel.webp";
+    var drinkPhoto = "https://raw.githubusercontent.com/aaxxeellii/lumen-cinema/main/static/img/snacks/soda.jpg";
 }
 <!doctype html>
 <html lang="vi">
@@ -13,51 +17,144 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Chọn ghế · @map.MovieTitle</title>
     <link rel="stylesheet" href="~/customer/portal.css" asp-append-version="true">
+    <script defer src="~/customer/combos.js" asp-append-version="true"></script>
     <script defer src="~/customer/seats.js" asp-append-version="true"></script>
 </head>
-<body>
-<header><div class="shell topbar"><a class="brand" asp-page="/CustomerPortal">Cinema<span>Hub</span></a><partial name="_CustomerNav" /></div></header>
-<main class="shell">
-    <a class="back" asp-page="/CustomerPortal" asp-route-movieId="@Model.MovieId" asp-route-date="@date">← Lịch chiếu</a>
-    <h1>Chọn ghế</h1>
-    <p>@map.MovieTitle · @map.Format · @map.RoomName · @map.StartAtLocal.ToString("HH:mm dd/MM/yyyy")</p>
-    <p id="seat-message" role="status">@(Model.Notice ?? Model.Confirmation)</p>
-    <p id="hold-expiry" hidden="@(map.MyHoldExpiresAtUtc is null)">Hạn giữ gần nhất <strong>@(map.MyHoldExpiresAtUtc?.Add(CinemaPOS.Api.Data.SeedData.VnOffset).ToString("HH:mm:ss"))</strong> (giờ Việt Nam)</p>
-    <p id="show-started" hidden="@Model.CanHold">Suất chiếu đã bắt đầu.</p>
-    <form method="post" id="seat-map" asp-page="/CustomerSeats" asp-route-showtimeId="@map.ShowtimeId"
-          data-state="@Url.Page("/CustomerSeats", "State", new { showtimeId = map.ShowtimeId })"
-          data-hold="@Url.Page("/CustomerSeats", "Hold", new { showtimeId = map.ShowtimeId })"
-          data-release="@Url.Page("/CustomerSeats", "Release", new { showtimeId = map.ShowtimeId })">
-        <fieldset class="panel seat-panel">
-            <legend>Sơ đồ ghế</legend>
-            <ul class="seat-legend" aria-label="Chú thích trạng thái ghế">
-                <li><i data-status="Sold" aria-hidden="true"></i>Đã đặt</li>
-                <li><i data-status="Held" aria-hidden="true"></i>Đang giữ ghế (khách khác)</li>
-                <li><i data-status="HeldByMe" aria-hidden="true"></i>Bạn đang giữ</li>
-            </ul>
-            <p class="screen">Màn hình</p>
-            @foreach (var row in map.Seats.GroupBy(s => s.Row))
-            {
-                <div class="seat-row">
-                    @foreach (var seat in row)
+<body class="customer-portal customer-inner">
+    <header><div class="shell topbar"><a class="brand" asp-page="/CustomerPortal">Cinema<span>Hub</span></a><partial name="_CustomerNav" /></div></header>
+    <main class="shell seat-page">
+        <a class="back" asp-page="/CustomerPortal" asp-route-movieId="@Model.MovieId" asp-route-date="@date">← Lịch chiếu</a>
+        <h1>Chọn ghế</h1>
+        <p>@map.MovieTitle · @map.Format · @map.RoomName · @map.StartAtLocal.ToString("HH:mm dd/MM/yyyy")</p>
+        <p id="seat-message" role="status">@(Model.Notice ?? Model.Confirmation)</p>
+        <p id="hold-expiry" hidden="@(map.MyHoldExpiresAtUtc is null)">Hạn giữ gần nhất <strong>@(map.MyHoldExpiresAtUtc?.Add(CinemaPOS.Api.Data.SeedData.VnOffset).ToString("HH:mm:ss"))</strong> (giờ Việt Nam)</p>
+        <p id="show-started" hidden="@Model.CanHold">Suất chiếu đã bắt đầu.</p>
+        <div class="seat-booking-layout">
+            <div class="seat-booking-main">
+                <form method="post" id="seat-map" asp-page="/CustomerSeats" asp-route-showtimeId="@map.ShowtimeId"
+                      data-state="@Url.Page("/CustomerSeats", "State", new { showtimeId = map.ShowtimeId })"
+                      data-hold="@Url.Page("/CustomerSeats", "Hold", new { showtimeId = map.ShowtimeId })"
+                      data-release="@Url.Page("/CustomerSeats", "Release", new { showtimeId = map.ShowtimeId })">
+                    <fieldset class="panel seat-panel">
+                        <legend>Sơ đồ ghế</legend>
+                        <ul class="seat-legend" aria-label="Chú thích trạng thái ghế">
+                            <li><i data-status="Available" aria-hidden="true"></i>Ghế trống</li>
+                            <li><i data-status="Sold" aria-hidden="true"></i>Đã đặt / không khả dụng</li>
+                            <li><i data-status="Held" aria-hidden="true"></i>Đang giữ ghế (khách khác)</li>
+                            <li><i data-status="HeldByMe" aria-hidden="true"></i>Bạn đang chọn</li>
+                        </ul>
+                        <p class="screen">Màn hình</p>
+                        <div class="seat-grid" role="region" aria-label="Các hàng ghế" tabindex="0">
+                            @foreach (var row in map.Seats.GroupBy(s => s.Row))
+                            {
+                                <div class="seat-row">
+                                    @foreach (var seat in row)
+                                    {
+                                        var mine = seat.Status == SeatStatus.HeldByMe;
+                                        <button class="seat" type="submit" name="seatIds" value="@seat.Id" data-status="@seat.Status"
+                                                asp-page="/CustomerSeats" asp-route-showtimeId="@map.ShowtimeId" asp-page-handler="@(mine ? "Release" : "Hold")"
+                                                disabled="@(!Model.CanHold || (!mine && seat.Status != SeatStatus.Available))"
+                                                aria-pressed="@(mine ? "true" : "false")" aria-label="@Model.SeatLabel(seat)"
+                                                title="@Model.SeatLabel(seat)">
+                                            @seat.Row@seat.Number
+                                        </button>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </fieldset>
+                    <p class="seat-help">Bấm ghế trống để giữ ngay. Bấm lại ghế đỏ đen bạn đang chọn để bỏ giữ. Với ghế đôi, thao tác áp dụng cho cả cặp.</p>
+                </form>
+                <form method="post" id="combo-cart" asp-page="/CustomerCheckout" asp-page-handler="Review" asp-route-showtimeId="@map.ShowtimeId"
+                      data-cinema="@Model.CinemaId" data-prefill="yes" data-ticket-total="@Model.TicketTotal.ToString(invariant)" data-ticket-invalid="@(Model.BillError is null ? "no" : "yes")">
+                    <section class="panel seat-combos" aria-labelledby="combo-heading" hidden="@(!Model.CanHold)">
+                        <h2 id="combo-heading">Thêm combo</h2>
+                        <p>Chọn bắp và nước theo sở thích (không bắt buộc).</p>
+                        @if (Model.Combos.Count == 0)
+                        {
+                            <p>Rạp chưa có combo đang bán.</p>
+                        }
+                        @foreach (var combo in Model.Combos)
+                        {
+                            var artType = combo.Code switch { "COMBO-SOLO" => "solo", "COMBO-COUPLE" => "couple", "COMBO-FAMILY" => "family", _ => "generic" };
+                            var cups = artType == "family" ? 3 : artType == "couple" ? 2 : 1;
+                            var buckets = artType == "family" ? 2 : 1;
+                            <div class="combo-row checkout-combo-row">
+                                <div class="snack-art checkout-combo-art @artType" aria-hidden="true">
+                                    <span class="snack-image-group">
+                                        @for (var j = 0; j < buckets; j++)
+                                        {
+                                            <img class="snack-popcorn" src="@popcornPhoto" alt="" loading="lazy">
+                                        }
+                                        @for (var j = 0; j < cups; j++)
+                                        {
+                                            <img class="snack-drink" src="@drinkPhoto" alt="" loading="lazy">
+                                        }
+                                    </span>
+                                </div>
+                                <div class="checkout-combo-info">
+                                    @if (combo.Available > 0)
+                                    {
+                                        <label for="qty-@combo.Id">@combo.Name</label>
+                                    }
+                                    else
+                                    {
+
+                                        <strong>@combo.Name</strong>
+                                    }
+                                    <span>@combo.ComboDescription</span>
+                                    <strong class="checkout-combo-price">@combo.Price.ToString("N0", culture) ₫</strong>
+                                </div>
+                                @if (combo.Available > 0)
+                                {
+                                    <div class="combo-stepper">
+                                        <button class="button combo-step" type="button" data-step="-1" aria-label="Giảm số lượng @combo.Name" disabled>−</button>
+                                        <input id="qty-@combo.Id" name="quantities[@combo.Id]" data-product="@combo.Id" data-price="@combo.Price.ToString(invariant)" type="number"
+                                               min="0" max="@Math.Min(combo.Available, 20)" step="1" value="0" required>
+                                        <button class="button combo-step" type="button" data-step="1" aria-label="Tăng số lượng @combo.Name" disabled>+</button>
+                                    </div>
+                                }
+                                else
+                                {
+
+                                    <span class="error">Hết hàng</span>
+                                }
+                            </div>
+                        }
+                    </section>
+                </form>
+            </div>
+            <aside class="panel seat-bill" aria-labelledby="bill-heading">
+                <h2 id="bill-heading">Hóa đơn tạm tính</h2>
+                <h3 class="bill-movie">@map.MovieTitle</h3>
+                <p>@map.Format · @map.RoomName<br>@map.StartAtLocal.ToString("HH:mm dd/MM/yyyy")</p>
+                <p id="bill-empty" hidden="@(Model.Bill.Count > 0 || Model.BillError is not null)">Chưa chọn ghế.</p>
+                <p id="bill-error" class="error" role="status" hidden="@(Model.BillError is null)">@Model.BillError</p>
+                <ul class="cart-lines bill-lines" id="bill-lines" aria-label="Vé đang giữ">
+                    @foreach (var line in Model.Bill)
                     {
-                        var mine = seat.Status == SeatStatus.HeldByMe;
-                        <button class="seat" type="submit" name="seatIds" value="@seat.Id" data-status="@seat.Status"
-                                asp-page="/CustomerSeats" asp-route-showtimeId="@map.ShowtimeId" asp-page-handler="@(mine ? "Release" : "Hold")"
-                                disabled="@(!Model.CanHold || (!mine && seat.Status != SeatStatus.Available))"
-                                aria-pressed="@(mine ? "true" : "false")" aria-label="@Model.SeatLabel(seat)"
-                                title="@Model.SeatLabel(seat)">@seat.Row@seat.Number</button>
+                        <li><span><strong>@line.Seats</strong><small>@line.Name</small></span><strong>@line.Price.ToString("N0", culture) ₫</strong></li>
                     }
+                </ul>
+                <div class="bill-divider"></div>
+                <div class="bill-summary"><span>Tiền vé</span><strong id="bill-total">@(Model.BillError is null ? Model.TicketTotal.ToString("N0", culture) + " ₫" : "—")</strong></div>
+                <div class="bill-summary"><span>Tiền combo</span><strong id="combo-subtotal">0 ₫</strong></div>
+                <ul id="bill-combos" class="cart-lines bill-combos" aria-label="Combo đang chọn"></ul>
+                <div class="bill-divider"></div>
+                <div class="bill-summary bill-grand-total"><span>Tạm tính</span><strong id="cart-estimate" aria-live="polite">@Model.TicketTotal.ToString("N0", culture) ₫</strong></div>
+                <div class="bill-payment">
+                    <label for="benefit">Mã ưu đãi (nếu có)</label>
+                    <input id="benefit" name="benefitCode" form="combo-cart" maxlength="64" placeholder="Nhập mã">
+                    <label for="method">Phương thức thanh toán mô phỏng</label>
+                    <select id="method" name="method" form="combo-cart">
+                        <option value="QR">Quét QR</option>
+                        <option value="Credit">Thẻ</option>
+                    </select>
                 </div>
-            }
-        </fieldset>
-        <p class="seat-help">Bấm ghế trống để giữ ngay. Bấm lại ghế màu vàng để bỏ giữ. Với ghế đôi, thao tác áp dụng cho cả cặp.</p>
-        <div class="actions">
-            <span id="seat-cart" hidden="@(!Model.CanHold || map.MyHoldExpiresAtUtc is null)">
-                <a class="button primary" asp-page="/CustomerCheckout" asp-route-showtimeId="@map.ShowtimeId">Xem giỏ hàng</a>
-            </span>
+                <p class="bill-note">Chưa áp dụng ưu đãi. Giá và tồn kho được kiểm tra lại khi xác nhận.</p>
+                <button id="bill-checkout" class="button primary" type="submit" form="combo-cart" disabled="@(!Model.CanCheckout)">Tiếp tục thanh toán</button>
+            </aside>
         </div>
-    </form>
-</main>
+    </main>
 </body>
 </html>

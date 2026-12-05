@@ -40,7 +40,11 @@ public sealed class CustomerExploreModel(AppDbContext db, ProductService product
                 var end = start.AddDays(1);
                 Shows = await db.Showtimes.Where(s => !s.Room.Cinema.IsDemo && (cinemaId == null || s.CinemaId == cinemaId) && s.StartAt >= start && s.StartAt < end)
                     .OrderBy(s => s.StartAt).ThenBy(s => s.Movie.Title)
-                    .Select(s => new Show(s.Id, s.MovieId, s.Movie.Title, s.Room.Cinema.Name, s.Room.Name, s.StartAt)).ToListAsync(ct);
+                    .Select(s => new Show(s.Id, s.MovieId, s.Movie.Title, s.Room.Cinema.Name, s.Room.Name, s.StartAt,
+                        s.Movie.TrailerFileName, s.Movie.Format,
+                        s.Room.Seats.Count(seat => !seat.IsBlocked
+                            && !db.TicketSeats.Any(t => t.ShowtimeId == s.Id && t.SeatId == seat.Id && t.IsActive)
+                            && !db.SeatHolds.Any(h => h.ShowtimeId == s.Id && h.SeatId == seat.Id && h.ExpiresAtUtc > now)))).ToListAsync(ct);
                 break;
             case "bap":
                 Cinemas = await db.Cinemas.AsNoTracking().Where(c => !c.IsDemo).OrderBy(c => c.Name).ToListAsync(ct);
@@ -69,6 +73,6 @@ public sealed class CustomerExploreModel(AppDbContext db, ProductService product
         return Page();
     }
 
-    public sealed record Show(int Id, int MovieId, string Movie, string Cinema, string Room, DateTime Start);
+    public sealed record Show(int Id, int MovieId, string Movie, string Cinema, string Room, DateTime Start, string? TrailerFileName, string Format, int AvailableSeats);
     public sealed record Booking(int OrderId, int ShowtimeId, string Code, DateTime Created, decimal Amount, string Status);
 }

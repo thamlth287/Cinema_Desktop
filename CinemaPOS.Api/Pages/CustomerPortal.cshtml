@@ -4,13 +4,24 @@
 @addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
 @{
     var movie = Model.Movie;
-    var featured = Model.Movies.Where(m => m.NextShow.HasValue).MinBy(m => m.NextShow);
+    var nowLocal = DateTime.UtcNow.Add(CinemaPOS.Api.Data.SeedData.VnOffset);
+    var featured = Model.Movies.Where(m => m.NextShow.HasValue)
+        .OrderBy(m => m.NextShow).ThenBy(m => m.Title).Take(5).ToList();
+    if (featured.Count == 0) featured = Model.Movies.OrderBy(m => m.Title).Take(5).ToList();
     string? Poster(string? trailer)
     {
         if (trailer is null) return null;
         var path = "customer/posters/" + System.IO.Path.GetFileNameWithoutExtension(trailer) + ".jpg";
         return Host.WebRootFileProvider.GetFileInfo(path).Exists ? Url.Content("~/" + path) : null;
     }
+    // Ảnh minh họa lấy từ HTML mẫu; giá và tồn kho xem ở trang Bắp & nước.
+    var popcornPhoto = "https://raw.githubusercontent.com/bnigar660-dev/popcorn/main/public/assets/img/product/caramel.webp";
+    var drinkPhoto = "https://raw.githubusercontent.com/aaxxeellii/lumen-cinema/main/static/img/snacks/soda.jpg";
+    var snackCombos = new[] {
+        (Name: "Combo Solo", Tag: "Một mình vẫn vui", Description: "1 bắp ngọt M · 1 Coca M", Style: "solo", Popcorn: 1, Drinks: 1),
+        (Name: "Combo Couple", Tag: "Hẹn hò tại rạp", Description: "1 bắp ngọt L · 2 Coca M", Style: "couple", Popcorn: 1, Drinks: 2),
+        (Name: "Combo Gia đình", Tag: "Chia sẻ niềm vui", Description: "2 bắp ngọt L · 3 Coca L · 1 snack", Style: "family", Popcorn: 2, Drinks: 3)
+    };
     var date = Model.SelectedDate.ToString("yyyy-MM-dd");
     var signedIn = Model.CustomerName is not null || Model.IsGuest;
     // movieId là tham số tùy chọn có ràng buộc int: truyền null làm Url.Page trả về rỗng ở trang chủ,
@@ -29,7 +40,7 @@
     <title>@(movie?.Title ?? "Danh sách phim") · CinemaHub</title>
     <link rel="stylesheet" href="~/customer/portal.css" asp-append-version="true">
 </head>
-<body>
+<body class="customer-portal">
 <a class="skip" href="#main">Đến nội dung chính</a>
 <header>
     <div class="shell topbar">
@@ -53,7 +64,7 @@
         </div>
     </div>
 </header>
-<main id="main" class="shell">
+<main id="main" class="shell @(movie is null ? "portal-home" : "portal-detail")">
     @if (Model.ShowLogin && Model.CustomerName is null)
     {
         <section class="panel login" id="dang-nhap" aria-labelledby="login-title">
@@ -93,66 +104,624 @@
         </section>
     }
 
-    <section class="hero">
-        @if (Poster(featured?.TrailerFileName) is string heroPoster)
-        {
-            <img class="hero-scene" alt="" src="@heroPoster">
-        }
-        @if (movie is not null)
-        {
-            <a class="back" href="@Url.Page("/CustomerPortal", new { movieId = "" })">← Tất cả phim</a>
-        }
-        <h1>@(movie?.Title ?? featured?.Title ?? "Chọn phim của bạn")</h1>
-        @if (movie is null)
-        {
-            @if (featured is not null)
-            {
-                <p>Suất sắp tới · @featured.NextShow!.Value.Add(CinemaPOS.Api.Data.SeedData.VnOffset).ToString("HH:mm dd/MM") · @featured.Format</p>
-                <a class="button primary" asp-page="/CustomerPortal" asp-route-movieId="@featured.Id" asp-route-date="@featured.NextShow.Value.Add(CinemaPOS.Api.Data.SeedData.VnOffset).ToString("yyyy-MM-dd")">Xem phim và đặt vé</a>
-            }
-        }
-        else
-        {
-            <div class="meta">
-                <span>@movie.Format</span><span>@movie.AgeRating</span><span>@movie.DurationMinutes phút</span>
+    @if (movie is null)
+    {
+        <h1 class="visually-hidden">CinemaHub · Khám phá phim</h1>
+        <section class="film-carousel" aria-label="Phim hot và combo ăn vặt" aria-roledescription="trình chiếu" data-film-carousel data-cinemahub-ui="galaxy-v7">
+                @for (var i = 0; i < featured.Count; i++)
+                {
+                    var item = featured[i];
+                    var next = item.NextShow?.Add(CinemaPOS.Api.Data.SeedData.VnOffset);
+                    <a class="film-slide" asp-page="/CustomerPortal" asp-route-movieId="@item.Id"
+                       asp-route-date="@(next?.ToString("yyyy-MM-dd"))" data-film-slide hidden="@(i != 0)">
+                        @if (Poster(item.TrailerFileName) is string heroPoster)
+                        {
+                            <img class="film-slide-image" src="@heroPoster" alt="" loading="@(i == 0 ? "eager" : "lazy")">
+                        }
+                        <span class="film-slide-copy">
+                            <span class="film-kicker">PHIM HOT</span>
+                            <span class="film-slide-title">@item.Title</span>
+                            @if (next.HasValue)
+                            {
+                                <span class="film-slide-date">Suất tiếp theo · @next.Value.ToString("HH:mm · dd/MM/yyyy")</span>
+                            }
+                        </span>
+                    </a>
+                }
+                <a class="film-slide snack-promo" href="#combo-an-vat" data-film-slide hidden="@(featured.Count > 0)">
+                    <div class="snack-promo-visual" aria-hidden="true">
+                        <img class="promo-popcorn" src="@popcornPhoto" alt="" decoding="async">
+                        <img class="promo-drink" src="@drinkPhoto" alt="" decoding="async">
+                    </div>
+                    <span class="snack-promo-copy">
+                        <span class="snack-kicker">CINEMAHUB · SNACK BAR</span>
+                        <span class="snack-promo-title">Phim hay.<br>Bắp giòn.<br>Vui trọn vị.</span>
+                        <span class="snack-promo-subtitle">Solo, Couple hay cả gia đình — chọn combo của bạn.</span>
+                        <span class="snack-promo-link">Khám phá combo <span aria-hidden="true">→</span></span>
+                    </span>
+                </a>
+                @if (featured.Count > 0)
+                {
+                    <button type="button" class="film-arrow film-prev" data-film-prev aria-label="Slide trước" hidden>‹</button>
+                    <button type="button" class="film-arrow film-next" data-film-next aria-label="Slide tiếp theo" hidden>›</button>
+                    <div class="film-carousel-controls" hidden>
+                        @for (var i = 0; i < featured.Count; i++)
+                        {
+                            <button type="button" class="film-dot" data-film-dot="@i" aria-label="Xem @featured[i].Title" aria-pressed="@(i == 0 ? "true" : "false")"></button>
+                        }
+                        <button type="button" class="film-dot" data-film-dot="@featured.Count" aria-label="Xem quảng cáo combo" aria-pressed="false"></button>
+                        <button type="button" class="film-pause" data-film-pause aria-label="Tạm dừng trình chiếu">Ⅱ</button>
+                    </div>
+                }
+        </section>
+    }
+    else
+    {
+        <article class="movie-detail">
+            <a class="back" asp-page="/CustomerPortal" asp-route-movieId="">← Tất cả phim</a>
+            <section class="movie-media" aria-label="Trailer @movie.Title">
+                @if (movie.HasTrailer)
+                {
+                    <video class="inline-trailer" controls playsinline preload="metadata"
+                           aria-label="Trailer @movie.Title" src="@Url.RouteUrl("MovieTrailer", new { id = movie.Id })">
+                        Trình duyệt không hỗ trợ phát video HTML5.
+                    </video>
+                    <p class="trailer-error error" role="alert" hidden>Không thể phát trailer. Vui lòng thử lại sau.</p>
+                }
+                else
+                {
+                    <div class="trailer-empty">Trailer đang được cập nhật.</div>
+                }
+            </section>
+            <h1>@movie.Title</h1>
+            <div class="detail-meta">
                 @if (!string.IsNullOrWhiteSpace(movie.Genre)) { <span>@movie.Genre</span> }
+                <span>@movie.DurationMinutes phút</span><span>@movie.AgeRating</span><span>@movie.Format</span>
             </div>
-            @if (movie.HasTrailer)
-            {
-                <button type="button" class="button" id="open-trailer">▶ Xem trailer</button>
-                <dialog id="trailer-dialog" aria-labelledby="trailer-title">
-                    <form method="dialog"><strong id="trailer-title">Trailer · @movie.Title</strong><button class="button" autofocus>Đóng</button></form>
-                    <video controls playsinline preload="none" aria-label="Trailer @movie.Title" src="@Url.RouteUrl("MovieTrailer", new { id = movie.Id })"></video>
-                    <p role="alert" hidden>Không thể phát trailer. Vui lòng thử lại sau.</p>
-                </dialog>
-                <script>
-                    const dialog = document.getElementById('trailer-dialog');
-                    const player = dialog.querySelector('video');
-                    document.getElementById('open-trailer').addEventListener('click', () => {
-                        dialog.showModal();
-                        player.play().catch(() => {});
-                    });
-                    player.addEventListener('error', () => dialog.querySelector('[role=alert]').hidden = false);
-                    dialog.addEventListener('close', () => player.pause());
-                </script>
-            }
-            @if (!string.IsNullOrWhiteSpace(movie.Description))
-            {
-                <p class="movie-description">@movie.Description</p>
-            }
-        }
+            <section class="synopsis" aria-labelledby="synopsis-title">
+                <h2 id="synopsis-title">Giới thiệu phim</h2>
+                <p class="movie-description">@(string.IsNullOrWhiteSpace(movie.Description) ? "Nội dung giới thiệu phim đang được cập nhật." : movie.Description)</p>
+            </section>
+            <a class="button primary book-movie" href="#schedule-title">@(Model.Screenings.Any(s => s.Start > nowLocal && s.AvailableSeats > 0) ? "Đặt vé" : "Xem lịch chiếu")</a>
+        </article>
+    }
+
         @if (!signedIn)
         {
-            <form method="post" asp-page-handler="Guest" asp-all-route-data="pageRoute">
-                <button class="button primary" type="submit">Tiếp tục với tư cách khách</button>
-                <button class="button" name="chat" value="true" type="submit">Trợ lý đặt vé</button>
+            <form class="portal-guest"
+                  id="assistant-guest-form"
+                  method="post"
+                  asp-page-handler="Guest"
+                  asp-all-route-data="pageRoute">
+
+                <button class="button primary" type="submit">
+                    Tiếp tục với tư cách khách
+                </button>
             </form>
         }
-        else
-        {
-            <a class="button primary" asp-page="/CustomerChat">Trợ lý đặt vé</a>
-        }
-    </section>
+
+        <!-- NÚT MỞ CHATBOT -->
+
+        <button type="button"
+                id="assistant-toggle"
+                class="assistant-toggle"
+                aria-controls="assistant-window"
+                aria-expanded="false">
+
+            <svg viewBox="0 0 24 24"
+                 width="23"
+                 height="23"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="1.8"
+                 aria-hidden="true">
+
+                <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5
+                9 9 0 0 1-4-.9L3 21l1.9-5.5
+                a9 9 0 0 1-.9-4
+                8.5 8.5 0 0 1 17 0Z" />
+
+                <path d="M8 11h.01M12 11h.01M16 11h.01"
+                      stroke-width="3"
+                      stroke-linecap="round" />
+
+            </svg>
+
+            <span>Trợ lý đặt vé</span>
+
+        </button>
+
+        <!-- CỬA SỔ CHATBOT -->
+
+        <section id="assistant-window"
+                 class="assistant-window"
+                 aria-labelledby="assistant-title"
+                 hidden>
+
+            <div class="assistant-header">
+
+                <div class="assistant-avatar">
+                    AI
+                </div>
+
+                <div class="assistant-header-info">
+
+                    <strong id="assistant-title">
+                        Trợ lý CinemaHub
+                    </strong>
+
+                    <span>Hỗ trợ đặt vé</span>
+
+                </div>
+
+                <button type="button"
+                        id="assistant-minimize"
+                        class="assistant-control"
+                        aria-label="Thu nhỏ">
+                    −
+                </button>
+
+                <button type="button"
+                        id="assistant-close"
+                        class="assistant-control"
+                        aria-label="Đóng trợ lý">
+                    ×
+                </button>
+
+            </div>
+
+            <div class="assistant-suggestions">
+
+                <p class="assistant-welcome">
+                    Xin chào! Tôi có thể giúp bạn tìm phim,
+                    xem lịch chiếu và đặt vé.
+                </p>
+
+                <div class="assistant-suggestion-title">
+                    Câu hỏi thường gặp
+                </div>
+
+                <div class="assistant-question-list">
+
+                    <button type="button"
+                            data-question="Hôm nay có những phim nào?"
+                            disabled>
+                        Hôm nay có những phim nào?
+                    </button>
+
+                    <button type="button"
+                            data-question="Phim nào phù hợp cho trẻ em?"
+                            disabled>
+                        Phim nào phù hợp cho trẻ em?
+                    </button>
+
+                    <button type="button"
+                            data-question="Tối nay sau 19 giờ còn suất chiếu nào?"
+                            disabled>
+                        Tối nay còn suất chiếu nào?
+                    </button>
+
+                    <button type="button"
+                            data-question="Tìm giúp tôi suất chiếu còn 2 ghế cạnh nhau"
+                            disabled>
+                        Tìm 2 ghế cạnh nhau
+                    </button>
+
+                    <button type="button"
+                            data-question="Có những combo bắp nước nào?"
+                            disabled>
+                        Có những combo bắp nước nào?
+                    </button>
+
+                    <button type="button"
+                            data-question="Hướng dẫn tôi đặt vé xem phim"
+                            disabled>
+                        Hướng dẫn đặt vé
+                    </button>
+
+                </div>
+
+            </div>
+
+            <p id="assistant-status"
+               class="assistant-status"
+               role="status">
+                Đang tải trợ lý...
+            </p>
+
+            <iframe id="assistant-frame"
+                    name="cinemahub-assistant"
+                    title="Trợ lý đặt vé CinemaHub"
+                    class="assistant-frame"
+                    data-src="@Url.Page("/CustomerChat")">
+            </iframe>
+
+        </section>
+
+        <script>
+                    (() => {
+                        "use strict";
+
+                        const toggle = document.getElementById(
+                            "assistant-toggle"
+                        );
+
+                        const chatWindow = document.getElementById(
+                            "assistant-window"
+                        );
+
+                        const frame = document.getElementById(
+                            "assistant-frame"
+                        );
+
+                        const minimize = document.getElementById(
+                            "assistant-minimize"
+                        );
+
+                        const close = document.getElementById(
+                            "assistant-close"
+                        );
+
+                        const status = document.getElementById(
+                            "assistant-status"
+                        );
+
+                        const guestForm = document.getElementById(
+                            "assistant-guest-form"
+                        );
+
+                        const suggestions = Array.from(
+                            chatWindow.querySelectorAll("[data-question]")
+                        );
+
+                        const resumeKey = "cinemahub.assistant.resume";
+
+                        let loaded = false;
+                        let chatForm = null;
+                        let chatInput = null;
+
+                        function setSuggestionsEnabled(enabled) {
+                            suggestions.forEach(button => {
+                                button.disabled = !enabled;
+                            });
+                        }
+
+                        // Mở chatbot
+                        function openChat() {
+
+                            // Khởi tạo phiên khách nếu chưa có phiên
+                            if (guestForm) {
+
+                                try {
+                                    sessionStorage.setItem(
+                                        resumeKey,
+                                        JSON.stringify({
+                                            scrollY: window.scrollY
+                                        })
+                                    );
+                                } catch { }
+
+                                guestForm.requestSubmit();
+
+                                return;
+                            }
+
+                            chatWindow.hidden = false;
+
+                            toggle.setAttribute(
+                                "aria-expanded",
+                                "true"
+                            );
+
+                            if (!loaded) {
+
+                                frame.src = frame.dataset.src;
+
+                                loaded = true;
+                            }
+                        }
+
+                        // Thu nhỏ chatbot, không xóa cuộc trò chuyện
+                        function hideChat() {
+
+                            chatWindow.hidden = true;
+
+                            toggle.setAttribute(
+                                "aria-expanded",
+                                "false"
+                            );
+
+                            toggle.focus();
+                        }
+
+                        toggle.addEventListener("click", () => {
+
+                            if (chatWindow.hidden) {
+                                openChat();
+                            } else {
+                                hideChat();
+                            }
+                        });
+
+                        minimize.addEventListener(
+                            "click",
+                            hideChat
+                        );
+
+                        close.addEventListener(
+                            "click",
+                            hideChat
+                        );
+
+                        document.addEventListener("keydown", event => {
+
+                            if (
+                                event.key === "Escape"
+                                && !chatWindow.hidden
+                            ) {
+                                hideChat();
+                            }
+                        });
+
+                        // Tái sử dụng trang CustomerChat hiện tại
+                        frame.addEventListener("load", () => {
+
+                            if (!loaded) return;
+
+                            setSuggestionsEnabled(false);
+
+                            chatInput = null;
+                            chatForm = null;
+
+                            try {
+
+                                const doc = frame.contentDocument;
+
+                                const currentUrl = new URL(
+                                    frame.contentWindow.location.href
+                                );
+
+                                const expectedUrl = new URL(
+                                    frame.dataset.src,
+                                    window.location.href
+                                );
+
+                                if (
+                                    currentUrl.origin !== expectedUrl.origin
+                                    || currentUrl.pathname !== expectedUrl.pathname
+                                ) {
+                                    status.hidden = false;
+                                    status.textContent =
+                                        "Không tải được phiên trợ lý.";
+
+                                    return;
+                                }
+
+                                // CSS riêng bên trong iframe
+                                const style = doc.createElement("style");
+
+                                style.textContent = `
+                                    html, body {
+                                        margin: 0 !important;
+                                        background: #f3f7fd !important;
+                                        font-family: "Segoe UI", Arial, sans-serif;
+                                        font-size: 14px !important;
+                                    }
+
+                                    body::before,
+                                    body::after {
+                                        display: none !important;
+                                    }
+
+                                    header,
+                                    footer,
+                                    .skip,
+                                    main h1 {
+                                        display: none !important;
+                                    }
+
+                                    main,
+                                    main.shell,
+                                    main.chat,
+                                    .chat {
+                                        width: 100% !important;
+                                        max-width: 100% !important;
+                                        margin: 0 !important;
+                                        padding: 12px !important;
+                                        box-sizing: border-box;
+                                    }
+
+                                    main p {
+                                        font-size: 13px;
+                                        line-height: 1.6;
+                                    }
+
+                                    .panel {
+                                        padding: 12px !important;
+                                        margin: 8px 0 !important;
+                                        border-radius: 13px !important;
+                                        background: #fff !important;
+                                        border: 1px solid #d9e6f3 !important;
+                                        box-shadow: none !important;
+                                    }
+
+                                    input,
+                                    textarea {
+                                        min-height: 40px !important;
+                                        font-size: 13px !important;
+                                        border-radius: 10px !important;
+                                        box-sizing: border-box;
+                                    }
+
+                                    .button {
+                                        min-height: 36px !important;
+                                        padding: 8px 14px !important;
+                                        font-size: 13px !important;
+                                        border-radius: 10px !important;
+                                    }
+
+                                    .question,
+                                    .answer {
+                                        overflow-wrap: anywhere;
+                                    }
+
+                                    .question {
+                                        font-weight: 600;
+                                        color: #28577d !important;
+                                    }
+                                `;
+
+                                doc.head.appendChild(style);
+
+                                // Tìm ô nhập tin nhắn của chatbot
+                                const forms = Array.from(
+                                    doc.querySelectorAll("main form")
+                                );
+
+                                for (const form of forms) {
+
+                                    const input = form.querySelector(
+                                        'textarea, ' +
+                                        'input:not([type]), ' +
+                                        'input[type="text"]'
+                                    );
+
+                                    if (input) {
+                                        chatForm = form;
+                                        chatInput = input;
+                                    }
+                                }
+
+                                if (chatForm && chatInput) {
+
+                                    chatInput.placeholder =
+                                        "Nhập tin nhắn của bạn...";
+
+                                    status.hidden = true;
+
+                                    setSuggestionsEnabled(true);
+
+                                } else {
+
+                                    status.hidden = false;
+
+                                    status.textContent =
+                                        "Chưa tìm thấy ô nhập tin nhắn.";
+                                }
+
+                                // Khi khách chủ động bấm link đặt vé,
+                                // mở trang đặt vé ở cửa sổ chính.
+                                doc.addEventListener("click", event => {
+
+                                    const link =
+                                        event.target.closest?.("a[href]");
+
+                                    if (!link) return;
+
+                                    const href = link.getAttribute("href");
+
+                                    if (!href || href.startsWith("#")) {
+                                        return;
+                                    }
+
+                                    const destination = new URL(
+                                        link.href,
+                                        doc.location.href
+                                    );
+
+                                    if (
+                                        destination.origin ===
+                                        expectedUrl.origin
+                                        && destination.pathname !==
+                                        expectedUrl.pathname
+                                    ) {
+                                        link.target = "_top";
+                                    }
+                                });
+
+                                doc.addEventListener("keydown", event => {
+
+                                    if (event.key === "Escape") {
+                                        hideChat();
+                                    }
+                                });
+
+                            } catch {
+
+                                status.hidden = false;
+
+                                status.textContent =
+                                    "Không thể kết nối tới trợ lý.";
+                            }
+                        });
+
+                        // Bấm câu hỏi gợi ý để gửi ngay
+                        suggestions.forEach(button => {
+
+                            button.addEventListener("click", () => {
+
+                                if (!chatForm || !chatInput) return;
+
+                                const submitButton =
+                                    chatForm.querySelector(
+                                        'button[type="submit"], ' +
+                                        'button:not([type]), ' +
+                                        'input[type="submit"]'
+                                    );
+
+                                if (
+                                    chatInput.disabled
+                                    || submitButton?.disabled
+                                ) {
+                                    return;
+                                }
+
+                                chatInput.value = button.dataset.question;
+
+                                chatInput.dispatchEvent(
+                                    new frame.contentWindow.Event(
+                                        "input",
+                                        { bubbles: true }
+                                    )
+                                );
+
+                                chatInput.focus();
+
+                                if (submitButton) {
+                                    chatForm.requestSubmit(submitButton);
+                                } else {
+                                    chatForm.requestSubmit();
+                                }
+                            });
+                        });
+
+                        // Tự mở lại sau khi khởi tạo phiên khách
+                        try {
+
+                            const saved = sessionStorage.getItem(
+                                resumeKey
+                            );
+
+                            sessionStorage.removeItem(resumeKey);
+
+                            if (saved && !guestForm) {
+
+                                const state = JSON.parse(saved);
+
+                                openChat();
+
+                                requestAnimationFrame(() => {
+                                    window.scrollTo(
+                                        0,
+                                        state.scrollY || 0
+                                    );
+                                });
+                            }
+
+                        } catch { }
+
+                    })();
+        </script>
 
     @if (movie is null)
     {
@@ -161,16 +730,36 @@
             {
                 <p class="panel">Danh sách phim đang được cập nhật.</p>
             }
-            @foreach (var group in Model.Movies.OrderBy(m => m.NextShow ?? DateTime.MaxValue).ThenBy(m => m.Title)
-                .GroupBy(m => m.NextShow is null ? "Chưa có lịch chiếu" :
-                    DateOnly.FromDateTime(m.NextShow.Value + CinemaPOS.Api.Data.SeedData.VnOffset) == Model.Today ? "Có suất hôm nay" : "Có lịch sắp tới"))
+            @{
+                var sortedMovies = Model.Movies.OrderBy(m => m.NextShow ?? DateTime.MaxValue)
+                    .ThenBy(m => m.Title).ToList();
+                var shelves = sortedMovies.GroupBy(m => m.NextShow is null ? "Chưa có lịch chiếu" :
+                        DateOnly.FromDateTime(m.NextShow.Value + CinemaPOS.Api.Data.SeedData.VnOffset) == Model.Today
+                            ? "Có suất hôm nay" : "Có lịch sắp tới")
+                    .Select(g => (Title: g.Key, Films: g.ToList())).ToList();
+
+                if (featured.Count > 0)
+                    shelves.Insert(0, ("Phim hot", featured));
+
+                var genres = new[] { "Phim tình cảm", "Phim kinh dị", "Phim hành động" };
+                var demoMovies = sortedMovies.OrderBy(m => m.Id).ToList();
+                for (var i = 0; i < genres.Length; i++)
+                {
+                    var matching = demoMovies.Where((m, index) => index % genres.Length == i).ToList();
+                    if (matching.Count > 0) shelves.Add((genres[i], matching));
+                }
+            }
+            @foreach (var group in shelves)
             {
-            <h2>@group.Key</h2>
-            <ul class="movies">
-                @foreach (var item in group)
+            <h2>@group.Title</h2>
+            <ul class="movies movie-shelf">
+                @foreach (var item in group.Films)
                 {
                     <li>
-                        <a class="movie" asp-page="/CustomerPortal" asp-route-movieId="@item.Id" asp-route-date="@(item.NextShow?.Add(CinemaPOS.Api.Data.SeedData.VnOffset).ToString("yyyy-MM-dd"))">
+                        @{ var movieDate = item.NextShow?.Add(CinemaPOS.Api.Data.SeedData.VnOffset).ToString("yyyy-MM-dd") ?? date;
+                           var detailUrl = Url.Page("/CustomerPortal", new { movieId = item.Id, date = movieDate }); }
+                        <article class="movie">
+                            <a class="movie-poster" href="@detailUrl" aria-label="Xem chi tiết @item.Title">
                             <div class="art" aria-hidden="true">
                                 @if (Poster(item.TrailerFileName) is string poster)
                                 {
@@ -178,22 +767,69 @@
                                 }
                                 <span>@item.Format</span>
                             </div>
+                            </a>
                             <div class="movie-info">
                                 <h3>@item.Title</h3>
                                 @if (!string.IsNullOrWhiteSpace(item.Genre)) { <p>@item.Genre</p> }
                                 <div class="meta"><span>@item.AgeRating</span><span>@item.DurationMinutes phút</span></div>
-                                <span class="movie-link">Xem lịch chiếu →</span>
+                                <div class="movie-card-actions">
+                                    <a class="button" href="@detailUrl">Chi tiết</a>
+                                    @if (item.NextShow.HasValue)
+                                    {
+                                        <a class="button primary" href="@(detailUrl)#schedule-title">Đặt vé</a>
+                                    }
+                                    else
+                                    {
+                                        <button class="button" type="button" disabled>Chưa mở bán</button>
+                                    }
+                                </div>
                             </div>
-                        </a>
+                        </article>
                     </li>
                 }
             </ul>
             }
         </section>
+        <section id="combo-an-vat" class="snack-shelf" aria-labelledby="snack-title">
+            <div class="snack-heading">
+                <div>
+                    <span class="snack-eyebrow">CINEMAHUB · SNACK BAR</span>
+                    <h2 id="snack-title">Combo ăn vặt</h2>
+                    <p>Thêm chút giòn, thêm chút mát cho buổi xem phim.</p>
+                </div>
+                <a class="button" asp-page="/CustomerExplore" asp-route-section="bap">Xem tất cả combo <span aria-hidden="true">→</span></a>
+            </div>
+            <ul class="snack-grid">
+                @foreach (var combo in snackCombos)
+                {
+                    <li class="snack-card">
+                        <a class="snack-art @combo.Style" asp-page="/CustomerExplore" asp-route-section="bap" aria-label="Khám phá @combo.Name">
+                            <span class="snack-art-label">@combo.Tag</span>
+                            <span class="snack-image-group" aria-hidden="true">
+                                @for (var i = 0; i < combo.Popcorn; i++)
+                                {
+                                    <img class="snack-popcorn" src="@popcornPhoto" alt="" loading="lazy" decoding="async">
+                                }
+                                @for (var i = 0; i < combo.Drinks; i++)
+                                {
+                                    <img class="snack-drink" src="@drinkPhoto" alt="" loading="lazy" decoding="async">
+                                }
+                            </span>
+                        </a>
+                        <div class="snack-card-copy">
+                            <h3>@combo.Name</h3>
+                            <p>@combo.Description</p>
+                            <a class="button primary" asp-page="/CustomerExplore" asp-route-section="bap">Xem combo</a>
+                        </div>
+                    </li>
+                }
+            </ul>
+            <p class="snack-note">Hình ảnh và thành phần combo giới thiệu theo dữ liệu mẫu. Giá, thành phần và tình trạng còn hàng cập nhật tại trang Bắp &amp; nước.</p>
+        </section>
     }
     else
     {
-        <section aria-labelledby="schedule-title">
+        <section class="detail-schedule" aria-labelledby="schedule-title">
             <h2 id="schedule-title">Lịch chiếu</h2>
             <form method="get" action="@Url.Page("/CustomerPortal", new { movieId = movie.Id })" class="date-filter">
                 <div>
@@ -202,7 +838,7 @@
                 </div>
                 <button class="button primary" type="submit">Xem suất chiếu</button>
             </form>
-            <p class="local-time">Giờ Việt Nam (UTC+7)</p>
+            <p class="local-time">Giờ Việt Nam (UTC+7) · Số ghế trống tại thời điểm tải trang.</p>
             @if (Model.Screenings.Count == 0)
             {
                 <p class="panel">Chưa có suất chiếu vào ngày này.</p>
@@ -215,11 +851,23 @@
                     <ul class="times">
                         @foreach (var show in cinema)
                         {
-                            <li>
+                            var closed = show.Start <= nowLocal;
+                            <li class="@(closed ? "show-closed" : null)">
                                 <strong>@show.Start.ToString("HH:mm")</strong>
                                 <span>Đến @show.End.ToString("HH:mm") · @show.Room</span>
-                                @if (show.Start > DateTime.UtcNow.Add(CinemaPOS.Api.Data.SeedData.VnOffset))
+                                @if (closed)
                                 {
+                                    <span>@(show.End <= nowLocal ? "Đã kết thúc" : "Đã bắt đầu")</span>
+                                    <button class="button" type="button" disabled>Đã đóng đặt vé</button>
+                                }
+                                else if (show.AvailableSeats <= 0)
+                                {
+                                    <span class="seat-availability sold-out">Hết vé</span>
+                                    <button class="button" type="button" disabled>Hết vé</button>
+                                }
+                                else
+                                {
+                                    <span class="seat-availability @(show.AvailableSeats <= 10 ? "low-stock" : null)">@(show.AvailableSeats <= 10 ? $"Chỉ còn {show.AvailableSeats} vé trống" : $"Còn {show.AvailableSeats} vé trống")</span>
                                     @if (signedIn)
                                     {
                                         <a class="button" asp-page="/CustomerSeats" asp-route-showtimeId="@show.Id">Chọn ghế</a>
@@ -238,7 +886,7 @@
     }
     @if (movie is not null)
     {
-        <section class="panel" aria-labelledby="reviews-title">
+        <section class="panel detail-reviews" aria-labelledby="reviews-title">
             <h2 id="reviews-title">Đánh giá của khán giả</h2>
             @if (Model.Summary is { } summary)
             {
@@ -282,5 +930,76 @@
         </section>
     }
 </main>
+<footer class="portal-footer"><div class="shell">CinemaHub · CinemaPOS</div></footer>
+<script>
+(() => {
+    'use strict';
+    const video = document.querySelector('.inline-trailer');
+    const error = document.querySelector('.trailer-error');
+    if (video && error) {
+        const showError = () => { error.hidden = false; };
+        video.addEventListener('error', showError);
+        if (video.error) showError();
+        video.addEventListener('loadedmetadata', () => { error.hidden = true; });
+    }
+
+    document.querySelectorAll('.snack-promo-visual img, .snack-image-group img').forEach(img => {
+        const hideBroken = () => { img.hidden = true; };
+        img.addEventListener('error', hideBroken, { once: true });
+        if (img.complete && img.naturalWidth === 0) hideBroken();
+    });
+    const hero = document.querySelector('[data-film-carousel]');
+    if (!hero) return;
+    const slides = [...hero.querySelectorAll('[data-film-slide]')];
+    if (slides.length < 2) return;
+    const controls = hero.querySelector('.film-carousel-controls');
+    const dots = [...hero.querySelectorAll('[data-film-dot]')];
+    const pauseButton = hero.querySelector('[data-film-pause]');
+    const prev = hero.querySelector('[data-film-prev]');
+    const next = hero.querySelector('[data-film-next]');
+    if (!controls || !pauseButton || !prev || !next || dots.length !== slides.length) return;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let current = 0;
+    let paused = reducedMotion.matches;
+    let timer;
+
+    function select(index) {
+        current = (index + slides.length) % slides.length;
+        slides.forEach((slide, i) => { slide.hidden = i !== current; });
+        dots.forEach((dot, i) => dot.setAttribute('aria-pressed', String(i === current)));
+    }
+    function restart() {
+        clearInterval(timer);
+        if (paused) return;
+        timer = setInterval(() => {
+            if (!document.hidden && !slides[current].contains(document.activeElement)) {
+                select(current + 1);
+            }
+        }, 5000);
+    }
+    function updatePause() {
+        pauseButton.textContent = paused ? '▶' : 'Ⅱ';
+        pauseButton.setAttribute('aria-label', paused ? 'Chạy trình chiếu' : 'Tạm dừng trình chiếu');
+        restart();
+    }
+    dots.forEach((dot, i) => dot.addEventListener('click', () => { select(i); restart(); }));
+    prev.addEventListener('click', () => { select(current - 1); restart(); });
+    next.addEventListener('click', () => { select(current + 1); restart(); });
+    hero.addEventListener('keydown', event => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        const focusedSlide = slides[current].contains(document.activeElement);
+        select(current + (event.key === 'ArrowRight' ? 1 : -1));
+        if (focusedSlide) slides[current].focus({ preventScroll: true });
+        restart();
+    });
+    pauseButton.addEventListener('click', () => { paused = !paused; updatePause(); });
+    reducedMotion.addEventListener('change', event => { if (event.matches) { paused = true; updatePause(); } });
+    controls.hidden = false;
+    prev.hidden = next.hidden = false;
+    select(0);
+    updatePause();
+})();
+</script>
 </body>
 </html>
