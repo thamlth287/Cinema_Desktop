@@ -30,6 +30,9 @@
         <local:ImageUrlConverter x:Key="ImageUrl"/>
         <local:MoneyConverter x:Key="Money"/>
         <local:SeatBrushConverter x:Key="SeatBrush"/>
+        <local:SeatLegendConverter x:Key="SeatLegend"/>
+        <local:ComboArtConverter x:Key="ComboArt"/>
+        <local:CountToVisibilityConverter x:Key="CountToVis"/>
 
         <Style TargetType="TextBlock">
             <Setter Property="TextWrapping" Value="Wrap"/>
@@ -121,6 +124,418 @@
             <Setter Property="BorderBrush" Value="#C4D5E6"/>
         </Style>
 
+        <!-- =====================================================================
+             GIAO DIỆN GIỐNG CỔNG KHÁCH WEB (portal.css · "Galaxy")
+             Các style cũ phía trên vẫn giữ nguyên cho khung Đăng nhập/Đăng ký và Trợ lý AI.
+             ===================================================================== -->
+        <SolidColorBrush x:Key="WebBlue" Color="#3D6C91"/>
+        <SolidColorBrush x:Key="WebBlueDark" Color="#315B7D"/>
+        <SolidColorBrush x:Key="WebHeading" Color="#254C73"/>
+        <SolidColorBrush x:Key="WebTitle" Color="#213F60"/>
+        <SolidColorBrush x:Key="WebText" Color="#304353"/>
+        <SolidColorBrush x:Key="WebMuted" Color="#657585"/>
+        <SolidColorBrush x:Key="WebBorder" Color="#E2E8EB"/>
+        <SolidColorBrush x:Key="WebOk" Color="#235B48"/>
+        <SolidColorBrush x:Key="WebWarn" Color="#B45309"/>
+        <SolidColorBrush x:Key="WebSoldOut" Color="#9D3542"/>
+
+        <!-- Nền pastel galaxy của trang -->
+        <LinearGradientBrush x:Key="GalaxyBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#A9CBED" Offset="0"/>
+            <GradientStop Color="#C5DCF5" Offset="0.35"/>
+            <GradientStop Color="#D2E5FA" Offset="0.65"/>
+            <GradientStop Color="#D9D9F5" Offset="1"/>
+        </LinearGradientBrush>
+        <RadialGradientBrush x:Key="GalaxyGlowWhite" Center="0.1,0.2" GradientOrigin="0.1,0.2" RadiusX="0.45" RadiusY="0.45">
+            <GradientStop Color="#A6FFFFFF" Offset="0"/>
+            <GradientStop Color="#00FFFFFF" Offset="1"/>
+        </RadialGradientBrush>
+        <RadialGradientBrush x:Key="GalaxyGlowViolet" Center="0.9,0.4" GradientOrigin="0.9,0.4" RadiusX="0.5" RadiusY="0.5">
+            <GradientStop Color="#52A5A0F0" Offset="0"/>
+            <GradientStop Color="#00A5A0F0" Offset="1"/>
+        </RadialGradientBrush>
+        <RadialGradientBrush x:Key="GalaxyGlowCyan" Center="0.35,0.8" GradientOrigin="0.35,0.8" RadiusX="0.5" RadiusY="0.5">
+            <GradientStop Color="#4769C8FF" Offset="0"/>
+            <GradientStop Color="#0069C8FF" Offset="1"/>
+        </RadialGradientBrush>
+        <!-- Lớp sao nhỏ lặp lại (giống body::before của web) -->
+        <DrawingBrush x:Key="StarsBrush" TileMode="Tile" Viewport="0,0,360,260" ViewportUnits="Absolute" Viewbox="0,0,360,260" ViewboxUnits="Absolute" Stretch="None">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="#00FFFFFF"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,360,260"/></GeometryDrawing.Geometry></GeometryDrawing>
+                    <GeometryDrawing Brush="White"><GeometryDrawing.Geometry><EllipseGeometry Center="25,30" RadiusX="1.1" RadiusY="1.1"/></GeometryDrawing.Geometry></GeometryDrawing>
+                    <GeometryDrawing Brush="White"><GeometryDrawing.Geometry><EllipseGeometry Center="80,110" RadiusX="0.6" RadiusY="0.6"/></GeometryDrawing.Geometry></GeometryDrawing>
+                    <GeometryDrawing Brush="White"><GeometryDrawing.Geometry><EllipseGeometry Center="130,65" RadiusX="1.1" RadiusY="1.1"/></GeometryDrawing.Geometry></GeometryDrawing>
+                    <GeometryDrawing Brush="White"><GeometryDrawing.Geometry><EllipseGeometry Center="190,160" RadiusX="0.6" RadiusY="0.6"/></GeometryDrawing.Geometry></GeometryDrawing>
+                    <GeometryDrawing Brush="White"><GeometryDrawing.Geometry><EllipseGeometry Center="240,95" RadiusX="0.85" RadiusY="0.85"/></GeometryDrawing.Geometry></GeometryDrawing>
+                    <GeometryDrawing Brush="White"><GeometryDrawing.Geometry><EllipseGeometry Center="290,220" RadiusX="0.6" RadiusY="0.6"/></GeometryDrawing.Geometry></GeometryDrawing>
+                    <GeometryDrawing Brush="White"><GeometryDrawing.Geometry><EllipseGeometry Center="330,180" RadiusX="1.1" RadiusY="1.1"/></GeometryDrawing.Geometry></GeometryDrawing>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+        <!-- Lớp sao lấp lánh to hơn (body::after) -->
+        <DrawingBrush x:Key="SparkleBrush" TileMode="Tile" Viewport="0,0,550,400" ViewportUnits="Absolute" Viewbox="0,0,550,400" ViewboxUnits="Absolute" Stretch="None">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="#00FFFFFF"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,550,400"/></GeometryDrawing.Geometry></GeometryDrawing>
+                    <GeometryDrawing><GeometryDrawing.Brush><RadialGradientBrush><GradientStop Color="White" Offset="0.1"/><GradientStop Color="#90FFFFFF" Offset="0.35"/><GradientStop Color="#00FFFFFF" Offset="1"/></RadialGradientBrush></GeometryDrawing.Brush>
+                        <GeometryDrawing.Geometry><EllipseGeometry Center="60,90" RadiusX="2.4" RadiusY="2.4"/></GeometryDrawing.Geometry></GeometryDrawing>
+                    <GeometryDrawing><GeometryDrawing.Brush><RadialGradientBrush><GradientStop Color="White" Offset="0.1"/><GradientStop Color="#80FFFFFF" Offset="0.4"/><GradientStop Color="#00FFFFFF" Offset="1"/></RadialGradientBrush></GeometryDrawing.Brush>
+                        <GeometryDrawing.Geometry><EllipseGeometry Center="320,210" RadiusX="3" RadiusY="3"/></GeometryDrawing.Geometry></GeometryDrawing>
+                    <GeometryDrawing><GeometryDrawing.Brush><RadialGradientBrush><GradientStop Color="White" Offset="0.1"/><GradientStop Color="#90FFFFFF" Offset="0.35"/><GradientStop Color="#00FFFFFF" Offset="1"/></RadialGradientBrush></GeometryDrawing.Brush>
+                        <GeometryDrawing.Geometry><EllipseGeometry Center="480,45" RadiusX="2.4" RadiusY="2.4"/></GeometryDrawing.Geometry></GeometryDrawing>
+                    <GeometryDrawing><GeometryDrawing.Brush><RadialGradientBrush><GradientStop Color="White" Offset="0.1"/><GradientStop Color="#90FFFFFF" Offset="0.35"/><GradientStop Color="#00FFFFFF" Offset="1"/></RadialGradientBrush></GeometryDrawing.Brush>
+                        <GeometryDrawing.Geometry><EllipseGeometry Center="180,320" RadiusX="3" RadiusY="3"/></GeometryDrawing.Geometry></GeometryDrawing>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+
+        <!-- Dải header tối + khung menu kính bo tròn -->
+        <LinearGradientBrush x:Key="WebHeaderBrush" StartPoint="0,0.2" EndPoint="1,0.8">
+            <GradientStop Color="#071629" Offset="0"/>
+            <GradientStop Color="#102E50" Offset="0.5"/>
+            <GradientStop Color="#0A1D38" Offset="1"/>
+        </LinearGradientBrush>
+        <RadialGradientBrush x:Key="WebHeaderGlowBlue" Center="0.1,0" GradientOrigin="0.1,0" RadiusX="0.5" RadiusY="1.6">
+            <GradientStop Color="#593B82F6" Offset="0"/>
+            <GradientStop Color="#003B82F6" Offset="1"/>
+        </RadialGradientBrush>
+        <RadialGradientBrush x:Key="WebHeaderGlowIndigo" Center="0.9,1" GradientOrigin="0.9,1" RadiusX="0.45" RadiusY="1.5">
+            <GradientStop Color="#476366F1" Offset="0"/>
+            <GradientStop Color="#006366F1" Offset="1"/>
+        </RadialGradientBrush>
+        <LinearGradientBrush x:Key="GlassBarBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#1AFFFFFF" Offset="0"/>
+            <GradientStop Color="#0AFFFFFF" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="LoginBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#4389CD" Offset="0"/>
+            <GradientStop Color="#285DA3" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="FilmShadeBrush" StartPoint="0,1" EndPoint="0,0">
+            <GradientStop Color="#E809151E" Offset="0"/>
+            <GradientStop Color="#5009151E" Offset="0.32"/>
+            <GradientStop Color="#0009151E" Offset="0.65"/>
+        </LinearGradientBrush>
+
+        <DropShadowEffect x:Key="CardShadow" Color="#2A5082" Direction="270" ShadowDepth="5" BlurRadius="20" Opacity="0.12"/>
+        <DropShadowEffect x:Key="PanelShadow" Color="#264670" Direction="270" ShadowDepth="6" BlurRadius="24" Opacity="0.11"/>
+
+        <!-- Nút trong khung menu kính -->
+        <Style x:Key="GlassNavButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="#DCEAFA"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Padding" Value="16,8"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#267DD3FC"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#7DD3FC"/>
+                                <Setter TargetName="Bd" Property="BorderThickness" Value="2"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="GlassButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="#EDF6FF"/>
+            <Setter Property="Background" Value="#0FFFFFFF"/>
+            <Setter Property="BorderBrush" Value="#2BFFFFFF"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="16,9"/>
+            <Setter Property="MinHeight" Value="42"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                                CornerRadius="12" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.9"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#59FFFFFF"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#7DD3FC"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Nút trong nội dung trang: .button và .button.primary của web -->
+        <Style x:Key="WebButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="Foreground" Value="{StaticResource WebBlue}"/>
+            <Setter Property="BorderBrush" Value="#D9E3E9"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="14,7"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                                CornerRadius="9" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#EDF3F7"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.55"/>
+                                <Setter Property="Foreground" Value="{StaticResource WebMuted}"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource WebBlue}"/>
+                                <Setter TargetName="Bd" Property="BorderThickness" Value="2"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="WebPrimary" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="{StaticResource WebBlue}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="14,7"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="9" Padding="{TemplateBinding Padding}"
+                                BorderBrush="Transparent" BorderThickness="1">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource WebBlueDark}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.5"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#9CC3E6"/>
+                                <Setter TargetName="Bd" Property="BorderThickness" Value="2"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- Nút bật/tắt (tab Đang chiếu/Sắp chiếu, phương thức thanh toán): Tag="active" thì tô xanh -->
+        <Style x:Key="WebToggle" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="Foreground" Value="{StaticResource WebBlue}"/>
+            <Setter Property="BorderBrush" Value="#D9E3E9"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="14,7"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                                CornerRadius="9" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#EDF3F7"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="active">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource WebBlue}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource WebBlue}"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- Liên kết dạng chữ: "← Tất cả phim", tên phim -->
+        <Style x:Key="WebLink" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{StaticResource WebBlue}"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <ContentPresenter x:Name="Cp"/>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Opacity" Value="0.75"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Thẻ phim / combo: trắng mờ, bo 16, đổ bóng nhẹ -->
+        <Style x:Key="GlassCard" TargetType="Border">
+            <Setter Property="Background" Value="#C7FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#CCFFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Effect" Value="{StaticResource CardShadow}"/>
+        </Style>
+        <!-- Khối nội dung (panel) của các trang con -->
+        <Style x:Key="GlassPanel" TargetType="Border">
+            <Setter Property="Background" Value="#E0FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#EBFFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="20"/>
+            <Setter Property="Padding" Value="22,18"/>
+            <Setter Property="Effect" Value="{StaticResource PanelShadow}"/>
+        </Style>
+        <Style x:Key="WebH1" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="34"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource WebTitle}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="WebH2" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="23"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource WebHeading}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,32,0,14"/>
+        </Style>
+        <Style x:Key="WebH3" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource WebText}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="WebMutedText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource WebMuted}"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="WebInput" TargetType="TextBox">
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{StaticResource WebText}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Bd" Background="White" BorderBrush="#D1DDE5" BorderThickness="1" CornerRadius="9">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource WebBlue}"/>
+                                <Setter TargetName="Bd" Property="BorderThickness" Value="2"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Chip chọn ngày (ListBoxItem) dùng ở Chi tiết phim và Lịch chiếu -->
+        <Style x:Key="DateChip" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="14,7"/>
+            <Setter Property="Margin" Value="0,0,8,8"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{StaticResource WebBlue}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bd" CornerRadius="9" Background="White" BorderBrush="#D9E3E9" BorderThickness="1" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter TextElement.FontWeight="SemiBold"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#EDF3F7"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource WebBlue}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource WebBlue}"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="DateChipList" TargetType="ListBox">
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="ItemContainerStyle" Value="{StaticResource DateChip}"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="ItemsPanel">
+                <Setter.Value>
+                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Ô suất chiếu (.times li): giờ · phòng · số vé trống · nút -->
+        <DataTemplate x:Key="ShowTileTemplate">
+            <Border Background="#F9FCFF" BorderBrush="#D4E2F0" BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,0,12,12" Width="196">
+                <StackPanel>
+                    <TextBlock Text="{Binding Show.StartLocal, StringFormat=HH:mm}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource WebText}"/>
+                    <TextBlock Text="{Binding Detail}" Style="{StaticResource WebMutedText}" FontSize="13" Margin="0,2,0,0"/>
+                    <TextBlock Text="{Binding Availability}" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,8">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{StaticResource WebOk}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsLow}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource WebWarn}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsSoldOut}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource WebSoldOut}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <Grid>
+                        <Button Content="{Binding ActionLabel}" IsEnabled="{Binding CanBook}" Style="{StaticResource WebPrimary}"
+                                Visibility="{Binding Primary, Converter={StaticResource BoolToVis}}"
+                                Command="{Binding DataContext.PickCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding Show}"/>
+                        <Button Content="{Binding ActionLabel}" IsEnabled="{Binding CanBook}" Style="{StaticResource WebButton}"
+                                Visibility="{Binding Primary, Converter={StaticResource InverseBoolToVis}}"
+                                Command="{Binding DataContext.PickCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding Show}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
         <!-- ViewModel nào thì hiển thị bằng View nào -->
         <DataTemplate DataType="{x:Type vm:HomeViewModel}"><v:HomeView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:MovieViewModel}"><v:MovieView/></DataTemplate>
@@ -132,6 +547,7 @@
         <!-- Lớp phủ trong cửa sổ chính -->
         <DataTemplate DataType="{x:Type vm:TrailerViewModel}"><v:TrailerView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:AccountViewModel}"><v:AccountView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ChangePasswordViewModel}"><v:ChangePasswordView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ConfirmViewModel}"><v:ConfirmView/></DataTemplate>
     </Application.Resources>
 </Application>

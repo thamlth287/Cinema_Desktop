@@ -3,54 +3,241 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:CinemaPOS.Customer"
              x:Name="Root">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="28,20">
-            <!-- Tiêu đề + tab: tự xuống dòng khi cửa sổ hẹp (ví dụ lúc mở khung trợ lý), không đè lên nhau -->
-            <WrapPanel>
-                <TextBlock Text="{Binding Heading}" Style="{StaticResource H1}" VerticalAlignment="Center" Margin="0,0,18,8" TextWrapping="NoWrap"/>
-                <Button Content="Đang chiếu" Command="{Binding ShowNowCommand}" Margin="0,0,6,8" VerticalAlignment="Center">
-                    <Button.Style>
-                        <Style TargetType="Button" BasedOn="{StaticResource GhostButton}">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Status}" Value="now">
-                                    <Setter Property="Background" Value="#345F81"/>
-                                    <Setter Property="Foreground" Value="White"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Button.Style>
-                </Button>
-                <Button Content="Sắp chiếu" Command="{Binding ShowUpcomingCommand}" Margin="0,0,6,8" VerticalAlignment="Center">
-                    <Button.Style>
-                        <Style TargetType="Button" BasedOn="{StaticResource GhostButton}">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Status}" Value="upcoming">
-                                    <Setter Property="Background" Value="#345F81"/>
-                                    <Setter Property="Foreground" Value="White"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Button.Style>
-                </Button>
-            </WrapPanel>
+    <UserControl.Resources>
+        <!-- Thẻ phim trong kệ: ảnh 16:9 bo góc, tên, thể loại, phân loại · thời lượng, nút Chi tiết / Đặt vé -->
+        <DataTemplate x:Key="MovieCardTemplate">
+            <Border Style="{StaticResource GlassCard}" Width="300" Margin="3,5,18,16">
+                <StackPanel>
+                    <Button Command="{Binding DataContext.OpenCommand, ElementName=Root}" CommandParameter="{Binding}" Cursor="Hand"
+                            ToolTip="{Binding Title, StringFormat='Xem chi tiết {0}'}">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border Height="169" CornerRadius="16,16,12,12" Background="#16232D" ClipToBounds="True">
+                                    <Grid>
+                                        <Grid.Clip>
+                                            <RectangleGeometry Rect="0,0,298,169" RadiusX="14" RadiusY="14"/>
+                                        </Grid.Clip>
+                                        <TextBlock Text="{Binding Title}" Foreground="#E5EEF4" FontWeight="SemiBold" Margin="14"
+                                                   VerticalAlignment="Center" TextAlignment="Center"/>
+                                        <Image x:Name="Art" Source="{Binding Poster, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill"
+                                               RenderTransformOrigin="0.5,0.5">
+                                            <Image.RenderTransform><ScaleTransform/></Image.RenderTransform>
+                                        </Image>
+                                        <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Padding="8,2" CornerRadius="6"
+                                                Background="#CC101D2C">
+                                            <TextBlock Text="{Binding Format}" Foreground="White" FontSize="11.5" FontWeight="SemiBold"/>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Trigger.EnterActions>
+                                            <BeginStoryboard>
+                                                <Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetName="Art" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1.03" Duration="0:0:0.25"/>
+                                                    <DoubleAnimation Storyboard.TargetName="Art" Storyboard.TargetProperty="RenderTransform.ScaleY" To="1.03" Duration="0:0:0.25"/>
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </Trigger.EnterActions>
+                                        <Trigger.ExitActions>
+                                            <BeginStoryboard>
+                                                <Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetName="Art" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="0:0:0.25"/>
+                                                    <DoubleAnimation Storyboard.TargetName="Art" Storyboard.TargetProperty="RenderTransform.ScaleY" To="1" Duration="0:0:0.25"/>
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </Trigger.ExitActions>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                    <StackPanel Margin="14,12,14,14">
+                        <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource WebText}"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
+                        <TextBlock Text="{Binding Genre}" Style="{StaticResource WebMutedText}" FontSize="13.5" Margin="0,2,0,0"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Style="{StaticResource WebMutedText}" FontSize="12.5" Margin="0,4,0,0">
+                            <Run Text="{Binding AgeRating, Mode=OneWay}"/> · <Run Text="{Binding DurationMinutes, Mode=OneWay}"/> phút
+                            <Run Text="{Binding Rating, Mode=OneWay, StringFormat=' · ★ {0:0.0}', TargetNullValue=''}" Foreground="#B45309"/>
+                        </TextBlock>
+                        <UniformGrid Columns="2" Margin="0,12,0,0">
+                            <Button Style="{StaticResource WebButton}" Content="Chi tiết" Margin="0,0,4,0"
+                                    Command="{Binding DataContext.OpenCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                            <Grid Margin="4,0,0,0">
+                                <Button Style="{StaticResource WebPrimary}" Content="Đặt vé"
+                                        Command="{Binding DataContext.BookCommand, ElementName=Root}" CommandParameter="{Binding}"
+                                        Visibility="{Binding NextShowLocal, Converter={StaticResource NullToVis}}"/>
+                                <Button Style="{StaticResource WebButton}" Content="Chưa mở bán" IsEnabled="False">
+                                    <Button.Visibility>
+                                        <Binding Path="NextShowLocal" Converter="{StaticResource NullToVis}" ConverterParameter="invert"/>
+                                    </Button.Visibility>
+                                </Button>
+                            </Grid>
+                        </UniformGrid>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
 
-            <!-- Ô tìm phim: dòng riêng, co giãn theo bề rộng -->
-            <DockPanel MaxWidth="720" HorizontalAlignment="Stretch" Margin="0,4,0,0">
-                <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Tìm phim" Margin="8,0,0,0" Command="{Binding FindCommand}"/>
-                <Grid>
-                    <TextBox x:Name="SearchBox" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" MinHeight="38"
-                             ToolTip="Gõ tên phim, có dấu hoặc không dấu">
-                        <TextBox.InputBindings>
-                            <KeyBinding Key="Enter" Command="{Binding FindCommand}"/>
-                        </TextBox.InputBindings>
-                    </TextBox>
-                    <TextBlock Text="Tìm theo tên phim (gõ không dấu cũng được)…" Foreground="#8AA0B5" Margin="12,0,0,0" VerticalAlignment="Center"
-                               IsHitTestVisible="False" Visibility="{Binding Search, Converter={StaticResource EmptyToVis}}"/>
+        <!-- Nút tròn mũi tên của carousel -->
+        <Style x:Key="FilmArrow" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="Height" Value="44"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="28"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="22" Background="#99101D2C" BorderBrush="#55FFFFFF" BorderThickness="1">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-5,0,0"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#DD101D2C"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24,22,24,40" MaxWidth="1600">
+
+            <!-- ========== Carousel "Phim hot" ========== -->
+            <Border CornerRadius="22" Background="#16232D" Height="400" MaxWidth="1440" ClipToBounds="True"
+                    Visibility="{Binding HasHero, Converter={StaticResource BoolToVis}}">
+                <Grid x:Name="HeroArea" SizeChanged="HeroArea_SizeChanged">
+                    <Button Command="{Binding OpenCommand}" CommandParameter="{Binding Hero.Movie}" Cursor="Hand"
+                            ToolTip="{Binding Hero.Movie.Title, StringFormat='Xem chi tiết {0}'}">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Grid Background="#16232D">
+                                    <Image x:Name="HeroImage" Source="{Binding Hero.Movie.Poster, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill"
+                                           VerticalAlignment="Center"/>
+                                    <Rectangle Fill="{StaticResource FilmShadeBrush}"/>
+                                    <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="90,0,0,52" MaxWidth="560">
+                                        <TextBlock Text="PHIM HOT" Foreground="White" FontSize="11" FontWeight="SemiBold" Opacity="0.95">
+                                            <TextBlock.Effect><DropShadowEffect BlurRadius="8" ShadowDepth="1" Opacity="0.7"/></TextBlock.Effect>
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding Hero.Movie.Title}" Foreground="#F1F3F5" FontSize="32" FontWeight="Medium" Margin="0,2,0,2">
+                                            <TextBlock.Effect><DropShadowEffect BlurRadius="8" ShadowDepth="2" Opacity="0.5"/></TextBlock.Effect>
+                                        </TextBlock>
+                                        <TextBlock Foreground="White" FontSize="13" Visibility="{Binding Hero.Movie.NextShowLocal, Converter={StaticResource NullToVis}}"
+                                                   Text="{Binding Hero.Movie.NextShowLocal, StringFormat='Suất tiếp theo · {0:HH:mm · dd/MM/yyyy}'}">
+                                            <TextBlock.Effect><DropShadowEffect BlurRadius="8" ShadowDepth="1" Opacity="0.7"/></TextBlock.Effect>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Grid>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+
+                    <Button Style="{StaticResource FilmArrow}" Content="‹" HorizontalAlignment="Left" Margin="14,0,0,0" ToolTip="Slide trước"
+                            Command="{Binding PrevSlideCommand}" Visibility="{Binding HasManySlides, Converter={StaticResource BoolToVis}}"/>
+                    <Button Style="{StaticResource FilmArrow}" Content="›" HorizontalAlignment="Right" Margin="0,0,14,0" ToolTip="Slide tiếp theo"
+                            Command="{Binding NextSlideCommand}" Visibility="{Binding HasManySlides, Converter={StaticResource BoolToVis}}"/>
+
+                    <!-- Chấm chuyển slide + tạm dừng -->
+                    <Border VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,10" CornerRadius="25" Background="#D012212A"
+                            Padding="8,2" Visibility="{Binding HasManySlides, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <ItemsControl ItemsSource="{Binding Slides}">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Width="32" Height="32" Cursor="Hand" ToolTip="{Binding Movie.Title, StringFormat='Xem {0}'}"
+                                                Command="{Binding DataContext.GoToSlideCommand, ElementName=Root}" CommandParameter="{Binding}">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Grid Background="Transparent">
+                                                        <Border x:Name="Dot" Width="7" Height="7" CornerRadius="4" Background="#80FFFFFF"/>
+                                                    </Grid>
+                                                    <ControlTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                            <Setter TargetName="Dot" Property="Width" Value="17"/>
+                                                            <Setter TargetName="Dot" Property="Background" Value="White"/>
+                                                        </DataTrigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Border Width="1" Background="#35FFFFFF" Margin="2,6"/>
+                            <Button Width="32" Height="32" Cursor="Hand" Foreground="White" Command="{Binding TogglePauseCommand}">
+                                <Button.Style>
+                                    <Style TargetType="Button">
+                                        <Setter Property="Content" Value="Ⅱ"/>
+                                        <Setter Property="ToolTip" Value="Tạm dừng trình chiếu"/>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Grid Background="Transparent"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HeroPaused}" Value="True">
+                                                <Setter Property="Content" Value="▶"/>
+                                                <Setter Property="ToolTip" Value="Chạy trình chiếu"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                        </StackPanel>
+                    </Border>
                 </Grid>
-            </DockPanel>
+            </Border>
 
-            <!-- Hỏi nhanh trợ lý AI -->
-            <Border Style="{StaticResource Card}" Background="{StaticResource Soft}" Margin="0,16,0,6">
+            <!-- ========== Thanh công cụ: Đang chiếu / Sắp chiếu + tìm phim ========== -->
+            <Border Background="#B8FFFFFF" BorderBrush="#B0FFFFFF" BorderThickness="1" CornerRadius="16" Padding="16,12" Margin="0,26,0,0">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
+                        <Button Content="Đang chiếu" Command="{Binding ShowNowCommand}" Margin="0,0,6,0">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource WebToggle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Status}" Value="now">
+                                            <Setter Property="Tag" Value="active"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Content="Sắp chiếu" Command="{Binding ShowUpcomingCommand}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource WebToggle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Status}" Value="upcoming">
+                                            <Setter Property="Tag" Value="active"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </StackPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource WebPrimary}" Content="Tìm phim" Margin="8,0,0,0" Command="{Binding FindCommand}"/>
+                    <Grid MaxWidth="560" HorizontalAlignment="Right" MinWidth="220">
+                        <TextBox Style="{StaticResource WebInput}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Gõ tên phim, có dấu hoặc không dấu">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding FindCommand}"/>
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <TextBlock Text="Tìm theo tên phim (gõ không dấu cũng được)…" Foreground="#8AA0B5" Margin="13,0,0,0" VerticalAlignment="Center"
+                                   IsHitTestVisible="False" TextWrapping="NoWrap" Visibility="{Binding Search, Converter={StaticResource EmptyToVis}}"/>
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <!-- Hỏi nhanh trợ lý AI (giữ như cũ) -->
+            <Border Style="{StaticResource Card}" Background="{StaticResource Soft}" Margin="0,14,0,0">
                 <StackPanel>
                     <TextBlock Text="Chưa biết xem gì? Hỏi trợ lý AI:" FontWeight="SemiBold" Foreground="{StaticResource Deep}" Margin="0,0,0,8"/>
                     <ItemsControl ItemsSource="{Binding Questions}">
@@ -65,51 +252,30 @@
                 </StackPanel>
             </Border>
 
-            <TextBlock Text="Không tìm thấy phim phù hợp. Thử tên khác hoặc xem tab còn lại." Style="{StaticResource MutedText}" Margin="0,20"
+            <TextBlock Text="Không tìm thấy phim phù hợp. Thử tên khác hoặc xem tab còn lại." Style="{StaticResource WebMutedText}" FontSize="15" Margin="0,24"
                        Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"/>
 
-            <!-- Lưới phim -->
-            <ItemsControl ItemsSource="{Binding Movies}" Margin="0,10,0,0">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <!-- ========== Các kệ phim cuộn ngang ========== -->
+            <ItemsControl ItemsSource="{Binding Shelves}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Button Command="{Binding DataContext.OpenCommand, ElementName=Root}" CommandParameter="{Binding}"
-                                Cursor="Hand" Margin="0,0,18,18" Width="210" Background="Transparent" BorderThickness="0" Padding="0">
-                            <Button.Template>
-                                <ControlTemplate TargetType="Button">
-                                    <Border x:Name="Bd" Background="White" CornerRadius="14" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="8">
-                                        <ContentPresenter/>
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Bd" Property="BorderBrush" Value="#7FB0E0"/>
-                                        </Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </Button.Template>
-                            <StackPanel>
-                                <Border Width="192" Height="280" CornerRadius="10" ClipToBounds="True" Background="{StaticResource Navy}">
-                        <Grid>
-                            <TextBlock Text="{Binding Title}" Foreground="White" FontWeight="Bold" Margin="10" VerticalAlignment="Bottom" TextAlignment="Center"/>
-                            <Image Source="{Binding Poster, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill"/>
-                        </Grid>
-                    </Border>
-                                <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="15" Foreground="{StaticResource Deep}" Margin="2,8,2,0"/>
-                                <TextBlock Style="{StaticResource MutedText}" Margin="2,2,2,0">
-                                    <Run Text="{Binding Genre, Mode=OneWay}"/> · <Run Text="{Binding DurationMinutes, Mode=OneWay}"/> phút · <Run Text="{Binding AgeRating, Mode=OneWay}"/>
-                                </TextBlock>
-                                <TextBlock Margin="2,4,2,2" FontSize="12.5" Foreground="#B45309"
-                                           Visibility="{Binding Rating, Converter={StaticResource NullToVis}}">
-                                    ★ <Run Text="{Binding Rating, Mode=OneWay, StringFormat=0.0}"/> (<Run Text="{Binding RatingCount, Mode=OneWay}"/> đánh giá)
-                                </TextBlock>
-                                <TextBlock Margin="2,0,2,2" FontSize="12.5" Foreground="{StaticResource Blue}"
-                                           Visibility="{Binding NextShowLocal, Converter={StaticResource NullToVis}}"
-                                           Text="{Binding NextShowLocal, StringFormat='Suất gần nhất: {0:HH:mm dd/MM}'}"/>
-                            </StackPanel>
-                        </Button>
+                        <StackPanel>
+                            <TextBlock Text="{Binding Title}" Style="{StaticResource WebH2}" Margin="0,34,0,12"/>
+                            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" local:WheelForward.Enabled="True"
+                                          PanningMode="HorizontalOnly">
+                                <ItemsControl ItemsSource="{Binding Movies}" ItemTemplate="{StaticResource MovieCardTemplate}">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </StackPanel>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+
+            <!-- Chân trang -->
+            <Border Margin="0,40,0,0" Padding="0,18,0,0" BorderBrush="#B3FFFFFF" BorderThickness="0,1,0,0">
+                <TextBlock Text="CinemaHub · CinemaPOS" Style="{StaticResource WebMutedText}"/>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

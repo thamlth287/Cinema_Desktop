@@ -3,151 +3,243 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:CinemaPOS.Customer"
              x:Name="Root">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="28,20" DataContext="{Binding}">
-            <DockPanel DataContext="{Binding Detail.Movie}">
-                <Border DockPanel.Dock="Left" Margin="0,0,26,0" Width="230" Height="336" CornerRadius="10" ClipToBounds="True" Background="{StaticResource Navy}">
-                        <Grid>
-                            <TextBlock Text="{Binding Title}" Foreground="White" FontWeight="Bold" Margin="10" VerticalAlignment="Bottom" TextAlignment="Center"/>
-                            <Image Source="{Binding Poster, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill"/>
-                        </Grid>
-                    </Border>
-                <StackPanel>
-                    <TextBlock Text="{Binding Title}" Style="{StaticResource H1}"/>
-                    <TextBlock Style="{StaticResource MutedText}" FontSize="14" Margin="0,6,0,0">
-                        <Run Text="{Binding Genre, Mode=OneWay}"/> · <Run Text="{Binding DurationMinutes, Mode=OneWay}"/> phút ·
-                        <Run Text="{Binding Format, Mode=OneWay}"/> · Phân loại <Run Text="{Binding AgeRating, Mode=OneWay}"/>
-                    </TextBlock>
-                    <TextBlock Margin="0,6,0,0" Foreground="#B45309" FontWeight="SemiBold" Visibility="{Binding Rating, Converter={StaticResource NullToVis}}">
-                        ★ <Run Text="{Binding Rating, Mode=OneWay, StringFormat=0.0}"/>/5 từ <Run Text="{Binding RatingCount, Mode=OneWay}"/> đánh giá
-                    </TextBlock>
-                    <TextBlock Text="{Binding Description}" Margin="0,12,0,0" FontSize="14.5" LineHeight="22"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
-                        <Button Style="{StaticResource PrimaryButton}" Content="▶ Xem trailer" Margin="0,0,8,0"
-                                Command="{Binding DataContext.TrailerCommand, ElementName=Root}"
-                                Visibility="{Binding HasTrailer, Converter={StaticResource BoolToVis}}"/>
-                        <Button Style="{StaticResource GhostButton}" Content="✨ Hỏi trợ lý về phim này"
-                                Command="{Binding DataContext.AskCommand, ElementName=Root}"/>
-                    </StackPanel>
-                </StackPanel>
-            </DockPanel>
+    <UserControl.Resources>
+        <!-- Nút của thanh phân trang: ô vuông viền mảnh, trang đang xem nền xanh đậm -->
+        <Style x:Key="PagerButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="Height" Value="44"/>
+            <Setter Property="FontSize" Value="17"/>
+            <Setter Property="Foreground" Value="#2B5C9E"/>
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#D9E3E9"/>
+            <Setter Property="BorderThickness" Value="0,0,1,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#EDF3F7"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Background" Value="#E9EEF2"/>
+                                <Setter Property="Foreground" Value="#7A8794"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="active">
+                                <Setter TargetName="Bd" Property="Background" Value="#0B1160"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24,22,24,48" MaxWidth="960">
+            <Button Style="{StaticResource WebLink}" Content="← Tất cả phim" Margin="0,0,0,12"
+                    Command="{Binding DataContext.HomeCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
 
-            <!-- Suất chiếu -->
-            <TextBlock Text="Chọn suất chiếu" Style="{StaticResource H2}" Margin="0,24,0,8"/>
-            <ListBox ItemsSource="{Binding Dates}" SelectedItem="{Binding SelectedDate}" DisplayMemberPath="Label" BorderThickness="0"
-                     Background="Transparent" Margin="0,0,0,10" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
-                <ListBox.ItemContainerStyle>
-                    <Style TargetType="ListBoxItem">
-                        <Setter Property="Padding" Value="14,8"/>
-                        <Setter Property="Margin" Value="0,0,8,8"/>
-                        <Setter Property="Cursor" Value="Hand"/>
-                        <Setter Property="Template">
-                            <Setter.Value>
-                                <ControlTemplate TargetType="ListBoxItem">
-                                    <Border x:Name="Bd" CornerRadius="10" Background="White" BorderBrush="#B9CFE5" BorderThickness="1" Padding="{TemplateBinding Padding}">
-                                        <ContentPresenter TextElement.FontWeight="SemiBold"/>
-                                    </Border>
+            <!-- Khung trailer 16:9: ảnh phim + nút phát (trailer mở ngay trong cửa sổ) -->
+            <StackPanel DataContext="{Binding Detail.Movie}">
+                <Border x:Name="Media" CornerRadius="12" Background="#142029" Height="{Binding ActualWidth, ElementName=Media, Converter={x:Static local:Ratio.SixteenNine}}">
+                    <Grid x:Name="MediaArea" SizeChanged="MediaArea_SizeChanged">
+                        <Image Source="{Binding Poster, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill" VerticalAlignment="Center"/>
+                        <Rectangle Fill="#66101D2C"/>
+                        <Button Command="{Binding DataContext.TrailerCommand, ElementName=Root}" Cursor="Hand" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                Visibility="{Binding HasTrailer, Converter={StaticResource BoolToVis}}" ToolTip="Xem trailer">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <StackPanel>
+                                        <Border x:Name="Play" Width="78" Height="78" CornerRadius="39" Background="#CCFFFFFF" HorizontalAlignment="Center">
+                                            <TextBlock Text="▶" FontSize="30" Foreground="#16232D" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,0,0,2"/>
+                                        </Border>
+                                        <TextBlock Text="Xem trailer" Foreground="White" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                                    </StackPanel>
                                     <ControlTemplate.Triggers>
-                                        <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="Bd" Property="Background" Value="#345F81"/>
-                                            <Setter Property="Foreground" Value="White"/>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Play" Property="Background" Value="White"/>
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
-                            </Setter.Value>
-                        </Setter>
-                    </Style>
-                </ListBox.ItemContainerStyle>
-            </ListBox>
-            <TextBlock Text="Ngày này chưa có suất chiếu còn bán. Hãy chọn ngày khác." Style="{StaticResource MutedText}"
-                       Visibility="{Binding NoScreenings, Converter={StaticResource BoolToVis}}"/>
-            <ItemsControl ItemsSource="{Binding Screenings}">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Button Command="{Binding DataContext.PickCommand, ElementName=Root}" CommandParameter="{Binding}"
-                                Style="{StaticResource GhostButton}" Margin="0,0,10,10" Padding="14,8" ToolTip="{Binding Address}">
-                            <StackPanel>
-                                <TextBlock Text="{Binding StartLocal, StringFormat=HH:mm}" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center"/>
-                                <TextBlock FontSize="12" Foreground="{StaticResource Muted}" HorizontalAlignment="Center">
-                                    <Run Text="{Binding Room, Mode=OneWay}"/> · còn <Run Text="{Binding AvailableSeats, Mode=OneWay}"/> ghế
-                                </TextBlock>
-                                <TextBlock Text="{Binding Cinema}" FontSize="11.5" Foreground="{StaticResource Muted}" HorizontalAlignment="Center"/>
-                            </StackPanel>
+                            </Button.Template>
                         </Button>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-
-            <!-- AI tóm tắt đánh giá -->
-            <Border Style="{StaticResource Card}" Background="{StaticResource Soft}" Margin="0,18,0,0"
-                    Visibility="{Binding Detail.SummaryOverall, Converter={StaticResource NullToVis}}">
-                <StackPanel>
-                    <TextBlock Text="✨ AI tóm tắt đánh giá của khán giả" FontWeight="Bold" Foreground="{StaticResource Deep}"/>
-                    <TextBlock Text="{Binding Detail.SummaryOverall}" Margin="0,6,0,0"/>
-                    <Grid Margin="0,8,0,0">
-                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock Text="Điểm cộng" FontWeight="SemiBold" Foreground="#15803D"/>
-                            <ItemsControl ItemsSource="{Binding Detail.SummaryPros}">
-                                <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat='+ {0}'}"/></DataTemplate></ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                        <StackPanel Grid.Column="1">
-                            <TextBlock Text="Điểm trừ" FontWeight="SemiBold" Foreground="{StaticResource Danger}"/>
-                            <ItemsControl ItemsSource="{Binding Detail.SummaryCons}">
-                                <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat='– {0}'}"/></DataTemplate></ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
+                        <TextBlock Text="Trailer đang được cập nhật." Foreground="#E5EEF4" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Visibility="{Binding HasTrailer, Converter={StaticResource InverseBoolToVis}}"/>
                     </Grid>
-                </StackPanel>
-            </Border>
+                </Border>
 
-            <!-- Đánh giá -->
-            <TextBlock Text="Đánh giá của khán giả" Style="{StaticResource H2}"/>
-            <Border Style="{StaticResource Card}" Margin="0,0,0,10" Visibility="{Binding Detail.CanReview, Converter={StaticResource BoolToVis}}">
-                <StackPanel>
-                    <TextBlock Text="Bạn đã xem phim này — chia sẻ cảm nhận nhé" FontWeight="SemiBold"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <TextBlock Text="Số sao:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <ComboBox ItemsSource="{Binding RatingChoices}" SelectedItem="{Binding NewRating}" Width="70"/>
+                <TextBlock Text="{Binding Title}" Style="{StaticResource WebH1}" Margin="0,24,0,6"/>
+                <TextBlock Style="{StaticResource WebMutedText}" FontSize="14.5">
+                    <Run Text="{Binding Genre, Mode=OneWay}"/>  ·  <Run Text="{Binding DurationMinutes, Mode=OneWay}"/> phút  ·  <Run Text="{Binding AgeRating, Mode=OneWay}"/>  ·  <Run Text="{Binding Format, Mode=OneWay}"/>
+                </TextBlock>
+                <TextBlock Margin="0,6,0,0" Foreground="{StaticResource WebWarn}" FontWeight="SemiBold" Visibility="{Binding Rating, Converter={StaticResource NullToVis}}">
+                    ★ <Run Text="{Binding Rating, Mode=OneWay, StringFormat=0.0}"/>/5 từ <Run Text="{Binding RatingCount, Mode=OneWay}"/> đánh giá
+                </TextBlock>
+
+                <Border BorderBrush="#99FFFFFF" BorderThickness="0,1,0,0" Margin="0,22,0,0" Padding="0,20,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Giới thiệu phim" Style="{StaticResource WebH2}" Margin="0,0,0,8"/>
+                        <TextBlock Text="{Binding Description, TargetNullValue='Nội dung giới thiệu phim đang được cập nhật.'}" FontSize="15" LineHeight="26"
+                                   MaxWidth="760" HorizontalAlignment="Left" Foreground="{StaticResource WebText}"/>
                     </StackPanel>
-                    <TextBox Text="{Binding NewContent, UpdateSourceTrigger=PropertyChanged}" Height="80" TextWrapping="Wrap" AcceptsReturn="True"
-                             Margin="0,8,0,0" MaxLength="1000"/>
-                    <Button Style="{StaticResource PrimaryButton}" Content="Gửi đánh giá" HorizontalAlignment="Left" Margin="0,8,0,0"
-                            Command="{Binding SubmitReviewCommand}"/>
+                </Border>
+                <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+                    <Button Style="{StaticResource WebPrimary}" Content="Đặt vé" MinWidth="150" MinHeight="44" Click="Book_Click"/>
+                    <Button Style="{StaticResource GhostButton}" Content="✨ Hỏi trợ lý về phim này" Margin="10,0,0,0" MinHeight="44"
+                            Command="{Binding DataContext.AskCommand, ElementName=Root}"/>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- ========== Lịch chiếu ========== -->
+            <TextBlock x:Name="ScheduleAnchor" Text="Lịch chiếu" Style="{StaticResource WebH2}" Margin="0,38,0,12"/>
+            <Border Background="#B8FFFFFF" BorderBrush="#B0FFFFFF" BorderThickness="1" CornerRadius="16" Padding="16,14,16,6">
+                <StackPanel>
+                    <TextBlock Text="Ngày chiếu" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,8"/>
+                    <ListBox Style="{StaticResource DateChipList}" ItemsSource="{Binding Dates}" SelectedItem="{Binding SelectedDate}" DisplayMemberPath="Label"/>
                 </StackPanel>
             </Border>
-            <ItemsControl ItemsSource="{Binding Reviews}">
+            <TextBlock Text="Giờ Việt Nam (UTC+7) · Số ghế trống tại thời điểm tải trang." Style="{StaticResource WebMutedText}" Margin="0,12,0,12"/>
+            <Border Style="{StaticResource GlassPanel}" Visibility="{Binding NoScreenings, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="Chưa có suất chiếu còn bán vào ngày này. Hãy chọn ngày khác."/>
+            </Border>
+            <ItemsControl ItemsSource="{Binding CinemaGroups}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Style="{StaticResource Card}" Margin="0,0,0,8">
+                        <Border Style="{StaticResource GlassPanel}" Margin="0,0,0,16" Padding="20,16,8,6">
                             <StackPanel>
-                                <DockPanel>
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Review.CreatedAtLocal, StringFormat=dd/MM/yyyy}" Style="{StaticResource MutedText}"/>
-                                    <TextBlock Text="{Binding Stars}" Foreground="#F59E0B" FontSize="16"/>
-                                </DockPanel>
-                                <TextBlock Text="{Binding Display}" Margin="0,6,0,0">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="TextWrapping" Value="Wrap"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsHidden}" Value="True">
-                                                    <Setter Property="FontStyle" Value="Italic"/>
-                                                    <Setter Property="Foreground" Value="#58718A"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                                <Button Style="{StaticResource ChipButton}" Content="Xem" HorizontalAlignment="Left" Margin="0,6,0,0"
-                                        Command="{Binding RevealCommand}" Visibility="{Binding IsHidden, Converter={StaticResource BoolToVis}}"/>
+                                <TextBlock Text="{Binding Title}" Style="{StaticResource WebH3}" FontSize="17"/>
+                                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource WebMutedText}" Margin="0,2,0,12"/>
+                                <ItemsControl ItemsSource="{Binding Shows}" ItemTemplate="{StaticResource ShowTileTemplate}">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                </ItemsControl>
                             </StackPanel>
                         </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+
+            <!-- ========== Đánh giá của khán giả ========== -->
+            <Border Style="{StaticResource GlassPanel}" Margin="0,22,0,0">
+                <StackPanel>
+                    <TextBlock Text="Đánh giá của khán giả" Style="{StaticResource WebH2}" Margin="0,0,0,10"/>
+
+                    <!-- AI tóm tắt đánh giá -->
+                    <Border Background="#EEF4FB" CornerRadius="14" Padding="16,12" Margin="0,0,0,14"
+                            Visibility="{Binding Detail.SummaryOverall, Converter={StaticResource NullToVis}}">
+                        <StackPanel>
+                            <TextBlock Text="✨ AI tóm tắt đánh giá" Style="{StaticResource WebH3}"/>
+                            <Grid Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="Điểm khen" FontWeight="SemiBold" Foreground="#15803D"/>
+                                    <ItemsControl ItemsSource="{Binding Detail.SummaryPros}">
+                                        <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat='• {0}'}" Margin="0,2,0,0"/></DataTemplate></ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="Điểm chê" FontWeight="SemiBold" Foreground="{StaticResource Danger}"/>
+                                    <ItemsControl ItemsSource="{Binding Detail.SummaryCons}">
+                                        <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat='• {0}'}" Margin="0,2,0,0"/></DataTemplate></ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="{Binding Detail.SummaryOverall}" Margin="0,10,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Viết đánh giá -->
+                    <StackPanel Visibility="{Binding Detail.CanReview, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Điểm đánh giá" FontWeight="SemiBold" FontSize="13.5"/>
+                        <ComboBox ItemsSource="{Binding RatingChoices}" SelectedItem="{Binding NewRating}" Width="120" HorizontalAlignment="Left" Margin="0,6,0,10"
+                                  Padding="8,6">
+                            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat='{}{0} sao'}"/></DataTemplate></ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock Text="Cảm nhận của bạn" FontWeight="SemiBold" FontSize="13.5"/>
+                        <TextBox Text="{Binding NewContent, UpdateSourceTrigger=PropertyChanged}" Height="90" TextWrapping="Wrap" AcceptsReturn="True"
+                                 VerticalContentAlignment="Top" Margin="0,6,0,12" MaxLength="1000" BorderBrush="#D1DDE5" Padding="8"/>
+                        <Button Style="{StaticResource WebPrimary}" Content="Gửi đánh giá" HorizontalAlignment="Left" Command="{Binding SubmitReviewCommand}"/>
+                    </StackPanel>
+                    <TextBlock Text="Thành viên có vé của phim có thể đánh giá một lần sau khi suất chiếu kết thúc." Style="{StaticResource WebMutedText}"
+                               Visibility="{Binding Detail.CanReview, Converter={StaticResource InverseBoolToVis}}"/>
+
+                    <TextBlock Text="Chưa có đánh giá công khai." Style="{StaticResource WebMutedText}" Margin="0,14,0,0">
+                        <TextBlock.Visibility>
+                            <Binding Path="Reviews.Count" Converter="{StaticResource CountToVis}" ConverterParameter="invert"/>
+                        </TextBlock.Visibility>
+                    </TextBlock>
+                    <ItemsControl ItemsSource="{Binding Reviews}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{StaticResource WebBorder}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,14,0,0">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Review.CreatedAtLocal, StringFormat=dd/MM/yyyy}" Style="{StaticResource WebMutedText}"/>
+                                            <TextBlock FontWeight="SemiBold">
+                                                <Run Text="{Binding Review.Rating, Mode=OneWay}"/> / 5 sao  <Run Text="{Binding Stars, Mode=OneWay}" Foreground="#F59E0B"/>
+                                            </TextBlock>
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding Display}" Margin="0,6,0,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="TextWrapping" Value="Wrap"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsHidden}" Value="True">
+                                                            <Setter Property="FontStyle" Value="Italic"/>
+                                                            <Setter Property="Foreground" Value="#657585"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <Button Style="{StaticResource WebButton}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                                Content="Cảnh báo tiết lộ nội dung phim (AI phát hiện) · Xem nội dung"
+                                                Command="{Binding RevealCommand}" Visibility="{Binding IsHidden, Converter={StaticResource BoolToVis}}"/>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <!-- Phân trang đánh giá: "1 - 10 / 39 đánh giá" và « ‹ 1 2 3 › » -->
+                    <StackPanel HorizontalAlignment="Left" Margin="0,20,0,0" Visibility="{Binding TotalReviews, Converter={StaticResource CountToVis}}">
+                        <TextBlock Text="{Binding ReviewRange}" Style="{StaticResource WebMutedText}" FontSize="14" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                        <Border CornerRadius="6" BorderBrush="#D9E3E9" BorderThickness="1" Background="White" ClipToBounds="True"
+                                Visibility="{Binding HasReviewPages, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource PagerButton}" Content="«" ToolTip="Trang đầu" Command="{Binding FirstReviewsCommand}" IsEnabled="{Binding CanPrevReviews}"/>
+                                <Button Style="{StaticResource PagerButton}" Content="‹" ToolTip="Trang trước" Command="{Binding PrevReviewsCommand}" IsEnabled="{Binding CanPrevReviews}"/>
+                                <ItemsControl ItemsSource="{Binding ReviewPages}">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Content="{Binding Number}" ToolTip="{Binding Number, StringFormat='Trang {0}'}"
+                                                    Command="{Binding DataContext.GoToReviewsCommand, ElementName=Root}" CommandParameter="{Binding}">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource PagerButton}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                                <Setter Property="Tag" Value="active"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Style="{StaticResource PagerButton}" Content="›" ToolTip="Trang sau" Command="{Binding NextReviewsCommand}" IsEnabled="{Binding CanNextReviews}"/>
+                                <Button Style="{StaticResource PagerButton}" Content="»" ToolTip="Trang cuối" Command="{Binding LastReviewsCommand}" IsEnabled="{Binding CanNextReviews}"
+                                        BorderThickness="0"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

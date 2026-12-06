@@ -69,6 +69,35 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
             : BadRequest(new AppMessageDto(page.RegisterError ?? "Chưa đăng ký được. Vui lòng kiểm tra thông tin."));
     }
 
+    // ===== Quên mật khẩu / đổi mật khẩu =====
+
+    /// <summary>Gửi mã OTP 6 số tới số điện thoại thành viên (chế độ thử: trả mã về để hiển thị, không gửi SMS).</summary>
+    [HttpPost("phien/quen-mat-khau/otp"), ValidateAntiForgeryToken, EnableRateLimiting("CustomerAppLogin")]
+    public async Task<IActionResult> RequestOtp(AppOtpRequest input, [FromServices] PasswordOtpService otp)
+    {
+        var result = await otp.RequestAsync(input.Phone, HttpContext.RequestAborted);
+        var dto = new AppOtpSentDto(result.Message, result.ResendSeconds, result.DemoCode);
+        return result.Ok ? Ok(dto) : BadRequest(dto);
+    }
+
+    /// <summary>Đặt mật khẩu mới bằng mã OTP. Thành công thì app đăng nhập lại bằng mật khẩu mới.</summary>
+    [HttpPost("phien/quen-mat-khau"), ValidateAntiForgeryToken, EnableRateLimiting("CustomerAppLogin")]
+    public async Task<IActionResult> ResetPassword(AppResetPasswordRequest input, [FromServices] PasswordOtpService otp)
+    {
+        var error = await otp.ResetAsync(input.Phone, input.Code, input.NewPassword, input.ConfirmPassword, HttpContext.RequestAborted);
+        return error is null ? Ok(new AppMessageDto("Đã đặt lại mật khẩu.")) : BadRequest(new AppMessageDto(error));
+    }
+
+    /// <summary>Đổi mật khẩu cho thành viên đang đăng nhập (cần mật khẩu hiện tại).</summary>
+    [HttpPost("phien/doi-mat-khau"), ValidateAntiForgeryToken, EnableRateLimiting("CustomerAppLogin")]
+    public async Task<IActionResult> ChangePassword(AppChangePasswordRequest input, [FromServices] PasswordOtpService otp)
+    {
+        var customer = await ChatConversationService.ReadCustomerAsync(HttpContext);
+        if (customer?.MemberId is not int memberId) return Unauthorized(new AppMessageDto("Vui lòng đăng nhập thành viên để đổi mật khẩu."));
+        var error = await otp.ChangeAsync(memberId, input.CurrentPassword, input.NewPassword, input.ConfirmPassword, HttpContext.RequestAborted);
+        return error is null ? Ok(new AppMessageDto("Đã đổi mật khẩu.")) : BadRequest(new AppMessageDto(error));
+    }
+
     [HttpPost("phien/dang-xuat"), ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {

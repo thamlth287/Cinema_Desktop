@@ -26,6 +26,11 @@ public partial class AccountView : UserControl
         if (e.Key == Key.Enter) Login_Click(sender, e);
     }
 
+    private async void Reset_Click(object sender, RoutedEventArgs e)
+    {
+        if (Account is { } account) await account.ResetAsync(ResetPassword.Password, ResetConfirm.Password);
+    }
+
     private async void Register_Click(object sender, RoutedEventArgs e)
     {
         if (Account is { } account) await account.RegisterAsync(RegPassword.Password, RegConfirm.Password);

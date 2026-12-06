@@ -32,10 +32,37 @@ public sealed class EmptyToVisibilityConverter : IValueConverter
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
 }
 
+/// <summary>Ẩn khi null/rỗng. ConverterParameter="invert": ngược lại, chỉ hiện khi null/rỗng.</summary>
 public sealed class NullToVisibilityConverter : IValueConverter
 {
-    public object Convert(object? value, Type t, object p, CultureInfo c) =>
-        value is null || value is string { Length: 0 } || value is System.Collections.ICollection { Count: 0 } ? Visibility.Collapsed : Visibility.Visible;
+    public object Convert(object? value, Type t, object p, CultureInfo c)
+    {
+        bool empty = value is null || value is string { Length: 0 } || value is System.Collections.ICollection { Count: 0 };
+        if (p as string == "invert") empty = !empty;
+        return empty ? Visibility.Collapsed : Visibility.Visible;
+    }
+    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
+}
+
+/// <summary>Số lượng (vd. Reviews.Count) → hiện khi &gt; 0; ConverterParameter="invert" thì chỉ hiện khi bằng 0.</summary>
+public sealed class CountToVisibilityConverter : IValueConverter
+{
+    public object Convert(object? value, Type t, object p, CultureInfo c)
+    {
+        bool any = value is int n && n > 0;
+        if (p as string == "invert") any = !any;
+        return any ? Visibility.Visible : Visibility.Collapsed;
+    }
+    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
+}
+
+/// <summary>Chiều rộng → chiều cao theo tỉ lệ khung hình (ảnh/trailer 16:9 giống web).</summary>
+public sealed class Ratio : IValueConverter
+{
+    public static readonly Ratio SixteenNine = new(9.0 / 16.0);
+    private readonly double factor;
+    private Ratio(double factor) => this.factor = factor;
+    public object Convert(object value, Type t, object p, CultureInfo c) => value is double w && w > 0 ? w * factor : double.NaN;
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
 }
 
@@ -71,26 +98,118 @@ public sealed class MoneyConverter : IValueConverter
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
 }
 
-/// <summary>Màu ghế theo trạng thái: trống, bạn đang giữ, khách khác giữ, đã bán, khóa; ghế đôi tô hồng nhạt.</summary>
+/// <summary>
+/// Màu ghế giống Cổng khách web: trống đỏ, đã bán/khóa xám đen, bạn đang chọn đỏ thẫm chuyển đen,
+/// khách khác đang giữ sọc xám xanh. Tham số "border" trả về màu viền.
+/// </summary>
 public sealed class SeatBrushConverter : IMultiValueConverter
 {
     private static SolidColorBrush B(string hex) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)); b.Freeze(); return b; }
-    private static readonly Brush Free = B("#FFFFFF"), Couple = B("#FCE7F3"), Vip = B("#FEF3C7"), Mine = B("#F59E0B"), Held = B("#CBD5E1"), Sold = B("#64748B"), Blocked = B("#00000000");
+    private static Color C(string hex) => (Color)ColorConverter.ConvertFromString(hex);
+
+    private static readonly Brush Free = B("#C93849"), Sold = B("#252931");
+    private static readonly Brush Mine = Freeze(new LinearGradientBrush(C("#A7273C"), C("#201B25"), 50));
+    private static readonly Brush Held = Freeze(new LinearGradientBrush(new GradientStopCollection
+    {
+        new(C("#53647B"), 0), new(C("#53647B"), 0.5), new(C("#697D95"), 0.5), new(C("#697D95"), 1),
+    }) { MappingMode = BrushMappingMode.Absolute, StartPoint = new Point(0, 0), EndPoint = new Point(8.5, 8.5), SpreadMethod = GradientSpreadMethod.Repeat });
+    private static readonly Brush FreeBorder = B("#AE283A"), MineBorder = B("#721D32"), HeldBorder = B("#2E4056");
+
+    private static Brush Freeze(Brush b) { b.Freeze(); return b; }
+
+    /// <summary>Màu dùng cho ô chú thích (legend) theo cùng bảng màu.</summary>
+    public static Brush For(SeatStatus status) => status switch
+    {
+        SeatStatus.Available => Free,
+        SeatStatus.HeldByMe => Mine,
+        SeatStatus.Held => Held,
+        _ => Sold,
+    };
+
     public object Convert(object[] values, Type t, object p, CultureInfo c)
     {
         var status = values.Length > 0 && values[0] is SeatStatus s ? s : SeatStatus.Blocked;
-        bool couple = values.Length > 1 && values[1] is true;
-        bool vip = values.Length > 2 && values[2] is string type && type.Equals("VIP", StringComparison.OrdinalIgnoreCase);
-        return status switch
-        {
-            SeatStatus.Available => couple ? Couple : vip ? Vip : Free,
-            SeatStatus.HeldByMe => Mine,
-            SeatStatus.Held => Held,
-            SeatStatus.Sold => Sold,
-            _ => Blocked,
-        };
+        if (p as string == "border")
+            return status switch
+            {
+                SeatStatus.Available => FreeBorder,
+                SeatStatus.HeldByMe => MineBorder,
+                SeatStatus.Held => HeldBorder,
+                _ => Sold,
+            };
+        return For(status);
     }
     public object[] ConvertBack(object value, Type[] t, object p, CultureInfo c) => throw new NotSupportedException();
+}
+
+/// <summary>Một mục chú thích màu ghế trong XAML: Key là SeatStatus, Value là nhãn hiển thị.</summary>
+public sealed class LegendEntry
+{
+    public string Key { get; set; } = "";
+    public string Value { get; set; } = "";
+}
+
+/// <summary>Ô chú thích ghế: SeatStatus → cùng màu với sơ đồ ghế.</summary>
+public sealed class SeatLegendConverter : IValueConverter
+{
+    public object Convert(object value, Type t, object p, CultureInfo c) =>
+        SeatBrushConverter.For(Enum.TryParse<SeatStatus>(p as string ?? value?.ToString(), out var s) ? s : SeatStatus.Sold);
+    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
+}
+
+/// <summary>Nền minh họa combo giống web: Solo vàng cam, Couple hồng, Gia đình xanh lá (theo mã sản phẩm).</summary>
+public sealed class ComboArtConverter : IValueConverter
+{
+    private static Brush R(string inner, string outer)
+    {
+        var b = new RadialGradientBrush((Color)ColorConverter.ConvertFromString(inner), (Color)ColorConverter.ConvertFromString(outer))
+        { Center = new Point(0.55, 0.8), GradientOrigin = new Point(0.55, 0.8), RadiusX = 0.8, RadiusY = 0.8 };
+        b.Freeze();
+        return b;
+    }
+    private static readonly Brush Solo = R("#FFDE96", "#F6B969"), Couple = R("#FFD5C1", "#D68D84"), Family = R("#E9E8B2", "#A4BE92"), Other = R("#E8F1FB", "#B9D0EA");
+
+    public object Convert(object value, Type t, object p, CultureInfo c) => (value as string ?? "").ToUpperInvariant() switch
+    {
+        "COMBO-SOLO" => Solo,
+        "COMBO-COUPLE" => Couple,
+        "COMBO-FAMILY" => Family,
+        _ => value is string code && code.Contains("COMBO", StringComparison.OrdinalIgnoreCase) ? Solo : Other,
+    };
+    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
+}
+
+/// <summary>
+/// Cuộn chuột trong một kệ phim cuộn ngang: chuyển lên ScrollViewer cha để trang vẫn cuộn dọc bình thường
+/// (giữ Shift để cuộn ngang kệ phim).
+/// </summary>
+public static class WheelForward
+{
+    public static readonly DependencyProperty EnabledProperty = DependencyProperty.RegisterAttached("Enabled", typeof(bool), typeof(WheelForward),
+        new PropertyMetadata(false, (d, e) =>
+        {
+            if (d is not UIElement element) return;
+            if (e.NewValue is true) element.PreviewMouseWheel += OnWheel;
+            else element.PreviewMouseWheel -= OnWheel;
+        }));
+    public static bool GetEnabled(DependencyObject d) => (bool)d.GetValue(EnabledProperty);
+    public static void SetEnabled(DependencyObject d, bool value) => d.SetValue(EnabledProperty, value);
+
+    private static void OnWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+    {
+        if (sender is ScrollViewer own && System.Windows.Input.Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Shift))
+        {
+            own.ScrollToHorizontalOffset(own.HorizontalOffset - e.Delta);
+            e.Handled = true;
+            return;
+        }
+        if (sender is not DependencyObject d) return;
+        var parent = VisualTreeHelper.GetParent(d);
+        while (parent is not null and not ScrollViewer) parent = VisualTreeHelper.GetParent(parent);
+        if (parent is not ScrollViewer outer) return;
+        e.Handled = true;
+        outer.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = UIElement.MouseWheelEvent, Source = sender });
+    }
 }
 
 /// <summary>

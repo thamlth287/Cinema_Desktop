@@ -47,7 +47,23 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Lớp phủ đang mở trong cửa sổ chính (trailer, tài khoản, xác nhận) hoặc null.</summary>
     [ObservableProperty] private OverlayViewModel? overlay;
 
-    [RelayCommand] public void CloseOverlay() => Overlay = null;
+    /// <summary>Mục menu đang sáng trên thanh điều hướng: "home", "schedule", "tickets" hoặc rỗng.</summary>
+    [ObservableProperty] private string section = "home";
+
+    partial void OnCurrentChanged(PageViewModel? value) => Section = value switch
+    {
+        HomeViewModel or MovieViewModel => "home",
+        ScheduleViewModel => "schedule",
+        TicketsViewModel or ReceiptViewModel => "tickets",
+        _ => "",
+    };
+
+    [RelayCommand]
+    public void CloseOverlay()
+    {
+        if (Overlay is AccountViewModel) afterSignIn = null;   // khách đóng khung đăng nhập: bỏ việc đặt vé đang chờ
+        Overlay = null;
+    }
 
     public async Task InitializeAsync()
     {
@@ -59,6 +75,12 @@ public sealed partial class MainViewModel : ObservableObject
     {
         IsMember = Api.Session?.IsMember == true;
         CustomerLabel = IsMember ? Api.Session?.Name ?? "Thành viên" : "Khách vãng lai";
+        // Hết phiên đăng nhập khi đang chọn ghế/thanh toán: quay về trang chủ (đặt vé cần đăng nhập)
+        if (!IsMember && Current is SeatsViewModel or CheckoutViewModel)
+        {
+            history.Clear();
+            _ = NavigateAsync(new HomeViewModel(this), push: false);
+        }
     }
 
     // ===== Điều hướng =====
@@ -89,9 +111,12 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand] private Task ScheduleAsync() => NavigateAsync(new ScheduleViewModel(this));
     [RelayCommand] private Task TicketsAsync() => NavigateAsync(new TicketsViewModel(this));
 
-    public Task OpenMovieAsync(int id, DateOnly? date = null) => NavigateAsync(new MovieViewModel(this, id, date));
-    public Task OpenSeatsAsync(int showtimeId) => NavigateAsync(new SeatsViewModel(this, showtimeId));
-    public Task OpenCheckoutAsync(int showtimeId, Guid? draft = null) => NavigateAsync(new CheckoutViewModel(this, showtimeId, draft));
+    public Task OpenMovieAsync(int id, DateOnly? date = null, bool focusSchedule = false) => NavigateAsync(new MovieViewModel(this, id, date, focusSchedule));
+    // Đặt vé (chọn ghế, thanh toán) chỉ dành cho thành viên đã đăng nhập: khách vãng lai được mời đăng nhập/đăng ký trước,
+    // đăng nhập xong thì đi tiếp đúng màn hình đang định mở.
+    public Task OpenSeatsAsync(int showtimeId) => RequireMemberAsync(() => NavigateAsync(new SeatsViewModel(this, showtimeId)));
+    public Task OpenCheckoutAsync(int showtimeId, Guid? draft = null) =>
+        RequireMemberAsync(() => NavigateAsync(new CheckoutViewModel(this, showtimeId, draft)));
     public Task OpenReceiptAsync(AppReceiptDto receipt) => NavigateAsync(new ReceiptViewModel(this, receipt));
 
     public void OpenTrailer(int movieId, string title) =>
@@ -117,16 +142,30 @@ public sealed partial class MainViewModel : ObservableObject
 
     // ===== Tài khoản =====
 
-    [RelayCommand] private void Account() => Overlay = new AccountViewModel(this);
+    /// <summary>Việc cần làm tiếp sau khi khách đăng nhập thành công (vd. mở sơ đồ ghế của suất vừa chọn).</summary>
+    private Func<Task>? afterSignIn;
+
+    [RelayCommand] private void Account() { afterSignIn = null; Overlay = new AccountViewModel(this); }
+    [RelayCommand] private void ChangePassword() => Overlay = new ChangePasswordViewModel(this);
+
+    private Task RequireMemberAsync(Func<Task> next)
+    {
+        if (IsMember) return next();
+        afterSignIn = next;
+        Overlay = new AccountViewModel(this) { Error = "Vui lòng đăng nhập hoặc đăng ký thành viên để đặt vé." };
+        return Task.CompletedTask;
+    }
 
     /// <summary>Đăng nhập/đăng ký thành công: đóng lớp phủ, tải lại màn hình đang xem theo tài khoản mới.</summary>
     public async Task SignedInAsync(string message)
     {
+        var next = afterSignIn;
         CloseOverlay();
         Chat.Clear();
         if (IsChatOpen) await Chat.OpenAsync();
         ShowInfo(message);
-        if (Current is not null) await RunAsync(Current.LoadAsync);
+        if (next is not null) await next();
+        else if (Current is not null) await RunAsync(Current.LoadAsync);
     }
 
     [RelayCommand]

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CinemaPOS.Shared.Dtos;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using System.Windows.Threading;
 
 namespace CinemaPOS.Customer.ViewModels;
 
@@ -19,32 +20,132 @@ public sealed record DateChoice(DateOnly Date, string Label)
     }
 }
 
-/// <summary>Trang chủ: phim đang chiếu / sắp chiếu, tìm theo tên (gõ không dấu được), câu hỏi gợi ý cho trợ lý.</summary>
-public sealed partial class HomeViewModel(MainViewModel main) : PageViewModel(main)
+/// <summary>Ô suất chiếu giống web: giờ, phòng, "Còn N vé trống" / "Chỉ còn N vé trống" / "Hết vé" và nút đặt.</summary>
+public sealed record ShowItem(AppScreeningDto Show, string Detail, bool Primary)
 {
-    public ObservableCollection<AppMovieDto> Movies { get; } = [];
+    public bool IsSoldOut => Show.AvailableSeats <= 0;
+    public bool IsLow => !IsSoldOut && Show.AvailableSeats <= 10;
+    public bool CanBook => !IsSoldOut;
+    public string Availability => IsSoldOut ? "Hết vé" : IsLow ? $"Chỉ còn {Show.AvailableSeats} vé trống" : $"Còn {Show.AvailableSeats} vé trống";
+    public string ActionLabel => IsSoldOut ? "Hết vé" : Primary ? "Đặt vé" : "Chọn ghế";
+}
+
+/// <summary>Một nút số trang trong thanh phân trang.</summary>
+public sealed record PageButton(int Number, bool IsCurrent);
+
+/// <summary>Một kệ phim cuộn ngang trên trang chủ ("Phim hot", "Có suất hôm nay"…).</summary>
+public sealed record MovieShelf(string Title, List<AppMovieDto> Movies);
+
+/// <summary>Một slide của carousel "Phim hot".</summary>
+public sealed partial class HeroSlide(AppMovieDto movie, int index) : ObservableObject
+{
+    public AppMovieDto Movie { get; } = movie;
+    public int Index { get; } = index;
+    [ObservableProperty] private bool isActive;
+}
+
+/// <summary>Suất chiếu gom theo rạp (Chi tiết phim) hoặc theo phim (Lịch chiếu).</summary>
+public sealed record ShowGroup(string Title, string Subtitle, int MovieId, string? Poster, List<ShowItem> Shows);
+
+/// <summary>
+/// Trang chủ giống Cổng khách web: carousel "Phim hot" tự chuyển 5 giây/lần, các kệ phim cuộn ngang
+/// (Phim hot, Có suất hôm nay, Có lịch sắp tới…). Vẫn giữ tab Đang chiếu/Sắp chiếu, ô tìm phim và câu hỏi nhanh cho trợ lý.
+/// </summary>
+public sealed partial class HomeViewModel : PageViewModel
+{
+    private readonly DispatcherTimer heroTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+
+    public HomeViewModel(MainViewModel main) : base(main)
+    {
+        heroTimer.Tick += (_, _) => { if (Slides.Count > 1) Select(HeroIndex + 1); };
+    }
+
+    public ObservableCollection<MovieShelf> Shelves { get; } = [];
+    public ObservableCollection<HeroSlide> Slides { get; } = [];
     public IReadOnlyList<string> Questions { get; } =
         ["Hôm nay có phim gì hay?", "Gợi ý phim cho mình", "Phim nào hợp cho trẻ em?", "Giá vé bao nhiêu?", "Có khuyến mãi không?"];
 
     [ObservableProperty] private string status = "now";
     [ObservableProperty] private string search = "";
     [ObservableProperty] private bool isEmpty;
+    [ObservableProperty] private HeroSlide? hero;
+    [ObservableProperty] private int heroIndex;
+    [ObservableProperty] private bool heroPaused;
+    public bool HasHero => Slides.Count > 0;
+    public bool HasManySlides => Slides.Count > 1;
     public string Heading => Status == "upcoming" ? "Phim sắp chiếu" : "Phim đang chiếu";
 
     public override async Task LoadAsync()
     {
-        var list = await Api.MoviesAsync(Status, Search);
-        Movies.Clear();
-        foreach (var m in list) Movies.Add(m);
-        IsEmpty = Movies.Count == 0;
+        var query = Search.Trim();
+        var list = await Api.MoviesAsync(Status, query);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        var sorted = list.OrderBy(m => m.NextShowLocal ?? DateTime.MaxValue).ThenBy(m => m.Title).ToList();
+
+        // Phim hot: tối đa 5 phim có suất gần nhất (giống web). Chỉ tính lại ở tab Đang chiếu khi không tìm kiếm.
+        if (Status == "now" && query.Length == 0)
+        {
+            var featured = sorted.Where(m => m.NextShowLocal.HasValue).Take(5).ToList();
+            if (featured.Count == 0) featured = sorted.Take(5).ToList();
+            Slides.Clear();
+            for (int i = 0; i < featured.Count; i++) Slides.Add(new HeroSlide(featured[i], i));
+            HeroIndex = 0;
+            Select(0);
+            OnPropertyChanged(nameof(HasHero));
+            OnPropertyChanged(nameof(HasManySlides));
+            RestartTimer();
+        }
+
+        Shelves.Clear();
+        if (query.Length > 0)
+        {
+            if (sorted.Count > 0) Shelves.Add(new MovieShelf($"Kết quả cho \"{query}\"", sorted));
+        }
+        else if (Status == "upcoming")
+        {
+            if (sorted.Count > 0) Shelves.Add(new MovieShelf("Phim sắp chiếu", sorted));
+        }
+        else
+        {
+            if (Slides.Count > 0) Shelves.Add(new MovieShelf("Phim hot", Slides.Select(s => s.Movie).ToList()));
+            foreach (var group in sorted.GroupBy(m => m.NextShowLocal is not { } next ? "Chưa có lịch chiếu"
+                         : DateOnly.FromDateTime(next) == today ? "Có suất hôm nay" : "Có lịch sắp tới"))
+                Shelves.Add(new MovieShelf(group.Key, group.ToList()));
+        }
+        IsEmpty = sorted.Count == 0;
         OnPropertyChanged(nameof(Heading));
     }
 
-    [RelayCommand] private Task ShowNowAsync() { Status = "now"; return Main.RunAsync(LoadAsync); }
-    [RelayCommand] private Task ShowUpcomingAsync() { Status = "upcoming"; return Main.RunAsync(LoadAsync); }
+    private void Select(int index)
+    {
+        if (Slides.Count == 0) { Hero = null; return; }
+        HeroIndex = (index % Slides.Count + Slides.Count) % Slides.Count;
+        foreach (var slide in Slides) slide.IsActive = slide.Index == HeroIndex;
+        Hero = Slides[HeroIndex];
+    }
+
+    private void RestartTimer()
+    {
+        heroTimer.Stop();
+        if (!HeroPaused && Slides.Count > 1) heroTimer.Start();
+    }
+
+    [RelayCommand] private void NextSlide() { Select(HeroIndex + 1); RestartTimer(); }
+    [RelayCommand] private void PrevSlide() { Select(HeroIndex - 1); RestartTimer(); }
+    [RelayCommand] private void GoToSlide(HeroSlide slide) { Select(slide.Index); RestartTimer(); }
+    [RelayCommand] private void TogglePause() { HeroPaused = !HeroPaused; RestartTimer(); }
+
+    [RelayCommand] private Task ShowNowAsync() { Status = "now"; Search = ""; return Main.RunAsync(LoadAsync); }
+    [RelayCommand] private Task ShowUpcomingAsync() { Status = "upcoming"; Search = ""; return Main.RunAsync(LoadAsync); }
     [RelayCommand] private Task FindAsync() => Main.RunAsync(LoadAsync);
-    [RelayCommand] private Task OpenAsync(AppMovieDto movie) => Main.OpenMovieAsync(movie.Id, movie.NextShowLocal is { } d ? DateOnly.FromDateTime(d) : null);
+    [RelayCommand] private Task OpenAsync(AppMovieDto movie) => Main.OpenMovieAsync(movie.Id, NextDay(movie));
+    /// <summary>Nút "Đặt vé" trên thẻ phim: mở chi tiết phim và cuộn ngay tới Lịch chiếu.</summary>
+    [RelayCommand] private Task BookAsync(AppMovieDto movie) => Main.OpenMovieAsync(movie.Id, NextDay(movie), focusSchedule: true);
     [RelayCommand] private Task AskAsync(string question) => Main.AskAssistantAsync(question);
+
+    private static DateOnly? NextDay(AppMovieDto movie) => movie.NextShowLocal is { } d ? DateOnly.FromDateTime(d) : null;
+
+    public override void Leave() => heroTimer.Stop();
 }
 
 public sealed partial class ReviewItem(AppReviewDto review) : ObservableObject
@@ -58,11 +159,51 @@ public sealed partial class ReviewItem(AppReviewDto review) : ObservableObject
 }
 
 /// <summary>Chi tiết phim: thông tin, AI tóm tắt đánh giá, đánh giá khán giả (che spoiler), suất chiếu theo ngày, trailer, viết đánh giá.</summary>
-public sealed partial class MovieViewModel(MainViewModel main, int movieId, DateOnly? date) : PageViewModel(main)
+public sealed partial class MovieViewModel(MainViewModel main, int movieId, DateOnly? date, bool focusSchedule = false) : PageViewModel(main)
 {
+    /// <summary>Mở từ nút "Đặt vé": màn hình cuộn tới phần Lịch chiếu sau khi tải xong.</summary>
+    public bool FocusSchedule { get; set; } = focusSchedule;
+    public ObservableCollection<ShowGroup> CinemaGroups { get; } = [];
     public List<DateChoice> Dates { get; } = DateChoice.NextDays();
     public ObservableCollection<AppScreeningDto> Screenings { get; } = [];
+    /// <summary>Đánh giá chia trang, mỗi trang 10 đánh giá; thanh phân trang « ‹ 1 2 3 › » bên dưới.</summary>
     public ObservableCollection<ReviewItem> Reviews { get; } = [];
+    public ObservableCollection<PageButton> ReviewPages { get; } = [];
+    public const int ReviewPageSize = 10;
+    private List<ReviewItem> allReviews = [];
+    [ObservableProperty] private int reviewPage = 1;
+    public int TotalReviews => allReviews.Count;
+    public int ReviewPageCount => Math.Max(1, (allReviews.Count + ReviewPageSize - 1) / ReviewPageSize);
+    public bool HasReviewPages => ReviewPageCount > 1;
+    public bool CanPrevReviews => ReviewPage > 1;
+    public bool CanNextReviews => ReviewPage < ReviewPageCount;
+    /// <summary>"1 - 10 / 39 đánh giá"</summary>
+    public string ReviewRange => allReviews.Count == 0 ? ""
+        : $"{(ReviewPage - 1) * ReviewPageSize + 1} - {Math.Min(ReviewPage * ReviewPageSize, allReviews.Count)} / {allReviews.Count} đánh giá";
+
+    private void ShowReviewPage(int page)
+    {
+        ReviewPage = Math.Clamp(page, 1, ReviewPageCount);
+        Reviews.Clear();
+        foreach (var r in allReviews.Skip((ReviewPage - 1) * ReviewPageSize).Take(ReviewPageSize)) Reviews.Add(r);
+        // Hiện tối đa 5 số trang quanh trang đang xem
+        int from = Math.Max(1, Math.Min(ReviewPage - 2, ReviewPageCount - 4));
+        int to = Math.Min(ReviewPageCount, from + 4);
+        ReviewPages.Clear();
+        for (int i = from; i <= to; i++) ReviewPages.Add(new PageButton(i, i == ReviewPage));
+        OnPropertyChanged(nameof(TotalReviews));
+        OnPropertyChanged(nameof(ReviewPageCount));
+        OnPropertyChanged(nameof(HasReviewPages));
+        OnPropertyChanged(nameof(CanPrevReviews));
+        OnPropertyChanged(nameof(CanNextReviews));
+        OnPropertyChanged(nameof(ReviewRange));
+    }
+
+    [RelayCommand] private void FirstReviews() => ShowReviewPage(1);
+    [RelayCommand] private void PrevReviews() => ShowReviewPage(ReviewPage - 1);
+    [RelayCommand] private void NextReviews() => ShowReviewPage(ReviewPage + 1);
+    [RelayCommand] private void LastReviews() => ShowReviewPage(ReviewPageCount);
+    [RelayCommand] private void GoToReviews(PageButton page) => ShowReviewPage(page.Number);
     public IReadOnlyList<int> RatingChoices { get; } = [5, 4, 3, 2, 1];
 
     [ObservableProperty] private AppMovieDetailDto? detail;
@@ -80,8 +221,8 @@ public sealed partial class MovieViewModel(MainViewModel main, int movieId, Date
             var day = SelectedDate?.Date ?? date ?? Dates[0].Date;
             Detail = await Api.MovieAsync(movieId, day);
             SelectedDate = Dates.FirstOrDefault(d => d.Date == Detail.Date) ?? new DateChoice(Detail.Date, $"{Detail.Date:dd/MM}");
-            Reviews.Clear();
-            foreach (var r in Detail.Reviews) Reviews.Add(new ReviewItem(r));
+            allReviews = Detail.Reviews.Select(r => new ReviewItem(r)).ToList();
+            ShowReviewPage(1);
             FillScreenings(Detail.Screenings);
         }
         finally { loading = false; }
@@ -91,6 +232,10 @@ public sealed partial class MovieViewModel(MainViewModel main, int movieId, Date
     {
         Screenings.Clear();
         foreach (var s in list.Where(s => s.StartLocal > DateTime.UtcNow.AddHours(7))) Screenings.Add(s);
+        CinemaGroups.Clear();
+        foreach (var cinema in Screenings.GroupBy(s => s.Cinema))
+            CinemaGroups.Add(new ShowGroup(cinema.Key, cinema.First().Address, 0, null,
+                cinema.Select(s => new ShowItem(s, $"Đến {s.EndLocal:HH:mm} · {s.Room}", Primary: false)).ToList()));
         NoScreenings = Screenings.Count == 0;
     }
 
@@ -120,16 +265,31 @@ public sealed partial class ScheduleViewModel(MainViewModel main) : PageViewMode
 {
     public List<DateChoice> Dates { get; } = DateChoice.NextDays();
     public ObservableCollection<AppScreeningDto> Shows { get; } = [];
+    /// <summary>Suất chiếu gom theo phim: ảnh phim bên trái, các ô giờ chiếu bên phải (giống trang Lịch chiếu web).</summary>
+    public ObservableCollection<ShowGroup> Movies { get; } = [];
     [ObservableProperty] private DateChoice? selectedDate;
     [ObservableProperty] private bool isEmpty;
+    private Dictionary<int, string?>? posters;
 
     public override async Task LoadAsync()
     {
         SelectedDate ??= Dates[0];
         var now = DateTime.UtcNow.AddHours(7);
         var list = await Api.ScheduleAsync(SelectedDate.Date);
+        if (posters is null)
+        {
+            posters = [];
+            foreach (var m in (await Api.MoviesAsync("now", null)).Concat(await Api.MoviesAsync("upcoming", null))) posters.TryAdd(m.Id, m.Poster);
+        }
         Shows.Clear();
         foreach (var s in list.Where(s => s.StartLocal > now)) Shows.Add(s);
+        Movies.Clear();
+        foreach (var movie in Shows.GroupBy(s => s.MovieId))
+        {
+            var first = movie.First();
+            Movies.Add(new ShowGroup(first.Movie, first.Format, movie.Key, posters.GetValueOrDefault(movie.Key),
+                movie.Select(s => new ShowItem(s, $"{s.Cinema} · {s.Room}", Primary: true)).ToList()));
+        }
         IsEmpty = Shows.Count == 0;
     }
 
@@ -139,7 +299,7 @@ public sealed partial class ScheduleViewModel(MainViewModel main) : PageViewMode
     }
 
     [RelayCommand] private Task PickAsync(AppScreeningDto show) => Main.OpenSeatsAsync(show.Id);
-    [RelayCommand] private Task MovieAsync(AppScreeningDto show) => Main.OpenMovieAsync(show.MovieId, SelectedDate?.Date);
+    [RelayCommand] private Task MovieAsync(ShowGroup group) => Main.OpenMovieAsync(group.MovieId, SelectedDate?.Date);
 }
 
 /// <summary>Vé của tôi: đơn trong phiên này; thành viên thấy toàn bộ đơn đã mua.</summary>

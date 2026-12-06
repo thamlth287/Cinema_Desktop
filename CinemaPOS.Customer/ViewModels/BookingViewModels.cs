@@ -151,8 +151,21 @@ public sealed partial class SeatsViewModel : PageViewModel
 
 public sealed partial class ComboItem(ProductDto product, int quantity) : ObservableObject
 {
+    // Ảnh minh họa giống Cổng khách web (Solo: 1 bắp 1 nước, Couple: 1 bắp 2 nước, Gia đình: 2 bắp 3 nước)
+    public const string PopcornPhoto = "https://raw.githubusercontent.com/bnigar660-dev/popcorn/main/public/assets/img/product/caramel.webp";
+    public const string DrinkPhoto = "https://raw.githubusercontent.com/aaxxeellii/lumen-cinema/main/static/img/snacks/soda.jpg";
+
     public ProductDto Product { get; } = product;
     [ObservableProperty] private int quantity = quantity;
+
+    private string Kind => Product.Code.ToUpperInvariant() switch { "COMBO-COUPLE" => "couple", "COMBO-FAMILY" => "family", _ => "solo" };
+    public IReadOnlyList<string> Photos => Kind switch
+    {
+        "family" => [PopcornPhoto, PopcornPhoto, DrinkPhoto, DrinkPhoto, DrinkPhoto],
+        "couple" => [PopcornPhoto, DrinkPhoto, DrinkPhoto],
+        _ => [PopcornPhoto, DrinkPhoto],
+    };
+    public bool SoldOut => Product.Available <= 0;
 }
 
 /// <summary>

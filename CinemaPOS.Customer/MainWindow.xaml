@@ -3,59 +3,158 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="clr-namespace:CinemaPOS.Customer.Views"
         Title="CinemaHub - Đặt vé xem phim" Width="1360" Height="860" MinWidth="1000" MinHeight="640"
-        WindowStartupLocation="CenterScreen" Background="{StaticResource Page}" FontFamily="Segoe UI" FontSize="14">
+        WindowStartupLocation="CenterScreen" Background="#C5DCF5" FontFamily="Segoe UI" FontSize="15"
+        Foreground="{StaticResource WebText}">
     <Grid>
+        <!-- Thu nhỏ toàn bộ giao diện ~12% để vừa màn hình hơn (đổi 0.88 nếu muốn to/nhỏ hơn) -->
+        <Grid.LayoutTransform>
+            <ScaleTransform ScaleX="0.88" ScaleY="0.88"/>
+        </Grid.LayoutTransform>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- Thanh trên: logo, điều hướng, tài khoản, trợ lý -->
-        <Border Background="{StaticResource HeaderBrush}" Padding="18,10">
-            <DockPanel LastChildFill="False">
-                <Button DockPanel.Dock="Left" Style="{StaticResource NavButton}" Content="‹ Quay lại" Command="{Binding BackCommand}"
-                        Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVis}}" Margin="0,0,10,0"/>
-                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,24,0">
-                    <Border Background="{StaticResource Amber}" CornerRadius="10" Width="38" Height="38">
-                        <TextBlock Text="🍿" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="CinemaHub" Foreground="White" FontSize="20" FontWeight="Bold"/>
-                        <TextBlock Text="Đặt vé tự phục vụ" Foreground="#B9D3EC" FontSize="12"/>
-                    </StackPanel>
-                </StackPanel>
-                <Button DockPanel.Dock="Left" Style="{StaticResource NavButton}" Content="Phim" Command="{Binding HomeCommand}"/>
-                <Button DockPanel.Dock="Left" Style="{StaticResource NavButton}" Content="Lịch chiếu" Command="{Binding ScheduleCommand}"/>
-                <Button DockPanel.Dock="Left" Style="{StaticResource NavButton}" Content="Vé của tôi" Command="{Binding TicketsCommand}"/>
+        <!-- Nền pastel galaxy + 2 lớp sao lấp lánh (giống cổng khách web) -->
+        <Grid Grid.RowSpan="3" IsHitTestVisible="False">
+            <Rectangle Fill="{StaticResource GalaxyBrush}"/>
+            <Rectangle Fill="{StaticResource GalaxyGlowWhite}"/>
+            <Rectangle Fill="{StaticResource GalaxyGlowViolet}"/>
+            <Rectangle Fill="{StaticResource GalaxyGlowCyan}"/>
+            <Rectangle x:Name="Stars" Fill="{StaticResource StarsBrush}" Opacity="0.6"/>
+            <Rectangle x:Name="Sparkles" Fill="{StaticResource SparkleBrush}" Opacity="0.5"/>
+            <Grid.Triggers>
+                <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetName="Stars" Storyboard.TargetProperty="Opacity"
+                                             From="0.4" To="1" Duration="0:0:5" AutoReverse="True" RepeatBehavior="Forever"/>
+                            <DoubleAnimation Storyboard.TargetName="Sparkles" Storyboard.TargetProperty="Opacity"
+                                             From="0.2" To="1" Duration="0:0:4" AutoReverse="True" RepeatBehavior="Forever"/>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </EventTrigger>
+            </Grid.Triggers>
+        </Grid>
 
-                <Button DockPanel.Dock="Right" Style="{StaticResource BaseButton}" Background="{StaticResource Amber}" Foreground="#1F1300"
-                        Content="✨ Trợ lý AI" Command="{Binding ToggleChatCommand}" Margin="10,0,0,0"/>
-                <Button DockPanel.Dock="Right" Style="{StaticResource NavButton}" Content="Đăng xuất" Command="{Binding LogoutCommand}"
-                        Visibility="{Binding IsMember, Converter={StaticResource BoolToVis}}"/>
-                <Button DockPanel.Dock="Right" Style="{StaticResource NavButton}" Content="Đăng nhập / Đăng ký" Command="{Binding AccountCommand}"
-                        Visibility="{Binding IsMember, Converter={StaticResource InverseBoolToVis}}"/>
-                <TextBlock DockPanel.Dock="Right" Foreground="#DCEAF7" VerticalAlignment="Center" Margin="0,0,8,0">
-                    <Run Text="👤"/> <Run Text="{Binding CustomerLabel, Mode=OneWay}"/>
-                </TextBlock>
-            </DockPanel>
-        </Border>
+        <!-- Header tối, bên trong là khung menu kính bo tròn: logo · menu · tài khoản · trợ lý -->
+        <Grid>
+            <Rectangle Fill="{StaticResource WebHeaderBrush}"/>
+            <Rectangle Fill="{StaticResource WebHeaderGlowBlue}"/>
+            <Rectangle Fill="{StaticResource WebHeaderGlowIndigo}"/>
+            <Border Margin="24,16" Padding="20,12" CornerRadius="22" Background="{StaticResource GlassBarBrush}"
+                    BorderBrush="#38ADD8FF" BorderThickness="1">
+                <Border.Effect>
+                    <DropShadowEffect Color="Black" Direction="270" ShadowDepth="8" BlurRadius="28" Opacity="0.2"/>
+                </Border.Effect>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource GlassButton}" Content="‹" FontSize="20" Padding="12,0,12,3" Margin="0,0,14,0"
+                                ToolTip="Quay lại" Command="{Binding BackCommand}"
+                                Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVis}}"/>
+                        <Button Command="{Binding HomeCommand}" Cursor="Hand" VerticalAlignment="Center" ToolTip="Về trang chủ">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate>
+                            </Button.Template>
+                            <TextBlock FontSize="25" FontWeight="Bold" Foreground="White" TextWrapping="NoWrap">
+                                <Run Text="Cinema"/><Run Text="Hub" Foreground="#7DD3FC"/>
+                            </TextBlock>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Menu chính: nút của mục đang xem được tô sáng -->
+                    <Border Grid.Column="1" Background="#0BFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1" CornerRadius="15" Padding="5"
+                            Margin="18,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Phim" Command="{Binding HomeCommand}" Margin="0,0,4,0">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource GlassNavButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Section}" Value="home">
+                                                <Setter Property="Background" Value="#3B60A5FA"/>
+                                                <Setter Property="Foreground" Value="White"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Content="Lịch chiếu" Command="{Binding ScheduleCommand}" Margin="0,0,4,0">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource GlassNavButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Section}" Value="schedule">
+                                                <Setter Property="Background" Value="#3B60A5FA"/>
+                                                <Setter Property="Foreground" Value="White"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Content="Vé của tôi" Command="{Binding TicketsCommand}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource GlassNavButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Section}" Value="tickets">
+                                                <Setter Property="Background" Value="#3B60A5FA"/>
+                                                <Setter Property="Foreground" Value="White"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock Foreground="#DCEAFA" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,0" TextWrapping="NoWrap"
+                                   TextTrimming="CharacterEllipsis" MaxWidth="180" Text="{Binding CustomerLabel}"/>
+                        <Button Content="Đăng nhập / Đăng ký" Command="{Binding AccountCommand}" Margin="0,0,10,0"
+                                Visibility="{Binding IsMember, Converter={StaticResource InverseBoolToVis}}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource GlassButton}">
+                                    <Setter Property="Background" Value="{StaticResource LoginBrush}"/>
+                                    <Setter Property="BorderBrush" Value="#407DD3FC"/>
+                                    <Setter Property="Foreground" Value="White"/>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Style="{StaticResource GlassButton}" Content="Đổi mật khẩu" Command="{Binding ChangePasswordCommand}" Margin="0,0,10,0"
+                                Visibility="{Binding IsMember, Converter={StaticResource BoolToVis}}"/>
+                        <Button Style="{StaticResource GlassButton}" Content="Đăng xuất" Command="{Binding LogoutCommand}" Margin="0,0,10,0"
+                                Visibility="{Binding IsMember, Converter={StaticResource BoolToVis}}"/>
+                        <!-- Nút mở trợ lý AI: giữ như cũ -->
+                        <Button Style="{StaticResource BaseButton}" Background="{StaticResource Amber}" Foreground="#1F1300"
+                                Content="✨ Trợ lý AI" Command="{Binding ToggleChatCommand}" MinHeight="42"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
 
         <!-- Thông báo -->
-        <Border Grid.Row="1" Padding="18,8" Visibility="{Binding Notice, Converter={StaticResource NullToVis}}">
+        <Border Grid.Row="1" Padding="18,10" Margin="24,14,24,0" CornerRadius="14" BorderThickness="1"
+                Visibility="{Binding Notice, Converter={StaticResource NullToVis}}">
             <Border.Style>
                 <Style TargetType="Border">
-                    <Setter Property="Background" Value="#E7F6EC"/>
+                    <Setter Property="Background" Value="#F0E7F6EC"/>
+                    <Setter Property="BorderBrush" Value="#B7E0C4"/>
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding NoticeIsError}" Value="True">
-                            <Setter Property="Background" Value="#FDECEA"/>
+                            <Setter Property="Background" Value="#F0FDECEA"/>
+                            <Setter Property="BorderBrush" Value="#F3B8B1"/>
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>
             </Border.Style>
             <DockPanel>
-                <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource NavButton}" Foreground="#334" MinHeight="24" Padding="8,0"
-                        Command="{Binding CloseNoticeCommand}"/>
+                <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource WebLink}" Foreground="#334" FontSize="14"
+                        VerticalAlignment="Center" Command="{Binding CloseNoticeCommand}"/>
                 <TextBlock Text="{Binding Notice}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#1F2D3D"/>
             </DockPanel>
         </Border>
@@ -67,17 +166,17 @@
             </Grid.ColumnDefinitions>
             <ContentControl Content="{Binding Current}" Focusable="False"/>
 
-            <!-- Khung trợ lý AI bên phải -->
+            <!-- Khung trợ lý AI bên phải (giữ nguyên) -->
             <v:ChatPanel Grid.Column="1" Width="420" DataContext="{Binding Chat}"
                          Visibility="{Binding DataContext.IsChatOpen, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"/>
 
             <!-- Đang tải -->
-            <Border Grid.ColumnSpan="2" Background="#55FFFFFF" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}">
-                <Border Background="White" CornerRadius="12" Padding="22,14" HorizontalAlignment="Center" VerticalAlignment="Center"
-                        BorderBrush="{StaticResource Line}" BorderThickness="1">
+            <Border Grid.ColumnSpan="2" Background="#40FFFFFF" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}">
+                <Border Background="White" CornerRadius="14" Padding="22,14" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Effect="{StaticResource PanelShadow}">
                     <StackPanel Orientation="Horizontal">
-                        <ProgressBar IsIndeterminate="True" Width="90" Height="6" VerticalAlignment="Center"/>
-                        <TextBlock Text="Đang tải…" Margin="12,0,0,0" Foreground="{StaticResource Deep}" FontWeight="SemiBold"/>
+                        <ProgressBar IsIndeterminate="True" Width="90" Height="6" VerticalAlignment="Center" Foreground="{StaticResource WebBlue}"/>
+                        <TextBlock Text="Đang tải…" Margin="12,0,0,0" Foreground="{StaticResource WebTitle}" FontWeight="SemiBold"/>
                     </StackPanel>
                 </Border>
             </Border>

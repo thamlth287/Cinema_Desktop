@@ -37,12 +37,42 @@
                 </Button>
             </UniformGrid>
 
-            <StackPanel Visibility="{Binding IsRegister, Converter={StaticResource InverseBoolToVis}}">
+            <StackPanel Visibility="{Binding ShowLoginForm, Converter={StaticResource BoolToVis}}">
                 <TextBlock Text="Mã thẻ thành viên hoặc số điện thoại"/>
                 <TextBox x:Name="LoginCode" Text="{Binding LoginCode, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10"/>
                 <TextBlock Text="Mật khẩu"/>
                 <PasswordBox x:Name="LoginPassword" Margin="0,4,0,14" KeyDown="LoginPassword_KeyDown"/>
                 <Button Style="{StaticResource PrimaryButton}" Content="Đăng nhập" Click="Login_Click" MinHeight="42" IsEnabled="{Binding Working, Converter={x:Static local:InvertBool.Instance}}"/>
+                <Button Content="Quên mật khẩu?" Command="{Binding ShowForgotCommand}" HorizontalAlignment="Right" Margin="0,10,0,0"
+                        Cursor="Hand" Foreground="#345F81" FontWeight="SemiBold">
+                    <Button.Template><ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate></Button.Template>
+                </Button>
+            </StackPanel>
+
+            <!-- Quên mật khẩu: nhận mã OTP qua số điện thoại rồi đặt mật khẩu mới -->
+            <StackPanel Visibility="{Binding IsForgot, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="Quên mật khẩu" FontWeight="SemiBold" FontSize="15" Foreground="#23496B" Margin="0,0,0,8"/>
+                <TextBlock Text="Số điện thoại đã đăng ký thành viên"/>
+                <DockPanel Margin="0,4,0,10">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="{Binding ResendLabel}" Margin="8,0,0,0"
+                            Command="{Binding SendOtpCommand}" IsEnabled="{Binding CanResend}"/>
+                    <TextBox Text="{Binding ResetPhone, UpdateSourceTrigger=PropertyChanged}" MaxLength="15" VerticalContentAlignment="Center"/>
+                </DockPanel>
+                <StackPanel Visibility="{Binding OtpSent, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="Mã OTP (6 chữ số)"/>
+                    <TextBox Text="{Binding ResetCode, UpdateSourceTrigger=PropertyChanged}" MaxLength="6" Margin="0,4,0,8"
+                             FontFamily="Consolas" FontSize="18"/>
+                    <TextBlock Text="Mật khẩu mới (tối thiểu 8 ký tự)"/>
+                    <PasswordBox x:Name="ResetPassword" Margin="0,4,0,8"/>
+                    <TextBlock Text="Nhập lại mật khẩu mới"/>
+                    <PasswordBox x:Name="ResetConfirm" Margin="0,4,0,14"/>
+                    <Button Style="{StaticResource PrimaryButton}" Content="Đặt lại mật khẩu" Click="Reset_Click" MinHeight="42"
+                            IsEnabled="{Binding Working, Converter={x:Static local:InvertBool.Instance}}"/>
+                </StackPanel>
+                <Button Content="← Quay lại đăng nhập" Command="{Binding ShowLoginCommand}" HorizontalAlignment="Left" Margin="0,12,0,0"
+                        Cursor="Hand" Foreground="#345F81" FontWeight="SemiBold">
+                    <Button.Template><ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate></Button.Template>
+                </Button>
             </StackPanel>
 
             <StackPanel Visibility="{Binding IsRegister, Converter={StaticResource BoolToVis}}">
@@ -60,9 +90,11 @@
                         IsEnabled="{Binding Working, Converter={x:Static local:InvertBool.Instance}}"/>
             </StackPanel>
 
+            <TextBlock Text="{Binding Info}" Foreground="#15803D" Margin="0,10,0,0"
+                       Visibility="{Binding Info, Converter={StaticResource NullToVis}}"/>
             <TextBlock Text="{Binding Error}" Foreground="{StaticResource Danger}" Margin="0,10,0,0"
                        Visibility="{Binding Error, Converter={StaticResource NullToVis}}"/>
-            <TextBlock Text="Không cần tài khoản: bạn vẫn đặt vé được với tư cách khách vãng lai." Style="{StaticResource MutedText}" Margin="0,12,0,0"/>
+            <TextBlock Text="Bạn vẫn xem phim, lịch chiếu và hỏi trợ lý mà không cần tài khoản. Để đặt vé, hãy đăng nhập thành viên." Style="{StaticResource MutedText}" Margin="0,12,0,0"/>
         </StackPanel>
     </Border>
 </UserControl>

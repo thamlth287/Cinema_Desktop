@@ -67,6 +67,15 @@ public sealed class CustomerApi
     public Task<ApiResult<AppMessageDto>> RegisterAsync(AppRegisterRequest input) =>
         PostAsync<AppMessageDto>("khach/api/app/phien/dang-ky", input, refreshAfter: true);
 
+    public Task<ApiResult<AppOtpSentDto>> RequestOtpAsync(string phone) =>
+        PostAsync<AppOtpSentDto>("khach/api/app/phien/quen-mat-khau/otp", new AppOtpRequest(phone));
+
+    public Task<ApiResult<AppMessageDto>> ResetPasswordAsync(AppResetPasswordRequest input) =>
+        PostAsync<AppMessageDto>("khach/api/app/phien/quen-mat-khau", input);
+
+    public Task<ApiResult<AppMessageDto>> ChangePasswordAsync(AppChangePasswordRequest input) =>
+        PostAsync<AppMessageDto>("khach/api/app/phien/doi-mat-khau", input);
+
     public Task<ApiResult<AppMessageDto>> LogoutAsync() =>
         PostAsync<AppMessageDto>("khach/api/app/phien/dang-xuat", new { }, refreshAfter: true);
 

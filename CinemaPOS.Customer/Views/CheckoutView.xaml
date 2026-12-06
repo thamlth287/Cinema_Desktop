@@ -3,105 +3,196 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:CinemaPOS.Customer"
              x:Name="Root">
+    <UserControl.Resources>
+        <!-- Phương thức thanh toán dạng thẻ chọn -->
+        <Style x:Key="PayOption" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{StaticResource WebText}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd" Background="White" BorderBrush="#D9E3E9" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,10,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Grid Width="18" Height="18" VerticalAlignment="Center">
+                                    <Ellipse Stroke="#9AB3C9" StrokeThickness="1.5"/>
+                                    <Ellipse x:Name="Dot" Width="10" Height="10" Fill="{StaticResource WebBlue}" Visibility="Collapsed"/>
+                                </Grid>
+                                <ContentPresenter Margin="10,0,0,0" VerticalAlignment="Center" TextElement.FontWeight="SemiBold"/>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#F4F8FC"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Dot" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource WebBlue}"/>
+                                <Setter TargetName="Bd" Property="BorderThickness" Value="2"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="StepButton" TargetType="Button" BasedOn="{StaticResource WebButton}">
+            <Setter Property="Width" Value="38"/>
+            <Setter Property="MinHeight" Value="38"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="FontSize" Value="19"/>
+            <Setter Property="Background" Value="#E7EFF9"/>
+        </Style>
+    </UserControl.Resources>
+
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <Grid Margin="28,20">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="340"/>
-            </Grid.ColumnDefinitions>
-            <StackPanel>
-                <TextBlock Text="Combo bắp nước" Style="{StaticResource H1}" Margin="0,0,0,12"/>
-                <ItemsControl ItemsSource="{Binding Combos}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Border Style="{StaticResource Card}" Margin="0,0,0,8">
-                                <DockPanel>
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button Style="{StaticResource GhostButton}" Content="−" Width="40" FontSize="18"
-                                                Command="{Binding DataContext.DecreaseCommand, ElementName=Root}" CommandParameter="{Binding}"/>
-                                        <TextBlock Text="{Binding Quantity}" Width="40" TextAlignment="Center" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
-                                        <Button Style="{StaticResource GhostButton}" Content="+" Width="40" FontSize="18"
-                                                Command="{Binding DataContext.IncreaseCommand, ElementName=Root}" CommandParameter="{Binding}"/>
-                                    </StackPanel>
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Product.Name}" FontWeight="Bold" FontSize="15" Foreground="{StaticResource Deep}"/>
-                                        <TextBlock Text="{Binding Product.ComboDescription}" Style="{StaticResource MutedText}"/>
-                                        <TextBlock Text="{Binding Product.Price, Converter={StaticResource Money}}" FontWeight="SemiBold" Foreground="#B45309" Margin="0,2,0,0"/>
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+        <StackPanel Margin="24,22,24,48" MaxWidth="1200">
+            <Button Style="{StaticResource WebLink}" Content="← Đổi ghế / loại vé" Margin="0,0,0,12" Command="{Binding SeatsCommand}"/>
+            <TextBlock Text="Thanh toán" Style="{StaticResource WebH1}"/>
+            <TextBlock Text="{Binding Countdown}" Foreground="{StaticResource WebWarn}" FontWeight="Bold" Margin="0,8,0,0"
+                       Visibility="{Binding Countdown, Converter={StaticResource NullToVis}}"/>
 
-                <TextBlock Text="Mã giảm giá / Voucher" Style="{StaticResource H2}"/>
-                <StackPanel Orientation="Horizontal">
-                    <TextBox Width="240" Text="{Binding BenefitCode, UpdateSourceTrigger=PropertyChanged}" CharacterCasing="Upper" VerticalContentAlignment="Center"/>
-                    <Button Style="{StaticResource GhostButton}" Content="Áp dụng" Margin="8,0,0,0" Command="{Binding ApplyCodeCommand}"/>
-                </StackPanel>
+            <Grid Margin="0,22,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="365"/>
+                </Grid.ColumnDefinitions>
 
-                <TextBlock Text="Phương thức thanh toán (mô phỏng)" Style="{StaticResource H2}"/>
-                <StackPanel Orientation="Horizontal">
-                    <RadioButton Content="Quét mã QR" IsChecked="{Binding PayByQr}" Margin="0,0,24,0" FontSize="14" VerticalContentAlignment="Center"/>
-                    <RadioButton Content="Thẻ tín dụng" FontSize="14" VerticalContentAlignment="Center"
-                                 IsChecked="{Binding PayByQr, Converter={x:Static local:InvertBool.Instance}}"/>
-                </StackPanel>
-                <TextBlock Text="Đây là thanh toán mô phỏng của đồ án: không trừ tiền thật." Style="{StaticResource MutedText}" Margin="0,6,0,0"/>
-            </StackPanel>
-
-            <!-- Tóm tắt đơn -->
-            <Border Grid.Column="1" Style="{StaticResource Card}" Margin="20,0,0,0" VerticalAlignment="Top">
                 <StackPanel>
-                    <TextBlock Text="Đơn hàng" Style="{StaticResource H2}" Margin="0,0,0,8"/>
-                    <TextBlock Text="{Binding Countdown}" Foreground="#B45309" FontWeight="Bold" Margin="0,0,0,8"
-                               Visibility="{Binding Countdown, Converter={StaticResource NullToVis}}"/>
-                    <ItemsControl ItemsSource="{Binding Tickets}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <DockPanel Margin="0,0,0,4">
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Price, Converter={StaticResource Money}}"/>
-                                    <TextBlock><Run Text="Ghế "/><Run Text="{Binding Seats, Mode=OneWay}" FontWeight="Bold"/> · <Run Text="{Binding Name, Mode=OneWay}"/></TextBlock>
-                                </DockPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <ItemsControl ItemsSource="{Binding Combos}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <DockPanel Margin="0,0,0,4">
-                                    <DockPanel.Style>
-                                        <Style TargetType="DockPanel">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding Quantity}" Value="0">
-                                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </DockPanel.Style>
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Product.Price, Converter={StaticResource Money}}"/>
-                                    <TextBlock><Run Text="{Binding Quantity, Mode=OneWay}"/> × <Run Text="{Binding Product.Name, Mode=OneWay}"/></TextBlock>
-                                </DockPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock Text="{Binding TicketNote}" Style="{StaticResource MutedText}" Margin="0,2,0,4"
-                               Visibility="{Binding TicketNote, Converter={StaticResource NullToVis}}"/>
-                    <DockPanel Margin="0,4,0,0">
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding Discount, Converter={StaticResource Money}, StringFormat='-{0}'}" Foreground="#15803D"/>
-                        <TextBlock Text="Giảm giá"/>
-                    </DockPanel>
-                    <Separator Margin="0,8"/>
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding Total, Converter={StaticResource Money}}" FontWeight="Bold" FontSize="20" Foreground="{StaticResource Deep}"/>
-                        <TextBlock Text="Tổng thanh toán" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                    </DockPanel>
-                    <TextBlock Text="{Binding Error}" Foreground="{StaticResource Danger}" Margin="0,10,0,0"
-                               Visibility="{Binding Error, Converter={StaticResource NullToVis}}"/>
-                    <Button Style="{StaticResource PrimaryButton}" Content="Xác nhận thanh toán" Margin="0,14,0,0" MinHeight="48" FontSize="16"
-                            Command="{Binding ConfirmCommand}" IsEnabled="{Binding CanConfirm}"/>
-                    <Button Style="{StaticResource GhostButton}" Content="‹ Đổi ghế / loại vé" Margin="0,8,0,0" Command="{Binding SeatsCommand}"/>
+                    <!-- ========== Thêm combo ========== -->
+                    <Border Style="{StaticResource GlassPanel}" Background="#F0FAFDFF">
+                        <StackPanel>
+                            <TextBlock Text="Thêm combo" Style="{StaticResource WebH2}" Margin="0,0,0,4"/>
+                            <TextBlock Text="Chọn bắp và nước theo sở thích (không bắt buộc)." Style="{StaticResource WebMutedText}" FontSize="14"/>
+                            <TextBlock Text="Rạp chưa có combo đang bán." Style="{StaticResource WebMutedText}" Margin="0,12,0,0">
+                                <TextBlock.Visibility>
+                                    <Binding Path="Combos.Count" Converter="{StaticResource CountToVis}" ConverterParameter="invert"/>
+                                </TextBlock.Visibility>
+                            </TextBlock>
+                            <ItemsControl ItemsSource="{Binding Combos}" Margin="0,6,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="{StaticResource WebBorder}" BorderThickness="0,0,0,1" Padding="0,15">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="110"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <!-- Ảnh minh họa combo -->
+                                                <Border Height="82" CornerRadius="12" Background="{Binding Product.Code, Converter={StaticResource ComboArt}}" ClipToBounds="True">
+                                                    <Grid>
+                                                        <TextBlock Text="🍿🥤" FontSize="26" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.85"/>
+                                                        <ItemsControl ItemsSource="{Binding Photos}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="4,0,4,6">
+                                                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Image Source="{Binding}" Height="58" MaxWidth="44" Margin="-4,0" Stretch="Uniform"/>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </Grid>
+                                                </Border>
+                                                <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Product.Name}" FontWeight="SemiBold" FontSize="15.5"/>
+                                                    <TextBlock Text="{Binding Product.ComboDescription}" Style="{StaticResource WebMutedText}" Margin="0,2,0,0"/>
+                                                    <TextBlock Text="{Binding Product.Price, Converter={StaticResource Money}}" FontWeight="Bold" Foreground="#234E77" Margin="0,4,0,0"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
+                                                            Visibility="{Binding SoldOut, Converter={StaticResource InverseBoolToVis}}">
+                                                    <Button Style="{StaticResource StepButton}" Content="−" ToolTip="Giảm số lượng"
+                                                            Command="{Binding DataContext.DecreaseCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                                    <Border Width="52" Height="38" Margin="5,0" CornerRadius="8" Background="White" BorderBrush="#D1DDE5" BorderThickness="1">
+                                                        <TextBlock Text="{Binding Quantity}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <Button Style="{StaticResource StepButton}" Content="+" ToolTip="Tăng số lượng"
+                                                            Command="{Binding DataContext.IncreaseCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="2" Text="Hết hàng" Foreground="{StaticResource Danger}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                           Visibility="{Binding SoldOut, Converter={StaticResource BoolToVis}}"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- ========== Ưu đãi + phương thức thanh toán ========== -->
+                    <Border Style="{StaticResource GlassPanel}" Background="#F0FAFDFF" Margin="0,22,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Mã giảm giá / Voucher" Style="{StaticResource WebH3}" FontSize="17"/>
+                            <DockPanel Margin="0,10,0,0" MaxWidth="460" HorizontalAlignment="Left">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource WebButton}" Content="Áp dụng" Margin="8,0,0,0" Command="{Binding ApplyCodeCommand}"/>
+                                <TextBox Style="{StaticResource WebInput}" Width="300" Text="{Binding BenefitCode, UpdateSourceTrigger=PropertyChanged}" CharacterCasing="Upper">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Enter" Command="{Binding ApplyCodeCommand}"/>
+                                    </TextBox.InputBindings>
+                                </TextBox>
+                            </DockPanel>
+
+                            <TextBlock Text="Phương thức thanh toán (mô phỏng)" Style="{StaticResource WebH3}" FontSize="17" Margin="0,24,0,10"/>
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource PayOption}" Content="Quét mã QR" IsChecked="{Binding PayByQr}" GroupName="Pay"/>
+                                <RadioButton Style="{StaticResource PayOption}" Content="Thẻ tín dụng" GroupName="Pay"
+                                             IsChecked="{Binding PayByQr, Converter={x:Static local:InvertBool.Instance}}"/>
+                            </StackPanel>
+                            <TextBlock Text="Đây là thanh toán mô phỏng của đồ án: không trừ tiền thật." Style="{StaticResource WebMutedText}" Margin="0,10,0,0"/>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-            </Border>
-        </Grid>
+
+                <!-- ========== Hóa đơn ========== -->
+                <Border Grid.Column="1" Style="{StaticResource GlassPanel}" Background="#F0FAFDFF" Margin="24,0,0,0" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Text="Hóa đơn" Style="{StaticResource WebH2}" Margin="0,0,0,10"/>
+                        <ItemsControl ItemsSource="{Binding Tickets}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,0,0,6">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Price, Converter={StaticResource Money}}" FontWeight="SemiBold" Margin="10,0,0,0"/>
+                                        <TextBlock><Run Text="{Binding Seats, Mode=OneWay}" FontWeight="Bold"/><LineBreak/><Run Text="{Binding Name, Mode=OneWay}" Foreground="{StaticResource WebMuted}" FontSize="13"/></TextBlock>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <ItemsControl ItemsSource="{Binding Combos}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,0,0,6">
+                                        <DockPanel.Style>
+                                            <Style TargetType="DockPanel">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Quantity}" Value="0">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </DockPanel.Style>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Product.Price, Converter={StaticResource Money}}" Margin="10,0,0,0"/>
+                                        <TextBlock><Run Text="{Binding Quantity, Mode=OneWay}"/> × <Run Text="{Binding Product.Name, Mode=OneWay}"/></TextBlock>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding TicketNote}" Style="{StaticResource WebMutedText}" FontSize="12.5" Margin="0,2,0,4"
+                                   Visibility="{Binding TicketNote, Converter={StaticResource NullToVis}}"/>
+                        <Border BorderBrush="{StaticResource WebBorder}" BorderThickness="0,1,0,0" Margin="0,10,0,4"/>
+                        <DockPanel Margin="0,6,0,0">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Discount, Converter={StaticResource Money}, StringFormat='-{0}'}" Foreground="#15803D"/>
+                            <TextBlock Text="Giảm giá"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,10,0,0">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Total, Converter={StaticResource Money}}" FontWeight="Bold" FontSize="20" Foreground="#23496B"/>
+                            <TextBlock Text="Tổng thanh toán" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <TextBlock Text="{Binding Error}" Foreground="{StaticResource Danger}" Margin="0,10,0,0"
+                                   Visibility="{Binding Error, Converter={StaticResource NullToVis}}"/>
+                        <Button Style="{StaticResource WebPrimary}" Content="Xác nhận thanh toán" Margin="0,16,0,0" MinHeight="48" FontSize="15.5"
+                                Command="{Binding ConfirmCommand}" IsEnabled="{Binding CanConfirm}"/>
+                        <Button Style="{StaticResource WebButton}" Content="‹ Đổi ghế / loại vé" Margin="0,8,0,0" Command="{Binding SeatsCommand}"/>
+                        <TextBlock Text="Hệ thống kiểm tra lại ghế, giá và tồn kho khi bạn xác nhận." Style="{StaticResource WebMutedText}" FontSize="12.5" Margin="0,14,0,0"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
     </ScrollViewer>
 </UserControl>

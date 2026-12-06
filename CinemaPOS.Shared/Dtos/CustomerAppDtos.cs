@@ -51,4 +51,14 @@ public record AppRegisterRequest(string? FullName, string? Phone, string? Passwo
 
 public record AppReviewRequest(int Rating, string? Content);
 
+/// <summary>Quên mật khẩu: xin mã OTP gửi tới số điện thoại thành viên.</summary>
+public record AppOtpRequest(string? Phone);
+
+/// <summary>DemoCode chỉ có khi API chạy chế độ thử (không gửi SMS thật).</summary>
+public record AppOtpSentDto(string Message, int ResendSeconds, string? DemoCode);
+
+public record AppResetPasswordRequest(string? Phone, string? Code, string? NewPassword, string? ConfirmPassword);
+
+public record AppChangePasswordRequest(string? CurrentPassword, string? NewPassword, string? ConfirmPassword);
+
 public record AppMessageDto(string Message);

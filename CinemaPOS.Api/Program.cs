@@ -110,6 +110,16 @@ builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<RefundService>();
 builder.Services.AddScoped<BenefitService>();
 builder.Services.AddScoped<MemberAccountService>();
+// Quên mật khẩu (OTP qua số điện thoại) và đổi mật khẩu cho thành viên. Kênh gửi OTP chọn bằng PasswordReset:Sender:
+// "Dev" = miễn phí, không gửi SMS (mã ghi ra log, app hiện mã khi chạy Development); "Telegram" = Telegram Gateway.
+builder.Services.AddMemoryCache();
+var passwordReset = builder.Configuration.GetSection("PasswordReset").Get<PasswordResetOptions>() ?? new PasswordResetOptions();
+builder.Services.AddSingleton(passwordReset);
+if (string.Equals(passwordReset.Sender, "Telegram", StringComparison.OrdinalIgnoreCase))
+    builder.Services.AddHttpClient<IOtpSender, TelegramOtpSender>(client => client.Timeout = TimeSpan.FromSeconds(10));
+else
+    builder.Services.AddSingleton<IOtpSender, DevOtpSender>();
+builder.Services.AddScoped<PasswordOtpService>();
 // ===== AI Orchestration (SRS v3 mục 6.3): mọi lời gọi LLM đi qua LlmGateway =====
 builder.Services.AddHttpClient<LlmGateway>(client => client.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddScoped<BookingChatPlanner>();
