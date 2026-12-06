@@ -38,6 +38,8 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
     public string? BookingQr { get; private set; }
     public CheckoutResultDto? Receipt { get; private set; }
     public string? ErrorMessage { get; private set; }
+    /// <summary>Lưu ý khi đơn có vé ưu đãi (U22, trẻ em): xuất trình giấy tờ khi nhận vé.</summary>
+    public string TicketNote { get; private set; } = "";
 
     public async Task<IActionResult> OnGetAsync(int showtimeId, string? receipt, Guid? draft = null)
     {
@@ -153,21 +155,25 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
             Response.StatusCode = StatusCodes.Status409Conflict;
             return Page();
         }
+        // Loại vé khách chọn cho từng ghế ở trang ghế / app / chatbot (lưu trên SeatHold); không chọn thì Adult/Couple
+        var chosen = await OnlineTicketTypes.HeldTypesAsync(db, cartId.Value, showtimeId);
+        var ageRating = await OnlineTicketTypes.AgeRatingAsync(db, showtimeId);
         foreach (var group in seats.GroupBy(s => (IsCouple: s.CoupleGroup.HasValue, Key: s.CoupleGroup ?? s.Id)))
         {
-            var code = group.Key.IsCouple ? "COUPLE" : "ADULT";
-            var type = priceList?.TicketTypes.FirstOrDefault(t => t.Code == code);
-            var price = priceList?.Prices.FirstOrDefault(p => p.TicketTypeId == type?.Id && p.SeatType == group.First().SeatType);
-            if (type is null || price is null || (group.Key.IsCouple && group.Count() != 2))
+            var first = group.OrderBy(s => s.Number).First();
+            var resolved = priceList is null ? null
+                : OnlineTicketTypes.Resolve(priceList, group.Key.IsCouple, first.SeatType, ageRating, chosen.GetValueOrDefault(first.Id));
+            if (resolved is not { } ticket || (group.Key.IsCouple && group.Count() != 2))
             {
                 Tickets.Clear();
                 ErrorMessage = "Chưa có giá hoặc nhóm ghế hợp lệ cho suất chiếu này. Vui lòng chọn lại.";
                 return Page();
             }
-            Tickets.Add(new(string.Join("–", group.Select(s => $"{s.Row}{s.Number}")), type.Name,
-                price.Price, new(showtimeId, type.Id, group.Select(s => s.Id).ToList())));
+            Tickets.Add(new(string.Join("–", group.OrderBy(s => s.Number).Select(s => $"{s.Row}{s.Number}")), ticket.Type.Name,
+                ticket.Price, new(showtimeId, ticket.Type.Id, group.Select(s => s.Id).ToList()), ticket.Type.Code));
         }
         if (Tickets.Count == 0) return Page();
+        TicketNote = OnlineTicketTypes.Note(Tickets.Select(t => t.Code), priceList!);
         Combos = (await products.GetForCinemaAsync(cinema)).Where(p => p.IsCombo).ToList();
         if (quantities is null) return Page();
 
@@ -238,7 +244,7 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
         catch (JsonException) { return default; }
     }
 
-    public sealed record TicketLine(string Seats, string Name, decimal Price, CheckoutTicketLine Line);
+    public sealed record TicketLine(string Seats, string Name, decimal Price, CheckoutTicketLine Line, string Code = "");
     public sealed record ComboLine(ProductDto Product, int Quantity);
     private sealed record ReceiptReference(Guid Key, Guid CartId, int CinemaId, int ShowtimeId);
     private sealed record Quote(ReceiptReference Reference, int? MemberId, DateTime ExpiresAtUtc,

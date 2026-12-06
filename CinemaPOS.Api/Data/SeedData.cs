@@ -16,7 +16,7 @@ public static class SeedData
         if (db.Database.IsSqlServer()) await db.Database.MigrateAsync();
         else await db.Database.EnsureCreatedAsync();
         if (!await db.Regions.AnyAsync()) await SeedCinemaDataAsync(db);
-        await SeedLateShowtimesAsync(db);
+        await SeedShowtimesAsync(db);
         if (!await db.Employees.AnyAsync()) await SeedAccountsAsync(db);
         if (!await db.TicketTypes.AnyAsync()) await SeedPricesAsync(db);
         if (!await db.Products.AnyAsync()) await SeedProductsAsync(db);
@@ -67,69 +67,55 @@ public static class SeedData
             new() { Title = "Cuộc Đua Cuối Cùng", TrailerFileName = "cuoc_dua_cuoi_cung_trailer.mp4", DurationMinutes = 120, Format = "IMAX", AgeRating = "T16" },
         };
         db.Movies.AddRange(movies);
-        await db.SaveChangesAsync();   // lưu để có Id
-
-        // Suất chiếu 7 ngày, mỗi phòng 4 suất/ngày (giờ Việt Nam), xoay vòng phim
-        var slots = new[] { new TimeSpan(9, 0, 0), new TimeSpan(12, 30, 0), new TimeSpan(16, 0, 0), new TimeSpan(18, 45, 0) };
-        var todayVn = DateTime.UtcNow.Add(VnOffset).Date;
-        var rooms = main.Rooms.ToList();
-        int k = 0;
-        for (int d = 0; d < 7; d++)
-        foreach (var room in rooms)
-        foreach (var slot in slots)
-        {
-            var movie = movies[k++ % movies.Count];
-            var startUtc = DateTime.SpecifyKind(todayVn.AddDays(d).Add(slot) - VnOffset, DateTimeKind.Utc);
-            db.Showtimes.Add(new Showtime
-            {
-                CinemaId = main.Id,
-                MovieId = movie.Id,
-                RoomId = room.Id,
-                StartAt = startUtc,
-                EndAt = startUtc.AddMinutes(movie.DurationMinutes),
-            });
-        }
         await db.SaveChangesAsync();
     }
 
-    private static async Task SeedLateShowtimesAsync(AppDbContext db)
+    private static async Task SeedShowtimesAsync(AppDbContext db)
     {
-        var rooms = await db.Rooms.Where(r => r.Cinema.Code == "HN01").OrderBy(r => r.Id).ToListAsync();
+        var rooms = await db.Rooms.AsNoTracking().Where(r => r.Cinema.Code == "HN01").OrderBy(r => r.Id).ToListAsync();
         if (rooms.Count == 0) return;
-        var cinemaId = rooms[0].CinemaId;
-        var movies = await db.Movies.Where(m => db.Showtimes.Any(s => s.MovieId == m.Id && s.CinemaId == cinemaId))
+        var movies = await db.Movies.AsNoTracking().Where(m => m.DurationMinutes > 0)
             .OrderBy(m => m.Id).ToListAsync();
         if (movies.Count == 0) return;
 
-        var tonightUtc = DateTime.SpecifyKind(DateTime.UtcNow.Add(VnOffset).Date.AddHours(21) - VnOffset, DateTimeKind.Utc);
-        const int days = 8; // Bao gồm ngày sau tuần lịch mẫu cũ có suất 19:30.
+        var now = DateTime.UtcNow;
+        var todayUtc = now.Add(VnOffset).Date - VnOffset;
+        // Giờ Việt Nam: 08:00, 10:30, 13:00, 15:30, 18:00, 20:30, 23:00.
+        int[] slotMinutes = [480, 630, 780, 930, 1080, 1230, 1380];
+        const int days = 42;
         const int cleaningMinutes = 15;
-        var earliestEnd = tonightUtc.AddMinutes(-cleaningMinutes);
-        var lastEndUtc = tonightUtc.AddDays(days - 1).AddMinutes(movies.Max(m => m.DurationMinutes) + cleaningMinutes);
+        var earliestEnd = now.AddMinutes(-cleaningMinutes);
+        var lastEndUtc = todayUtc.AddDays(days - 1)
+            .AddMinutes(slotMinutes[^1] + movies.Max(m => m.DurationMinutes) + cleaningMinutes);
         var roomIds = rooms.Select(r => r.Id).ToArray();
-        var existing = await db.Showtimes.Where(s => roomIds.Contains(s.RoomId)
+        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        var existing = await db.Showtimes.AsNoTracking().Where(s => roomIds.Contains(s.RoomId)
             && s.StartAt < lastEndUtc && s.EndAt > earliestEnd).ToListAsync();
 
         for (var day = 0; day < days; day++)
         for (var roomIndex = 0; roomIndex < rooms.Count; roomIndex++)
+        for (var slotIndex = 0; slotIndex < slotMinutes.Length; slotIndex++)
         {
             var room = rooms[roomIndex];
-            var movie = movies[(day * rooms.Count + roomIndex) % movies.Count];
-            var startUtc = tonightUtc.AddDays(day);
+            var movie = movies[(day * rooms.Count + slotIndex * rooms.Count + roomIndex) % movies.Count];
+            var startUtc = todayUtc.AddDays(day).AddMinutes(slotMinutes[slotIndex]);
             var endUtc = startUtc.AddMinutes(movie.DurationMinutes);
-            if (startUtc <= DateTime.UtcNow || existing.Any(s => s.RoomId == room.Id
+            if (startUtc <= now || existing.Any(s => s.RoomId == room.Id
                 && s.StartAt < endUtc.AddMinutes(cleaningMinutes) && s.EndAt > startUtc.AddMinutes(-cleaningMinutes))) continue;
 
-            db.Showtimes.Add(new Showtime
+            var showtime = new Showtime
             {
                 CinemaId = room.CinemaId,
                 RoomId = room.Id,
                 MovieId = movie.Id,
                 StartAt = startUtc,
                 EndAt = endUtc,
-            });
+            };
+            existing.Add(showtime);
+            db.Showtimes.Add(showtime);
         }
         await db.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     // Tài khoản demo — mật khẩu đều là 123456

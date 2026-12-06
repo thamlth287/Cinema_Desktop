@@ -59,6 +59,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<BookingChatMessage>().HasIndex(m => new { m.CartId, m.Id });
         b.Entity<Order>().Property(o => o.Channel).HasMaxLength(16).HasDefaultValue("POS");
         b.Entity<SeatHold>().Property(h => h.Source).HasMaxLength(16).HasDefaultValue("POS");
+        b.Entity<SeatHold>().Property(h => h.TicketTypeCode).HasMaxLength(20);
         b.Entity<Member>().Property(m => m.PasswordHash).HasMaxLength(100);
         b.Entity<PosTerminal>().Property(t => t.AcceptingOrders).HasDefaultValue(true);
         b.Entity<MovieReviewSummary>().HasKey(s => s.MovieId);

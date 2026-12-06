@@ -34,7 +34,8 @@
                 <form method="post" id="seat-map" asp-page="/CustomerSeats" asp-route-showtimeId="@map.ShowtimeId"
                       data-state="@Url.Page("/CustomerSeats", "State", new { showtimeId = map.ShowtimeId })"
                       data-hold="@Url.Page("/CustomerSeats", "Hold", new { showtimeId = map.ShowtimeId })"
-                      data-release="@Url.Page("/CustomerSeats", "Release", new { showtimeId = map.ShowtimeId })">
+                      data-release="@Url.Page("/CustomerSeats", "Release", new { showtimeId = map.ShowtimeId })"
+                      data-ticket-type="@Url.Page("/CustomerSeats", "TicketType", new { showtimeId = map.ShowtimeId })">
                     <fieldset class="panel seat-panel">
                         <legend>Sơ đồ ghế</legend>
                         <ul class="seat-legend" aria-label="Chú thích trạng thái ghế">
@@ -63,7 +64,7 @@
                             }
                         </div>
                     </fieldset>
-                    <p class="seat-help">Bấm ghế trống để giữ ngay. Bấm lại ghế đỏ đen bạn đang chọn để bỏ giữ. Với ghế đôi, thao tác áp dụng cho cả cặp.</p>
+                    <p class="seat-help">Bấm ghế trống để giữ ngay. Bấm lại ghế bạn đang chọn để bỏ giữ. Với ghế đôi, thao tác áp dụng cho cả cặp. Chọn loại vé (Adult, U22, trẻ em, Couple…) cho từng ghế ở hóa đơn bên cạnh.</p>
                 </form>
                 <form method="post" id="combo-cart" asp-page="/CustomerCheckout" asp-page-handler="Review" asp-route-showtimeId="@map.ShowtimeId"
                       data-cinema="@Model.CinemaId" data-prefill="yes" data-ticket-total="@Model.TicketTotal.ToString(invariant)" data-ticket-invalid="@(Model.BillError is null ? "no" : "yes")">
@@ -133,9 +134,28 @@
                 <ul class="cart-lines bill-lines" id="bill-lines" aria-label="Vé đang giữ">
                     @foreach (var line in Model.Bill)
                     {
-                        <li><span><strong>@line.Seats</strong><small>@line.Name</small></span><strong>@line.Price.ToString("N0", culture) ₫</strong></li>
+                        <li>
+                            <span>
+                                <strong>@line.Seats</strong>
+                                @if (line.Choices is { Count: > 1 })
+                                {
+                                    <select class="ticket-type" data-seat="@line.SeatId" aria-label="Loại vé cho ghế @line.Seats">
+                                        @foreach (var choice in line.Choices)
+                                        {
+                                            <option value="@choice.Code" selected="@(choice.Code == line.Code)">@choice.Name · @choice.Price.ToString("N0", culture) ₫</option>
+                                        }
+                                    </select>
+                                }
+                                else
+                                {
+                                    <small>@line.Name</small>
+                                }
+                            </span>
+                            <strong>@line.Price.ToString("N0", culture) ₫</strong>
+                        </li>
                     }
                 </ul>
+                <p id="ticket-note" class="bill-note" hidden="@string.IsNullOrEmpty(Model.TicketNote)">@Model.TicketNote</p>
                 <div class="bill-divider"></div>
                 <div class="bill-summary"><span>Tiền vé</span><strong id="bill-total">@(Model.BillError is null ? Model.TicketTotal.ToString("N0", culture) + " ₫" : "—")</strong></div>
                 <div class="bill-summary"><span>Tiền combo</span><strong id="combo-subtotal">0 ₫</strong></div>

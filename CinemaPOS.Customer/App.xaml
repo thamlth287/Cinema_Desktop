@@ -1,0 +1,137 @@
+<Application x:Class="CinemaPOS.Customer.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:CinemaPOS.Customer.ViewModels"
+             xmlns:v="clr-namespace:CinemaPOS.Customer.Views"
+             xmlns:local="clr-namespace:CinemaPOS.Customer">
+    <!-- Không dùng StartupUri: cửa sổ được tạo trong App.xaml.cs sau khi đọc cấu hình -->
+    <Application.Resources>
+        <!-- Bảng màu CinemaHub (giống Cổng khách web) -->
+        <Color x:Key="NavyColor">#102744</Color>
+        <SolidColorBrush x:Key="Navy" Color="#102744"/>
+        <SolidColorBrush x:Key="Blue" Color="#345F81"/>
+        <SolidColorBrush x:Key="Deep" Color="#23496B"/>
+        <SolidColorBrush x:Key="Soft" Color="#EEF4FB"/>
+        <SolidColorBrush x:Key="Line" Color="#D5E3F2"/>
+        <SolidColorBrush x:Key="Muted" Color="#58718A"/>
+        <SolidColorBrush x:Key="Page" Color="#F4F8FD"/>
+        <SolidColorBrush x:Key="Amber" Color="#F59E0B"/>
+        <SolidColorBrush x:Key="Danger" Color="#B42318"/>
+        <LinearGradientBrush x:Key="HeaderBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#071629" Offset="0"/>
+            <GradientStop Color="#102E50" Offset="0.5"/>
+            <GradientStop Color="#285C88" Offset="1"/>
+        </LinearGradientBrush>
+
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <local:InverseBoolToVisibilityConverter x:Key="InverseBoolToVis"/>
+        <local:NullToVisibilityConverter x:Key="NullToVis"/>
+        <local:EmptyToVisibilityConverter x:Key="EmptyToVis"/>
+        <local:ImageUrlConverter x:Key="ImageUrl"/>
+        <local:MoneyConverter x:Key="Money"/>
+        <local:SeatBrushConverter x:Key="SeatBrush"/>
+
+        <Style TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+
+        <Style x:Key="BaseButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="16,8"/>
+            <Setter Property="MinHeight" Value="38"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.88"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#7FB0E0"/>
+                                <Setter TargetName="Bd" Property="BorderThickness" Value="2"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+            <Setter Property="Background" Value="{StaticResource Blue}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Blue}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style x:Key="GhostButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="Foreground" Value="{StaticResource Blue}"/>
+            <Setter Property="BorderBrush" Value="#B9CFE5"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style x:Key="ChipButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
+            <Setter Property="Padding" Value="12,4"/>
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+        </Style>
+        <Style x:Key="NavButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontSize" Value="15"/>
+        </Style>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="14"/>
+        </Style>
+        <Style x:Key="H1" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="26"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{StaticResource Deep}"/>
+        </Style>
+        <Style x:Key="H2" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource Deep}"/>
+            <Setter Property="Margin" Value="0,14,0,8"/>
+        </Style>
+        <Style x:Key="MutedText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Padding" Value="8,6"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="BorderBrush" Value="#C4D5E6"/>
+        </Style>
+        <Style TargetType="PasswordBox">
+            <Setter Property="Padding" Value="8,6"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="BorderBrush" Value="#C4D5E6"/>
+        </Style>
+
+        <!-- ViewModel nào thì hiển thị bằng View nào -->
+        <DataTemplate DataType="{x:Type vm:HomeViewModel}"><v:HomeView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:MovieViewModel}"><v:MovieView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ScheduleViewModel}"><v:ScheduleView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SeatsViewModel}"><v:SeatsView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:CheckoutViewModel}"><v:CheckoutView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ReceiptViewModel}"><v:ReceiptView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:TicketsViewModel}"><v:TicketsView/></DataTemplate>
+        <!-- Lớp phủ trong cửa sổ chính -->
+        <DataTemplate DataType="{x:Type vm:TrailerViewModel}"><v:TrailerView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:AccountViewModel}"><v:AccountView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ConfirmViewModel}"><v:ConfirmView/></DataTemplate>
+    </Application.Resources>
+</Application>

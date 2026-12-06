@@ -8,6 +8,7 @@ const billLines = document.querySelector("#bill-lines");
 const billEmpty = document.querySelector("#bill-empty");
 const billError = document.querySelector("#bill-error");
 const billTotal = document.querySelector("#bill-total");
+const ticketNote = document.querySelector("#ticket-note");
 const money = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
 const formatMoney = value => money.format(value) + " ₫";
 function setCheckoutEnabled(enabled) {
@@ -28,15 +29,37 @@ function renderBill(state) {
         seats.textContent = line.seats;
         name.textContent = line.name;
         price.textContent = formatMoney(line.price);
-        info.append(seats, name);
+        info.append(seats);
+        const choices = line.choices ?? [];
+        if (choices.length > 1) {
+            // Loại vé cho ghế này (cặp ghế đôi): Adult / U22 / Children hoặc Couple / Couple U22
+            const select = document.createElement("select");
+            select.className = "ticket-type";
+            select.dataset.seat = line.seatId;
+            select.setAttribute("aria-label", "Loại vé cho ghế " + line.seats);
+            for (const choice of choices) {
+                const option = document.createElement("option");
+                option.value = choice.code;
+                option.textContent = choice.name + " · " + formatMoney(choice.price);
+                option.selected = choice.code === line.code;
+                select.append(option);
+            }
+            info.append(select);
+        } else {
+            info.append(name);
+        }
         li.append(info, price);
         return li;
     });
-    billLines.replaceChildren(...items);
+    // Khách đang mở danh sách loại vé: không vẽ lại dòng vé để khỏi đóng danh sách giữa chừng
+    const choosing = document.activeElement?.matches?.("select.ticket-type") && billLines.contains(document.activeElement);
+    if (!choosing) billLines.replaceChildren(...items);
     billEmpty.hidden = rows.length > 0 || !!state.billError;
     billError.hidden = !state.billError;
     billError.textContent = state.billError ?? "";
     billTotal.textContent = state.billError ? "—" : formatMoney(state.ticketTotal ?? 0);
+    ticketNote.hidden = !state.ticketNote;
+    ticketNote.textContent = state.ticketNote ?? "";
     comboForm.dataset.ticketTotal = state.ticketTotal ?? 0;
     comboForm.dataset.ticketInvalid = state.billError ? "yes" : "no";
     comboForm.dispatchEvent(new Event("ticket-total-changed"));
@@ -47,15 +70,24 @@ let generation = 0;
 let refreshing = false;
 const reconnecting = "Chưa cập nhật được sơ đồ. Đang thử kết nối lại.";
 
-async function update(button) {
+async function update(button, ticketType) {
     const version = generation;
     const options = { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(15000) };
+    let url = form.dataset.state;
     if (button) {
         options.method = "POST";
         options.body = new FormData(form);
         options.body.set("seatIds", button.value);
+        url = button.formAction;
+    } else if (ticketType) {
+        options.method = "POST";
+        options.body = new FormData(form);
+        options.body.delete("seatIds");
+        options.body.set("seatId", ticketType.seatId);
+        options.body.set("code", ticketType.code);
+        url = form.dataset.ticketType;
     }
-    const response = await fetch(button ? button.formAction : form.dataset.state, options);
+    const response = await fetch(url, options);
     if (version !== generation) return;
     if (response.redirected) {
         location.assign(response.url);
@@ -97,6 +129,25 @@ form.addEventListener("submit", async event => {
         message.textContent = "Chưa xác nhận được thao tác. Vui lòng kiểm tra trạng thái ghế khi sơ đồ cập nhật.";
     } finally {
         panel.disabled = false;
+    }
+});
+
+// Đổi loại vé ở hóa đơn: lưu ngay trên Backend (giá tính lại theo bảng giá suất)
+billLines.addEventListener("change", async event => {
+    const select = event.target.closest("select.ticket-type");
+    if (!select || panel.disabled) return;
+    generation++;
+    panel.disabled = true;
+    select.disabled = true;
+    setCheckoutEnabled(false);
+    message.textContent = "Đang đổi loại vé…";
+    try {
+        await update(null, { seatId: select.dataset.seat, code: select.value });
+    } catch {
+        message.textContent = "Chưa đổi được loại vé. Vui lòng thử lại.";
+    } finally {
+        panel.disabled = false;
+        select.disabled = false;
     }
 });
 

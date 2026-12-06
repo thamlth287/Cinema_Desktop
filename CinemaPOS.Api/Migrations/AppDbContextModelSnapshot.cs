@@ -1277,6 +1277,10 @@ namespace CinemaPOS.Api.Migrations
                     b.Property<int>("TerminalId")
                         .HasColumnType("int");
 
+                    b.Property<string>("TicketTypeCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CartId");

@@ -73,6 +73,14 @@ builder.Services.AddRateLimiter(options =>
         ? RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "local",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) })
         : RateLimitPartition.GetNoLimiter("browse"));
+    // App khách trên desktop: giữ/bỏ ghế theo từng cú bấm nên hạn mức cao hơn; đăng nhập/đăng ký vẫn 10 lần/phút
+    options.AddPolicy("CustomerApp", context => HttpMethods.IsPost(context.Request.Method)
+        ? RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "local",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) })
+        : RateLimitPartition.GetNoLimiter("browse"));
+    options.AddPolicy("CustomerAppLogin", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "local",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
     options.AddPolicy("CustomerLogin", context =>
         HttpMethods.IsPost(context.Request.Method)
         && (string.Equals(context.Request.Query["handler"], "Login", StringComparison.OrdinalIgnoreCase)

@@ -16,7 +16,7 @@ namespace CinemaPOS.Api.Controllers;
 [ApiController, Route("khach/api/tro-ly")]
 [EnableRateLimiting("BookingChat")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class CustomerChatController(ChatConversationService chats, IAntiforgery antiforgery) : ControllerBase
+public sealed class CustomerChatController(ChatConversationService chats, IAntiforgery antiforgery, LlmGateway llm) : ControllerBase
 {
     public sealed record ChatInput(string? Question);
     public sealed record ChatMessageView(long Id, string Question, string Text, List<ChatBlock> Blocks, List<ChatAction> Actions,
@@ -32,6 +32,7 @@ public sealed class CustomerChatController(ChatConversationService chats, IAntif
         var starters = ChatQuickReplies.Starters.Select(q => ChatAction.Ask(q.Label, q.Question)).ToList();
         // Token chống CSRF sinh trong cùng ngữ cảnh xác thực với các lệnh POST bên dưới
         var token = antiforgery.GetAndStoreTokens(HttpContext).RequestToken;
+        llm.WarmUp();   // khách vừa mở khung chat: mở sẵn kết nối tới LLM cho tin nhắn đầu tiên
         if (customer is null) return Ok(new { signedIn = false, token, starters, messages = Array.Empty<ChatMessageView>() });
         var messages = (await chats.RecentAsync(customer.Cart, 30, ct)).Select(View).ToList();
         return Ok(new { signedIn = true, token, name = customer.Name, isMember = customer.MemberId is not null, starters, messages });
@@ -73,7 +74,7 @@ public sealed class CustomerChatController(ChatConversationService chats, IAntif
         }
         await Send(new { type = "status", text = "Trợ lý đang đọc yêu cầu…" });
         var clientKey = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "local";
-        var result = await chats.RunTurnAsync(customer, question, clientKey, p => Send(new { type = p.Kind, text = p.Text }), ct);
+        var result = await chats.RunTurnAsync(customer, question, clientKey, p => Send(new { type = p.Kind, text = p.Text, blocks = p.Blocks }), ct);
         if (result.Reply is { } reply) await Send(new { type = "message", message = View(reply) });
         else await Send(new { type = "error", text = result.Notice });
         return new EmptyResult();

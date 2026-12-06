@@ -1,0 +1,73 @@
+<UserControl x:Class="CinemaPOS.Customer.Views.ReceiptView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:CinemaPOS.Customer"
+             x:Name="Root">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,20" MaxWidth="760">
+            <Border Style="{StaticResource Card}" Padding="24">
+                <StackPanel>
+                    <TextBlock Text="🎉 Đặt vé thành công" Style="{StaticResource H1}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding Status}" Style="{StaticResource MutedText}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                    <Image Source="{Binding QrImage}" Width="220" Height="220" Margin="0,16,0,6" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                    <TextBlock Text="Mã nhận vé" HorizontalAlignment="Center" Style="{StaticResource MutedText}"/>
+                    <TextBlock Text="{Binding Receipt.BookingCode}" HorizontalAlignment="Center" FontSize="30" FontWeight="Bold"
+                               Foreground="{StaticResource Deep}" FontFamily="Consolas"/>
+                    <TextBlock Text="Đưa mã QR này cho nhân viên quầy hoặc máy quét để nhận vé." HorizontalAlignment="Center"
+                               Style="{StaticResource MutedText}" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="Vé" Style="{StaticResource H2}"/>
+            <ItemsControl ItemsSource="{Binding Tickets}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,8">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Price, Converter={StaticResource Money}}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <StackPanel>
+                                    <TextBlock FontWeight="Bold" Foreground="{StaticResource Deep}">
+                                        <Run Text="{Binding MovieTitle, Mode=OneWay}"/> · <Run Text="{Binding Format, Mode=OneWay}"/>
+                                    </TextBlock>
+                                    <TextBlock Style="{StaticResource MutedText}">
+                                        <Run Text="{Binding StartAtLocal, Mode=OneWay, StringFormat=HH:mm dd/MM/yyyy}"/> · <Run Text="{Binding RoomName, Mode=OneWay}"/> ·
+                                        Ghế <Run Text="{Binding Seats, Mode=OneWay}"/> · <Run Text="{Binding TicketType, Mode=OneWay}"/> · <Run Text="{Binding TicketCode, Mode=OneWay}"/>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Text="Hóa đơn" Style="{StaticResource H2}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <ItemsControl ItemsSource="{Binding Lines}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding LineTotal, Converter={StaticResource Money}}"/>
+                                    <TextBlock><Run Text="{Binding Quantity, Mode=OneWay}"/> × <Run Text="{Binding Description, Mode=OneWay}"/></TextBlock>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Separator Margin="0,8"/>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Receipt.Receipt.DiscountAmount, Converter={StaticResource Money}, StringFormat='-{0}'}"/>
+                        <TextBlock Text="Giảm giá"/>
+                    </DockPanel>
+                    <DockPanel Margin="0,4,0,0">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Receipt.Receipt.NetAmount, Converter={StaticResource Money}}" FontWeight="Bold" FontSize="18"/>
+                        <TextBlock Text="Đã thanh toán" FontWeight="SemiBold"/>
+                    </DockPanel>
+                    <TextBlock Style="{StaticResource MutedText}" Margin="0,8,0,0">
+                        Mã đơn <Run Text="{Binding Receipt.Receipt.OrderCode, Mode=OneWay}"/> · <Run Text="{Binding Receipt.Receipt.CinemaName, Mode=OneWay}"/> ·
+                        <Run Text="{Binding Receipt.Receipt.PaidAtLocal, Mode=OneWay, StringFormat=HH:mm dd/MM/yyyy}"/>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

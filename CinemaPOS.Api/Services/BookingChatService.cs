@@ -16,13 +16,14 @@ public record ChatDraft(int[] SeatIds, Dictionary<int, int> Quantities, DateTime
 /// - Answer: văn bản dữ liệu thật (gửi lại cho LLM và hiển thị ở trang chat không dùng JavaScript);
 /// - Blocks/Brief: thẻ có cấu trúc (phim, suất, tóm tắt đơn…) cho widget.
 /// </summary>
-public sealed class BookingChatService(AppDbContext db, SeatHoldService holds, PricingService pricing, ProductService products,
+public sealed partial class BookingChatService(AppDbContext db, SeatHoldService holds, PricingService pricing, ProductService products,
     IWebHostEnvironment? env = null)
 {
     public const int MaxRangeDays = 7;
     private static readonly CultureInfo Vi = CultureInfo.GetCultureInfo("vi-VN");
 
-    public async Task<BookingChatMessage> ExecuteAsync(BookingToolCall call, Guid cart, DateTime sessionExpiry, CancellationToken ct, int? memberId = null)
+    public async Task<BookingChatMessage> ExecuteAsync(BookingToolCall call, Guid cart, DateTime sessionExpiry, CancellationToken ct, int? memberId = null,
+        IReadOnlyList<BookingChatMessage>? history = null)
     {
         var result = new BookingChatMessage { CartId = cart, CreatedAtUtc = DateTime.UtcNow, Tool = call.Name };
         var a = call.Args;
@@ -97,7 +98,9 @@ public sealed class BookingChatService(AppDbContext db, SeatHoldService holds, P
             "hold_seats_for_chat" => await HoldAsync(result, show.CinemaId, map, a, cart, sessionExpiry, mine, context, place),
             "recommend_concessions" => await RecommendAsync(result, show.CinemaId, a.Count ?? Math.Max(1, mine.Count), a.Preference, context,
                 mine.Count > 0 ? show.Id : null),
-            "create_online_booking_draft" => await DraftAsync(result, show.CinemaId, map, mine, a.Combos ?? [], place),
+            "create_online_booking_draft" => mine.Count == 0
+                ? LostSeats(result, map, history, "lập đơn nháp")
+                : await DraftAsync(result, show.CinemaId, map, mine, a.Combos ?? [], place, cart, show.AgeRating),
             _ => "Bạn có thể hỏi lịch chiếu, giá, giữ ghế, chọn combo hoặc lập đơn nháp."
         };
         result.Answer = heading + "\n" + answer;
@@ -348,7 +351,7 @@ public sealed class BookingChatService(AppDbContext db, SeatHoldService holds, P
         message.Blocks.Add(new("list", [new($"Bảng giá vé · {cinema.Name}", null, null, note, lines)]));
         message.Brief = "Bảng giá vé hiện tại:";
         return $"Bảng giá vé tại {cinema.Name}:\n" + string.Join("\n", lines) + (note is null ? "" : "\n" + note)
-            + "\nVé U22/trẻ em cần kiểm tra giấy tờ tại quầy; Cổng online bán vé Adult và Couple.";
+            + "\nĐặt online được cả 5 loại vé: Adult, U22, Children (trẻ em, không áp dụng phim T13 trở lên), Couple, Couple U22. Vé U22/trẻ em cần xuất trình giấy tờ khi nhận vé tại quầy.";
     }
 
     // ===== Giữ ghế =====
@@ -382,9 +385,17 @@ public sealed class BookingChatService(AppDbContext db, SeatHoldService holds, P
         DateTime expiry, List<SeatDto> mine, UpsellContext context, string place)
     {
         if (a.Count is null or < 1 or > 10) return "Bạn muốn giữ từ 1 đến 10 vé cho suất này?";
-        var type = a.TicketType?.ToUpperInvariant();
-        if (type is not ("ADULT" or "COUPLE")) return "Cổng online bán Adult và Couple. Vé ưu đãi cần kiểm tra giấy tờ tại quầy.";
-        bool couple = type == "COUPLE";
+        var type = (a.TicketType ?? OnlineTicketTypes.Adult).Trim().ToUpperInvariant() switch
+        {
+            "CHILDREN" or "TRE EM" or "TRẺ EM" or "KID" => OnlineTicketTypes.Child,
+            var raw => raw.Replace(' ', '_'),
+        };
+        var prices = await pricing.GetPriceListAsync(cinemaId, map.ShowtimeId);
+        var ticket = prices?.TicketTypes.FirstOrDefault(t => t.Code == type);
+        if (ticket is null) return "Loại vé đặt online gồm Adult, U22, Children (trẻ em), Couple và Couple U22. Bạn muốn loại vé nào?";
+        if (type == OnlineTicketTypes.Child && !OnlineTicketTypes.ChildAllowed(context.AgeRating))
+            return $"Phim này có nhãn {context.AgeRating} nên không bán vé trẻ em. Bạn chọn vé Adult hoặc U22 nhé.";
+        bool couple = ticket.IsCouple;
         // Khách đổi suất: ghế đang giữ ở suất khác không còn phù hợp → bỏ trước khi giữ suất mới
         var notes = new List<string>();
         var other = await db.SeatHolds.Where(h => h.CartId == cart && h.TerminalId == SeatHold.OnlineTerminalId
@@ -400,7 +411,12 @@ public sealed class BookingChatService(AppDbContext db, SeatHoldService holds, P
             var missing = exact.Where(e => !wanted.Any(s => string.Equals(Label(s), e, StringComparison.OrdinalIgnoreCase))).ToList();
             var taken = wanted.Where(s => s.Status != SeatStatus.Available).ToList();
             if (missing.Count > 0) reason = $"Phòng này không có ghế {string.Join(", ", missing)}.";
-            else if (taken.Count > 0) reason = $"Ghế {string.Join(", ", taken.Select(Label))} đang có người giữ hoặc đã bán.";
+            else if (taken.Count > 0) reason = string.Join(" ", new[]
+                {
+                    taken.Where(s => s.Status == SeatStatus.Sold).Select(Label).ToList() is { Count: > 0 } soldSeats ? $"Ghế {string.Join(", ", soldSeats)} đã có khách đặt." : null,
+                    taken.Where(s => s.Status == SeatStatus.Held).Select(Label).ToList() is { Count: > 0 } heldOther ? $"Ghế {string.Join(", ", heldOther)} đang được khách khác giữ (có thể trống lại sau vài phút nếu họ không thanh toán)." : null,
+                    taken.Where(s => s.Status == SeatStatus.Blocked).Select(Label).ToList() is { Count: > 0 } blocked ? $"Ghế {string.Join(", ", blocked)} đang tạm khóa." : null,
+                }.Where(x => x is not null));
             else if (wanted.Any(s => s.CoupleGroup.HasValue != couple))
                 reason = couple ? "Vé Couple chỉ dùng cho ghế đôi (hàng ghế đôi)." : "Ghế đôi chỉ bán theo vé Couple.";
             else if (wanted.Count != a.Count * (couple ? 2 : 1) || (couple && wanted.GroupBy(s => s.CoupleGroup).Any(g => g.Count() != 2)))
@@ -411,15 +427,17 @@ public sealed class BookingChatService(AppDbContext db, SeatHoldService holds, P
         if (picked.Count == 0)
             return (a.Rows is { Length: > 0 } ? $"Hàng {string.Join(", ", a.Rows)} không còn đủ ghế trống liền nhau. " : "")
                 + Alternative(Suggest(seats, a.Count.Value, couple, [], a.Position));
-        var prices = await pricing.GetPriceListAsync(cinemaId, map.ShowtimeId);
-        var ticket = prices?.TicketTypes.FirstOrDefault(t => t.Code == type);
-        if (ticket == null || picked.Any(s => !prices!.Prices.Any(p => p.TicketTypeId == ticket.Id && p.SeatType == s.SeatType)))
-            return "Chưa có giá online cho cụm ghế này.";
+        if (picked.Any(s => !prices!.Prices.Any(p => p.TicketTypeId == ticket.Id && p.SeatType == s.SeatType)))
+            return $"Chưa có giá vé {ticket.Name} online cho cụm ghế này.";
         if (mine.Count > 0 && mine.Select(s => s.Id).Order().SequenceEqual(picked.Select(s => s.Id).Order()))
-            return $"Bạn đang giữ đúng các ghế {string.Join(", ", mine.Select(Label))}. Bạn muốn thêm combo hay lập đơn chỉ có vé?";
+        {
+            // Cùng ghế, có thể khác loại vé: cập nhật loại vé trên ghế đang giữ
+            await holds.HoldOnlineAsync(cinemaId, new(map.ShowtimeId, cart, mine.Select(s => s.Id).ToList()), expiry, fromChat: true, ticketType: type);
+            return $"Bạn đang giữ đúng các ghế {string.Join(", ", mine.Select(Label))} (vé {ticket.Name}). Bạn muốn thêm combo hay lập đơn chỉ có vé?";
+        }
         if (mine.Count > 0)
             await holds.ReleaseAsync(cinemaId, new(map.ShowtimeId, cart, mine.Select(s => s.Id).ToList()), online: true);
-        var result = await holds.HoldOnlineAsync(cinemaId, new(map.ShowtimeId, cart, picked.Select(s => s.Id).ToList()), expiry, fromChat: true);
+        var result = await holds.HoldOnlineAsync(cinemaId, new(map.ShowtimeId, cart, picked.Select(s => s.Id).ToList()), expiry, fromChat: true, ticketType: type);
         if (!result.Success)
         {
             if (mine.Count > 0)   // giữ lại ghế cũ nếu không đổi được
@@ -435,11 +453,12 @@ public sealed class BookingChatService(AppDbContext db, SeatHoldService holds, P
         }
         if (mine.Count > 0) notes.Add($"Đã đổi từ ghế {string.Join(", ", mine.Select(Label))}.");
         var held = picked.Select(s => s with { Status = SeatStatus.HeldByMe }).ToList();
-        var estimate = Estimate(held, prices!);
+        var estimate = Estimate(held, prices!, held.ToDictionary(s => s.Id, _ => (string?)type), context.AgeRating);
         var until = (result.ExpiresAtUtc + SeedData.VnOffset)?.ToString("HH:mm:ss");
         message.Blocks.Add(new("summary", [new("Ghế đang giữ cho bạn", map.MovieTitle + " · " + place, null,
             "Ghế chỉ được giữ tạm; bạn xác nhận thanh toán ở bước sau.",
-            [$"Ghế: {string.Join(", ", picked.Select(Label))} ({ticket.Name})", $"Giữ đến {until}", .. estimate.Lines],
+            [$"Ghế: {string.Join(", ", picked.Select(Label))} ({ticket.Name})", $"Giữ đến {until}", .. estimate.Lines,
+                .. ticket.RequiresIdCheck ? new[] { "Vé ưu đãi: xuất trình giấy tờ khi nhận vé tại quầy" } : []],
             estimate.Total is { } t ? "Tạm tính " + Money(t) : null,
             [ChatAction.Link("Đổi ghế trên sơ đồ", $"/khach/ghe/{map.ShowtimeId}")])]));
         message.Brief = $"Mình đã giữ ghế **{string.Join(", ", picked.Select(Label))}** cho bạn đến {until}"
@@ -456,27 +475,76 @@ public sealed class BookingChatService(AppDbContext db, SeatHoldService holds, P
     /// <summary>Đầu câu trả lời khi giữ ghế thành công; agent dựa vào đây để cho phép lập đơn nháp ngay trong lượt.</summary>
     public const string HeldPrefix = "Đã giữ ";
 
+    [System.Text.RegularExpressions.GeneratedRegex(@"^Đã giữ (?<seats>[A-Z]{1,2}\d{1,3}(?:, [A-Z]{1,2}\d{1,3})*) đến (?<until>\d{2}:\d{2}:\d{2})\.", System.Text.RegularExpressions.RegexOptions.Multiline)]
+    private static partial System.Text.RegularExpressions.Regex HeldLine();
+
+    /// <summary>
+    /// Khách muốn tiếp tục (lập đơn…) nhưng không còn ghế nào được giữ cho suất này: nói rõ ghế trước đó ra sao
+    /// (hết thời gian giữ, giờ đã có người đặt, đang có khách khác giữ hay vẫn trống) và đưa nút giữ lại / tìm ghế khác.
+    /// </summary>
+    private static string LostSeats(BookingChatMessage message, SeatMapDto map, IReadOnlyList<BookingChatMessage>? history, string action)
+    {
+        var last = history?.Where(m => m.ShowtimeId == map.ShowtimeId).Select(m => HeldLine().Match(m.Answer ?? ""))
+            .LastOrDefault(m => m.Success);
+        var id = map.ShowtimeId;
+        if (last is null)
+        {
+            var text = $"Bạn chưa giữ ghế nào cho suất này nên chưa {action} được. Bạn đi mấy người để mình tìm ghế đẹp?";
+            message.Blocks.Add(new("summary", [new("Chưa có ghế đang giữ", $"{map.MovieTitle} · {map.StartAtLocal:HH:mm dd/MM}", null,
+                "Hãy chọn ghế trước, sau đó mình lập đơn cho bạn.", null, null,
+                [ChatAction.Ask("Tìm 2 ghế đẹp", $"Tìm 2 ghế đẹp nhất ở giữa suất #{id}"), ChatAction.Link("Chọn trên sơ đồ ghế", $"/khach/ghe/{id}")])]));
+            message.Brief = text;
+            return text;
+        }
+        var labels = last.Groups["seats"].Value.Split(", ");
+        var until = last.Groups["until"].Value;
+        var seats = map.Seats.Where(s => labels.Contains(Label(s))).ToList();
+        var sold = seats.Where(s => s.Status == SeatStatus.Sold).Select(Label).ToList();
+        var held = seats.Where(s => s.Status == SeatStatus.Held).Select(Label).ToList();
+        var free = seats.Where(s => s.Status == SeatStatus.Available).Select(Label).ToList();
+        var lines = new List<string> { $"Ghế đã giữ: {string.Join(", ", labels)} (hạn giữ đến {until})" };
+        if (sold.Count > 0) lines.Add($"Đã có khách khác đặt: {string.Join(", ", sold)}");
+        if (held.Count > 0) lines.Add($"Đang được khách khác giữ: {string.Join(", ", held)}");
+        if (free.Count > 0) lines.Add($"Vẫn còn trống: {string.Join(", ", free)}");
+        var status = sold.Count + held.Count == 0
+            ? "Các ghế này hiện vẫn còn trống, bạn có thể giữ lại ngay."
+            : free.Count == 0 ? "Rất tiếc, các ghế này không còn trống." : "Một phần ghế không còn trống.";
+        var brief = $"Ghế **{string.Join(", ", labels)}** của bạn không còn được giữ (hết thời gian giữ lúc {until} hoặc đã được bỏ chọn) nên chưa {action} được. {status}";
+        var actions = new List<ChatAction>();
+        if (free.Count == labels.Length) actions.Add(ChatAction.Ask("Giữ lại " + string.Join(", ", labels), $"Giữ lại ghế {string.Join(", ", labels)} suất #{id}"));
+        actions.Add(ChatAction.Ask($"Tìm {labels.Length} ghế khác", $"Tìm {labels.Length} ghế đẹp nhất ở giữa suất #{id}"));
+        actions.Add(ChatAction.Link("Chọn trên sơ đồ ghế", $"/khach/ghe/{id}"));
+        message.Blocks.Add(new("summary", [new("Ghế không còn được giữ", $"{map.MovieTitle} · {map.StartAtLocal:HH:mm dd/MM}", null,
+            "Ghế chỉ được giữ tạm trong vài phút; hết hạn hệ thống tự nhả để khách khác đặt.", lines, null, actions)]));
+        message.Brief = brief;
+        return brief.Replace("**", "");
+    }
+
     private static string Alternative(List<SeatDto> available) => available.Count == 0
         ? "Suất này không còn đủ ghế trống liền nhau. Bạn có thể chọn suất khác."
         : $"Bạn muốn giữ {string.Join(", ", available.Select(Label))} thay thế không?";
 
     /// <summary>
-    /// Tạm tính tiền vé theo đúng quy tắc của trang xác nhận (CustomerCheckout): ghế đôi tính giá Couple cho cả cặp,
-    /// ghế thường tính Adult theo loại ghế. Trang xác nhận và CheckoutService vẫn tính lại khi khách thanh toán.
+    /// Tạm tính tiền vé theo đúng quy tắc của trang xác nhận (CustomerCheckout): mỗi ghế (cặp ghế đôi) tính theo loại vé
+    /// khách đã chọn (codes: mã ghế → mã loại vé), không chọn thì Adult/Couple. Trang xác nhận và CheckoutService vẫn tính lại khi thanh toán.
     /// </summary>
-    public static (decimal? Total, List<string> Lines) Estimate(IEnumerable<SeatDto> held, PriceListDto prices)
+    public static (decimal? Total, List<string> Lines) Estimate(IEnumerable<SeatDto> held, PriceListDto prices,
+        IReadOnlyDictionary<int, string?>? codes = null, string? ageRating = null)
     {
         decimal total = 0;
         var lines = new List<string>();
-        foreach (var group in held.GroupBy(s => (IsCouple: s.CoupleGroup.HasValue, Key: s.CoupleGroup ?? s.Id))
-                     .GroupBy(g => (g.Key.IsCouple, g.First().SeatType)))
+        var priced = new List<(string Name, string SeatType, decimal Price)>();
+        foreach (var group in held.GroupBy(s => (IsCouple: s.CoupleGroup.HasValue, Key: s.CoupleGroup ?? s.Id)))
         {
-            var code = group.Key.IsCouple ? "COUPLE" : "ADULT";
-            var type = prices.TicketTypes.FirstOrDefault(t => t.Code == code);
-            var price = prices.Prices.FirstOrDefault(p => p.TicketTypeId == type?.Id && p.SeatType == group.Key.SeatType);
-            if (type is null || price is null) return (null, []);
-            total += price.Price * group.Count();
-            lines.Add($"{group.Count()} × {type.Name} {group.Key.SeatType} {Money(price.Price)}");
+            var first = group.OrderBy(s => s.Number).First();
+            var code = codes?.GetValueOrDefault(first.Id) ?? group.Select(s => codes?.GetValueOrDefault(s.Id)).FirstOrDefault(c => c is not null);
+            if (OnlineTicketTypes.Resolve(prices, group.Key.IsCouple, first.SeatType, ageRating, code) is not { } ticket) return (null, []);
+            priced.Add((ticket.Type.Name, first.SeatType, ticket.Price));
+        }
+        foreach (var same in priced.GroupBy(p => p))
+        {
+            total += same.Key.Price * same.Count();
+            lines.Add($"{same.Count()} × {same.Key.Name} {same.Key.SeatType} {Money(same.Key.Price)}");
         }
         return (total, lines);
     }
@@ -539,7 +607,7 @@ public sealed class BookingChatService(AppDbContext db, SeatHoldService holds, P
     // ===== Đơn nháp =====
 
     private async Task<string> DraftAsync(BookingChatMessage message, int cinemaId, SeatMapDto map,
-        List<SeatDto> mine, ChatCombo[] combos, string place)
+        List<SeatDto> mine, ChatCombo[] combos, string place, Guid cart, string? ageRating)
     {
         if (mine.Count == 0 || map.MyHoldExpiresAtUtc is not { } expires || expires <= DateTime.UtcNow)
             return "Bạn cần giữ ghế trước khi lập đơn nháp.";
@@ -554,7 +622,7 @@ public sealed class BookingChatService(AppDbContext db, SeatHoldService holds, P
             combos.ToDictionary(c => c.ProductId, c => c.Quantity), expires));
         var items = string.Join(", ", combos.Select(c => $"{c.Quantity} × {catalog[c.ProductId].Name}"));
         var prices = await pricing.GetPriceListAsync(cinemaId, map.ShowtimeId);
-        var tickets = prices is null ? (null, []) : Estimate(mine, prices);
+        var tickets = prices is null ? (null, []) : Estimate(mine, prices, await OnlineTicketTypes.HeldTypesAsync(db, cart, map.ShowtimeId), ageRating);
         decimal? total = tickets.Total + combos.Sum(c => catalog[c.ProductId].Price * c.Quantity);
         var lines = new List<string> { $"Ghế: {string.Join(", ", mine.Select(Label))}" };
         lines.AddRange(tickets.Lines);
@@ -783,7 +851,7 @@ public sealed class BookingChatService(AppDbContext db, SeatHoldService holds, P
         if (showtimeId is int id)
         {
             var show = await db.Showtimes.AsNoTracking().Where(s => s.Id == id && s.StartAt > now)
-                .Select(s => new { s.MovieId, s.Movie.Title, s.StartAt, Room = s.Room.Name, Cinema = s.Room.Cinema.Name, s.CinemaId }).SingleOrDefaultAsync(ct);
+                .Select(s => new { s.MovieId, s.Movie.Title, s.StartAt, Room = s.Room.Name, Cinema = s.Room.Cinema.Name, s.CinemaId, s.Movie.AgeRating }).SingleOrDefaultAsync(ct);
             if (show is null) { showtimeId = null; seats = []; draftKey = null; }
             else
             {
@@ -797,7 +865,8 @@ public sealed class BookingChatService(AppDbContext db, SeatHoldService holds, P
                 {
                     var map = await holds.GetSeatMapAsync(show.CinemaId, id, cart, online: true);
                     var prices = await pricing.GetPriceListAsync(show.CinemaId, id);
-                    if (map is not null && prices is not null && Estimate(map.Seats.Where(s => s.Status == SeatStatus.HeldByMe), prices).Total is { } t)
+                    if (map is not null && prices is not null && Estimate(map.Seats.Where(s => s.Status == SeatStatus.HeldByMe), prices,
+                            await OnlineTicketTypes.HeldTypesAsync(db, cart, id), show.AgeRating).Total is { } t)
                         total = Money(t);
                 }
             }

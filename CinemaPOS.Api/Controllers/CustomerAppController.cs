@@ -1,0 +1,283 @@
+using System.Security.Claims;
+using CinemaPOS.Api.Data;
+using CinemaPOS.Api.Pages;
+using CinemaPOS.Api.Services;
+using CinemaPOS.Shared;
+using CinemaPOS.Shared.Dtos;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
+
+namespace CinemaPOS.Api.Controllers;
+
+/// <summary>
+/// API JSON cho app khách trên desktop (CinemaPOS.Customer).
+/// Không có nghiệp vụ riêng: mỗi endpoint gọi lại đúng PageModel mà Cổng khách web đang dùng
+/// (CustomerPortal, CustomerExplore, CustomerSeats, CustomerCheckout), nên giá, giữ ghế, mã giảm giá, thanh toán mô phỏng
+/// và quyền xem vé giống hệt bản web. Dùng chung cookie phiên khách (Path=/khach) và trợ lý AI /khach/api/tro-ly.
+/// Lệnh ghi yêu cầu antiforgery token (header RequestVerificationToken) lấy từ GET /khach/api/app/phien.
+/// </summary>
+[ApiController, Route("khach/api/app")]
+[EnableRateLimiting("CustomerApp")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforgery, IWebHostEnvironment env) : ControllerBase
+{
+    /// <summary>Tạo PageModel của Cổng khách với đúng HttpContext của yêu cầu hiện tại (cookie, DI, phản hồi).</summary>
+    private T Page<T>() where T : PageModel
+    {
+        var page = ActivatorUtilities.CreateInstance<T>(HttpContext.RequestServices);
+        page.PageContext = new PageContext { HttpContext = HttpContext };
+        return page;
+    }
+
+    private static DateTime Local(DateTime utc) => utc + SeedData.VnOffset;
+
+    // ===== Phiên khách =====
+
+    [HttpGet("phien")]
+    public async Task<CustomerSessionDto> Session()
+    {
+        var customer = await ChatConversationService.ReadCustomerAsync(HttpContext);
+        var token = antiforgery.GetAndStoreTokens(HttpContext).RequestToken ?? "";
+        return new(customer is not null, customer?.MemberId is not null, customer?.Name, token);
+    }
+
+    [HttpPost("phien/khach"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> StartGuest()
+    {
+        await CustomerPortalModel.StartGuestAsync(HttpContext);
+        return Ok(new AppMessageDto("Đã bắt đầu phiên khách."));
+    }
+
+    [HttpPost("phien/dang-nhap"), ValidateAntiForgeryToken, EnableRateLimiting("CustomerAppLogin")]
+    public async Task<IActionResult> Login(AppLoginRequest input)
+    {
+        var page = Page<CustomerPortalModel>();
+        var result = await page.OnPostLoginAsync(null, null, input.Code, input.Password);
+        return result is RedirectToPageResult ? Ok(new AppMessageDto("Đăng nhập thành công."))
+            : BadRequest(new AppMessageDto(page.LoginError ?? "Mã thành viên/số điện thoại hoặc mật khẩu chưa đúng."));
+    }
+
+    [HttpPost("phien/dang-ky"), ValidateAntiForgeryToken, EnableRateLimiting("CustomerAppLogin")]
+    public async Task<IActionResult> Register(AppRegisterRequest input)
+    {
+        var page = Page<CustomerPortalModel>();
+        var result = await page.OnPostRegisterAsync(null, null, input.FullName, input.Phone, input.Password, input.ConfirmPassword, input.CardCode);
+        return result is RedirectToPageResult ? Ok(new AppMessageDto(page.ReviewNotice ?? "Đăng ký thành công."))
+            : BadRequest(new AppMessageDto(page.RegisterError ?? "Chưa đăng ký được. Vui lòng kiểm tra thông tin."));
+    }
+
+    [HttpPost("phien/dang-xuat"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Logout()
+    {
+        await Page<CustomerPortalModel>().OnPostLogoutAsync();
+        return Ok(new AppMessageDto("Đã đăng xuất."));
+    }
+
+    // ===== Phim =====
+
+    /// <summary>Danh sách phim. status: now (có suất sắp tới), upcoming (chưa có suất hôm nay), all. q: tìm gần đúng theo tên (gõ không dấu được).</summary>
+    [HttpGet("phim")]
+    public async Task<List<AppMovieDto>> Movies(string? status, string? q, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        var todayEnd = DateOnly.FromDateTime(Local(now)).AddDays(1).ToDateTime(TimeOnly.MinValue) - SeedData.VnOffset;
+        var rows = await db.Movies.AsNoTracking().Select(m => new
+        {
+            m.Id, m.Title, m.Genre, m.AgeRating, m.DurationMinutes, m.Format, m.Description, m.TrailerFileName,
+            Next = db.Showtimes.Where(s => s.MovieId == m.Id && s.StartAt > now && !s.Room.Cinema.IsDemo).Min(s => (DateTime?)s.StartAt),
+            Today = db.Showtimes.Any(s => s.MovieId == m.Id && s.StartAt > now && s.StartAt < todayEnd && !s.Room.Cinema.IsDemo),
+            Ratings = db.MovieReviews.Where(r => r.MovieId == m.Id && r.Status == "Approved" && !r.IsToxic).Select(r => r.Rating).ToList(),
+        }).ToListAsync(ct);
+        var list = status switch
+        {
+            "upcoming" => rows.Where(r => !r.Today),
+            "all" => rows,
+            _ => rows.Where(r => r.Next != null),
+        };
+        if (!string.IsNullOrWhiteSpace(q)) list = ChatText.Best(list, q, r => r.Title);
+        else list = status == "upcoming" ? list.OrderBy(r => r.Next ?? DateTime.MaxValue).ThenBy(r => r.Title) : list.OrderBy(r => r.Next).ThenBy(r => r.Title);
+        return list.Select(r => new AppMovieDto(r.Id, r.Title, r.Genre, r.AgeRating, r.DurationMinutes, r.Format, r.Description,
+            Poster(r.TrailerFileName), r.TrailerFileName != null, r.Next is { } n ? Local(n) : null,
+            r.Ratings.Count > 0 ? Math.Round(r.Ratings.Average(), 1) : null, r.Ratings.Count)).ToList();
+    }
+
+    /// <summary>Chi tiết phim, tóm tắt AI, đánh giá công khai (spoiler có cờ), suất chiếu theo ngày; dùng CustomerPortalModel.</summary>
+    [HttpGet("phim/{id:int}")]
+    public async Task<IActionResult> Movie(int id, DateOnly? date)
+    {
+        var page = Page<CustomerPortalModel>();
+        var result = await page.OnGetAsync(id, date);
+        if (result is not PageResult || page.Movie is not { } m) return result is BadRequestResult ? BadRequest() : NotFound();
+        var ratings = page.PublicReviews.Where(r => !r.IsToxic).Select(r => r.Rating).ToList();
+        var next = await db.Showtimes.Where(s => s.MovieId == id && s.StartAt > DateTime.UtcNow && !s.Room.Cinema.IsDemo)
+            .MinAsync(s => (DateTime?)s.StartAt, HttpContext.RequestAborted);
+        var trailer = await db.Movies.Where(x => x.Id == id).Select(x => x.TrailerFileName).SingleAsync(HttpContext.RequestAborted);
+        var movie = new AppMovieDto(m.Id, m.Title, m.Genre, m.AgeRating, m.DurationMinutes, m.Format, m.Description, Poster(trailer),
+            m.HasTrailer, next is { } n ? Local(n) : null, ratings.Count > 0 ? Math.Round(ratings.Average(), 1) : null, ratings.Count);
+        return Ok(new AppMovieDetailDto(movie, page.Summary?.Overall, [.. page.Summary?.Pros ?? []], [.. page.Summary?.Cons ?? []],
+            page.PublicReviews.Where(r => !r.IsToxic).Select(r => new AppReviewDto(r.Id, r.Rating, r.Content, r.IsSpoiler, Local(r.CreatedAtUtc))).ToList(),
+            page.CanReview, page.SelectedDate,
+            page.Screenings.Select(s => new AppScreeningDto(s.Id, s.CinemaName, s.Address, s.Room, s.Start, s.End, s.AvailableSeats, m.Title, m.Id, m.Format)).ToList()));
+    }
+
+    /// <summary>Thành viên đã xem phim gửi đánh giá; AI kiểm duyệt ở nền như bản web.</summary>
+    [HttpPost("phim/{id:int}/danh-gia"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Review(int id, AppReviewRequest input)
+    {
+        var page = Page<CustomerPortalModel>();
+        var result = await page.OnPostReviewAsync(id, input.Rating, input.Content);
+        return result switch
+        {
+            RedirectToPageResult => Ok(new AppMessageDto(page.ReviewNotice ?? "Đã nhận đánh giá của bạn.")),
+            StatusCodeResult { StatusCode: 403 } => StatusCode(403, new AppMessageDto("Chỉ thành viên đã xem phim này mới đánh giá được.")),
+            _ => BadRequest(new AppMessageDto("Đánh giá cần từ 1 đến 5 sao và nội dung tối đa 2.000 ký tự.")),
+        };
+    }
+
+    // ===== Lịch chiếu =====
+
+    [HttpGet("lich")]
+    public async Task<IActionResult> Schedule(DateOnly? date, int? cinemaId)
+    {
+        var page = Page<CustomerExploreModel>();
+        if (await page.OnGetAsync("lich", date, cinemaId) is not PageResult) return BadRequest();
+        return Ok(page.Shows.Select(s => new AppScreeningDto(s.Id, s.Cinema, "", s.Room, Local(s.Start), Local(s.Start), s.AvailableSeats,
+            s.Movie, s.MovieId, s.Format)).ToList());
+    }
+
+    // ===== Ghế: dùng CustomerSeatsModel (cùng quy tắc giữ ghế, hết hạn, tính tiền với web) =====
+
+    [HttpGet("suat/{id:int}/ghe")]
+    public Task<IActionResult> Seats(int id) => SeatStateAsync(id, null, false);
+
+    [HttpPost("suat/{id:int}/giu"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Hold(int id, AppSeatsRequest input)
+    {
+        var page = Page<CustomerSeatsModel>();
+        var result = await page.OnPostHoldAsync(id, input.SeatIds ?? []);
+        return await AfterSeatChangeAsync(id, page, result);
+    }
+
+    [HttpPost("suat/{id:int}/bo"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Release(int id, AppSeatsRequest input)
+    {
+        var page = Page<CustomerSeatsModel>();
+        var result = await page.OnPostReleaseAsync(id, input.SeatIds ?? []);
+        return await AfterSeatChangeAsync(id, page, result);
+    }
+
+    /// <summary>Đổi loại vé (Adult, U22, Children, Couple, Couple U22) cho ghế đang giữ; trả sơ đồ và hóa đơn mới.</summary>
+    [HttpPost("suat/{id:int}/loai-ve"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> TicketType(int id, AppTicketTypeRequest input)
+    {
+        if (input.SeatId <= 0 || string.IsNullOrWhiteSpace(input.Code) || input.Code.Length > 20)
+            return BadRequest(new AppMessageDto("Loại vé không hợp lệ."));
+        var page = Page<CustomerSeatsModel>();
+        var result = await page.OnPostTicketTypeAsync(id, input.SeatId, input.Code.Trim().ToUpperInvariant());
+        return await AfterSeatChangeAsync(id, page, result);
+    }
+
+    private async Task<IActionResult> AfterSeatChangeAsync(int id, CustomerSeatsModel page, IActionResult result)
+    {
+        if (result is NotFoundResult) return NotFound();
+        if (result is RedirectToPageResult { PageName: "/CustomerPortal" }) return Unauthorized(new AppMessageDto("Phiên đã hết hạn."));
+        bool failed = Response.StatusCode is 400 or 409;
+        return await SeatStateAsync(id, page.Notice ?? page.Confirmation, failed);
+    }
+
+    private async Task<IActionResult> SeatStateAsync(int id, string? message, bool failed)
+    {
+        Response.StatusCode = 200;
+        var page = Page<CustomerSeatsModel>();
+        var result = await page.OnGetStateAsync(id);
+        if (result is NotFoundResult) return NotFound();
+        if (result is RedirectToPageResult) return Unauthorized(new AppMessageDto("Phiên đã hết hạn."));
+        if (result is not JsonResult) return BadRequest();
+        var map = page.Map;
+        return Ok(new AppSeatMapDto(map.ShowtimeId, page.MovieId, map.MovieTitle, map.Format, map.RoomName, map.StartAtLocal, page.CanHold,
+            map.MyHoldExpiresAtUtc, map.Seats, page.Bill.Select(b => new AppBillLineDto(b.Seats, b.Name, b.Price, b.SeatId, b.Code,
+                b.Choices?.Select(c => new AppTicketChoiceDto(c.Code, c.Name, c.Price, c.RequiresIdCheck)).ToList())).ToList(),
+            page.TicketTotal, page.BillError, page.CanCheckout, message, failed, page.TicketNote));
+    }
+
+    // ===== Thanh toán: dùng CustomerCheckoutModel (báo giá có chữ ký, kiểm tra lại ghế/giá khi xác nhận) =====
+
+    /// <summary>Báo giá: vé đang giữ + combo + mã giảm giá. Draft = mã đơn nháp do trợ lý AI lập (lấy combo trong đơn nháp).</summary>
+    [HttpPost("thanh-toan/bao-gia"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Quote(AppQuoteRequest input)
+    {
+        var page = Page<CustomerCheckoutModel>();
+        var result = input.Draft is Guid draft && input.Quantities is null
+            ? await page.OnGetAsync(input.ShowtimeId, null, draft)
+            : await page.OnPostReviewAsync(input.ShowtimeId, input.Quantities ?? [], input.BenefitCode, input.Method ?? PaymentMethods.QR);
+        var status = Response.StatusCode;
+        Response.StatusCode = 200;
+        if (result is NotFoundResult) return NotFound(new AppMessageDto("Không tìm thấy suất chiếu hoặc đơn nháp."));
+        if (result is RedirectToPageResult { PageName: "/CustomerPortal" }) return Unauthorized(new AppMessageDto("Phiên đã hết hạn."));
+        if (result is RedirectToPageResult done && done.RouteValues?["receipt"] is string receipt)
+            return Ok(await ReceiptAsync(input.ShowtimeId, receipt));   // đơn nháp này đã thanh toán trước đó
+        if (result is not PageResult) return BadRequest(new AppMessageDto("Phương thức thanh toán hoặc mã giảm giá không hợp lệ."));
+        var dto = new AppQuoteDto(input.ShowtimeId,
+            page.Tickets.Select(t => new AppBillLineDto(t.Seats, t.Name, t.Price)).ToList(),
+            page.SelectedCombos.Select(c => new AppComboLineDto(c.Product.Id, c.Product.Name, c.Product.Price, c.Quantity)).ToList(),
+            page.Combos, page.Discount, page.Tickets.Count == 0 ? 0 : page.Total, page.QuoteToken, page.ErrorMessage,
+            page.Method, page.BenefitCode, page.Map?.MyHoldExpiresAtUtc, page.TicketNote);
+        return status == 409 ? Conflict(dto) : Ok(dto);
+    }
+
+    /// <summary>Khách bấm xác nhận thanh toán (mô phỏng). Backend kiểm tra lại ghế, giá, tồn kho trước khi tạo đơn.</summary>
+    [HttpPost("thanh-toan/xac-nhan"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Confirm(AppConfirmRequest input)
+    {
+        var page = Page<CustomerCheckoutModel>();
+        var result = await page.OnPostConfirmAsync(input.ShowtimeId, input.QuoteToken);
+        Response.StatusCode = 200;
+        if (result is RedirectToPageResult redirect && redirect.RouteValues?["receipt"] is string receipt)
+            return Ok(await ReceiptAsync(input.ShowtimeId, receipt));
+        if (result is BadRequestResult) return BadRequest(new AppMessageDto("Báo giá không hợp lệ hoặc không thuộc phiên này."));
+        return Conflict(new AppMessageDto(page.ErrorMessage ?? "Không hoàn tất được thanh toán. Vui lòng chọn lại ghế."));
+    }
+
+    private async Task<AppReceiptDto?> ReceiptAsync(int showtimeId, string receipt)
+    {
+        var page = Page<CustomerCheckoutModel>();
+        if (await page.OnGetAsync(showtimeId, receipt) is not PageResult || page.BookingCode is null) return null;
+        return new AppReceiptDto(showtimeId, page.BookingCode, page.IsRefunded, page.Receipt);
+    }
+
+    // ===== Vé của tôi =====
+
+    [HttpGet("ve")]
+    public async Task<IActionResult> Bookings()
+    {
+        var page = Page<CustomerExploreModel>();
+        if (await page.OnGetAsync("ve", null, null) is not PageResult) return BadRequest();
+        if (!page.HasSession) return Unauthorized(new AppMessageDto("Phiên đã hết hạn."));
+        var ids = page.Bookings.Select(b => b.ShowtimeId).Distinct().ToList();
+        var shows = await db.Showtimes.Where(s => ids.Contains(s.Id)).Select(s => new { s.Id, s.Movie.Title, s.StartAt })
+            .ToDictionaryAsync(s => s.Id, HttpContext.RequestAborted);
+        return Ok(page.Bookings.Select(b => new AppBookingDto(b.OrderId, b.ShowtimeId, b.Code, Local(b.Created), b.Amount, b.Status,
+            shows.GetValueOrDefault(b.ShowtimeId)?.Title ?? "", shows.GetValueOrDefault(b.ShowtimeId) is { } s ? Local(s.StartAt) : null)).ToList());
+    }
+
+    /// <summary>Mở lại vé đã mua (mã nhận vé + biên nhận); chỉ chủ đơn mới xem được.</summary>
+    [HttpGet("ve/{orderId:int}")]
+    public async Task<IActionResult> Booking(int orderId, int showtimeId)
+    {
+        var page = Page<CustomerCheckoutModel>();
+        var result = await page.OnGetBookingAsync(showtimeId, orderId);
+        if (result is not RedirectToPageResult redirect || redirect.RouteValues?["receipt"] is not string receipt) return NotFound();
+        return await ReceiptAsync(showtimeId, receipt) is { } dto ? Ok(dto) : NotFound();
+    }
+
+    /// <summary>Poster theo quy ước Cổng khách: wwwroot/customer/posters/&lt;tên trailer&gt;.jpg.</summary>
+    private string? Poster(string? trailer)
+    {
+        if (trailer is null) return null;
+        var path = "customer/posters/" + Path.GetFileNameWithoutExtension(trailer) + ".jpg";
+        return env.WebRootFileProvider.GetFileInfo(path).Exists ? "/" + path : null;
+    }
+}

@@ -41,11 +41,20 @@ public sealed class CustomerSeatsModel(
         Map.MyHoldExpiresAtUtc is { } expires &&
         expires > DateTime.UtcNow;
 
+    /// <summary>Một dòng vé: ghế (cặp ghế đôi), loại vé đang áp dụng và các loại vé khách có thể đổi sang.</summary>
     public sealed record BillLine(
         string Seats,
         string Name,
-        decimal Price
+        decimal Price,
+        int SeatId = 0,
+        string Code = "",
+        List<TicketChoice>? Choices = null
     );
+
+    /// <summary>Lưu ý khi có vé ưu đãi (cần giấy tờ tại quầy).</summary>
+    public string TicketNote { get; private set; } = "";
+
+    private Guid CartId { get; set; }
 
     [TempData]
     public string? Confirmation { get; set; }
@@ -65,6 +74,15 @@ public sealed class CustomerSeatsModel(
         [FromForm] List<int> seatIds)
     {
         return LoadAsync(showtimeId, seatIds);
+    }
+
+    /// <summary>Đổi loại vé (Adult, U22, Children, Couple, Couple U22) cho ghế đang giữ.</summary>
+    public Task<IActionResult> OnPostTicketTypeAsync(
+        int showtimeId,
+        [FromForm] int seatId,
+        [FromForm] string? code)
+    {
+        return LoadAsync(showtimeId, ticketType: (seatId, code ?? ""));
     }
 
     public Task<IActionResult> OnPostReleaseAsync(
@@ -100,7 +118,8 @@ public sealed class CustomerSeatsModel(
         int showtimeId,
         List<int>? seatIds = null,
         bool release = false,
-        bool stateOnly = false)
+        bool stateOnly = false,
+        (int SeatId, string Code)? ticketType = null)
     {
         if (!ModelState.IsValid)
         {
@@ -165,6 +184,36 @@ public sealed class CustomerSeatsModel(
             == "application/json";
 
         string? message = null;
+
+        CartId = cartId;
+
+        // =========================
+        // ĐỔI LOẠI VÉ CHO GHẾ ĐANG GIỮ
+        // =========================
+
+        if (ticketType is { } change)
+        {
+            if (await holds.SetOnlineTicketTypeAsync(show.CinemaId, showtimeId, cartId, change.SeatId, change.Code))
+            {
+                message = "Đã đổi loại vé.";
+            }
+            else
+            {
+                Notice = "Không đổi được loại vé: ghế không còn được giữ cho bạn hoặc loại vé không áp dụng cho ghế/phim này.";
+
+                Response.StatusCode =
+                    StatusCodes.Status409Conflict;
+            }
+
+            if (!stateOnly && message is not null)
+            {
+                Confirmation = message;
+
+                return RedirectToPage(
+                    new { showtimeId }
+                );
+            }
+        }
 
         // =========================
         // GIỮ GHẾ / BỎ GIỮ GHẾ
@@ -274,8 +323,18 @@ public sealed class CustomerSeatsModel(
                 {
                     seats = line.Seats,
                     name = line.Name,
-                    price = line.Price
+                    price = line.Price,
+                    seatId = line.SeatId,
+                    code = line.Code,
+                    choices = line.Choices?.Select(c => new
+                    {
+                        code = c.Code,
+                        name = c.Name,
+                        price = c.Price
+                    })
                 }),
+
+                ticketNote = TicketNote,
 
                 ticketTotal = TicketTotal,
 
@@ -342,34 +401,26 @@ public sealed class CustomerSeatsModel(
             showtimeId
         );
 
-        // Ghế thường tính từng ghế.
-        // Ghế đôi tính theo nhóm ghế.
+        // Loại vé khách đã chọn cho từng ghế (lưu trên SeatHold) và nhãn tuổi của phim (vé trẻ em)
+        var chosen = await OnlineTicketTypes.HeldTypesAsync(db, CartId, showtimeId);
+        var ageRating = await OnlineTicketTypes.AgeRatingAsync(db, showtimeId);
 
+        // Ghế thường tính từng ghế, ghế đôi tính theo cặp.
         var groups = seats.GroupBy(s => (
             IsCouple: s.CoupleGroup.HasValue,
-
             Key: s.CoupleGroup ?? s.Id
         ));
 
         foreach (var group in groups)
         {
-            var code = group.Key.IsCouple
-                ? "COUPLE"
-                : "ADULT";
+            var first = group.OrderBy(s => s.Number).First();
+            var resolved = priceList is null
+                ? null
+                : OnlineTicketTypes.Resolve(priceList, group.Key.IsCouple, first.SeatType, ageRating,
+                    chosen.GetValueOrDefault(first.Id));
 
-            var type = priceList?.TicketTypes
-                .FirstOrDefault(t => t.Code == code);
-
-            var price = priceList?.Prices
-                .FirstOrDefault(p =>
-                    p.TicketTypeId == type?.Id
-                    && p.SeatType == group.First().SeatType
-                );
-
-            if (type is null
-                || price is null
-                || (group.Key.IsCouple
-                    && group.Count() != 2))
+            if (resolved is not { } ticket
+                || (group.Key.IsCouple && group.Count() != 2))
             {
                 Bill.Clear();
 
@@ -383,14 +434,19 @@ public sealed class CustomerSeatsModel(
 
             var seatNames = string.Join(
                 "–",
-                group.Select(s => $"{s.Row}{s.Number}")
+                group.OrderBy(s => s.Number).Select(s => $"{s.Row}{s.Number}")
             );
 
             Bill.Add(new BillLine(
                 seatNames,
-                type.Name,
-                price.Price
+                ticket.Type.Name,
+                ticket.Price,
+                first.Id,
+                ticket.Type.Code,
+                OnlineTicketTypes.Choices(priceList!, group.Key.IsCouple, first.SeatType, ageRating)
             ));
         }
+
+        TicketNote = OnlineTicketTypes.Note(Bill.Select(b => b.Code), priceList!);
     }
 }

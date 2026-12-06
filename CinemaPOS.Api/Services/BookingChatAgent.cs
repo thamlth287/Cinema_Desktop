@@ -4,7 +4,8 @@ using CinemaPOS.Api.Entities;
 namespace CinemaPOS.Api.Services;
 
 /// <summary>Tiến độ một lượt chat để giao diện hiển thị dần (streaming). Kind: status hoặc step.</summary>
-public sealed record BookingChatProgress(string Kind, string Tool, string Text);
+/// Kind "cards": thẻ dữ liệu (phim, suất…) đã có sau bước tra cứu, gửi trước để khách xem trong lúc trợ lý soạn lời tư vấn.
+public sealed record BookingChatProgress(string Kind, string Tool, string Text, List<ChatBlock>? Blocks = null);
 
 /// <summary>
 /// AI Orchestrator của trợ lý đặt vé (AI-01 → AI-04):
@@ -49,17 +50,33 @@ public sealed class BookingChatAgent(BookingChatPlanner planner, BookingChatServ
         string? clientKey = null, Func<BookingChatProgress, Task>? progress = null)
     {
         int llmCalls = 0;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var timings = new List<string>();   // đo từng chặng để biết lượt chat chậm ở đâu (ghi log)
+        long mark = 0;
+        void Lap(string name) { timings.Add($"{name} {clock.ElapsedMilliseconds - mark} ms"); mark = clock.ElapsedMilliseconds; }
         var chatState = await booking.BuildStateAsync(cart, history, ct);
         var taste = memberId is int id ? await booking.DescribeTasteAsync(id, ct) : null;
         string StateText(ChatState s) => LlmGateway.ToPromptJson(s with { DraftKey = null })
             + (s.HeldSeats.Length == 0 ? " Khách chưa giữ ghế nào." : "") + (taste is null ? "" : " " + taste);
         var state = StateText(chatState);
+        Lap("trạng thái");
         int maxSteps = Math.Clamp(config.GetValue("BookingChat:MaxSteps", 5), 1, 6);
         var planTimeout = TimeSpan.FromSeconds(Math.Clamp(config.GetValue("BookingChat:PlanSeconds", 10), 2, 30));
         var steps = new List<BookingStep>();
         var replies = new List<BookingChatMessage>();
         bool heldThisTurn = false, finished = false, stop = false;
         string? finishReply = null;
+        // Câu hỏi từ nút của hệ thống (mẫu cố định, mã thật): chạy thẳng công cụ, không chờ LLM
+        bool fast = false;
+        if (ChatFastRoute.Match(question, chatState) is { } direct)
+        {
+            if (progress is not null) await progress(new("status", direct.Name, StatusFor(direct.Name)));
+            var reply = await booking.ExecuteAsync(direct, cart, sessionExpiry, ct, memberId, history);
+            replies.Add(reply);
+            steps.Add(new(direct, reply.Answer));
+            fast = stop = true;
+            Lap("nút nhanh " + direct.Name);
+        }
         for (int i = 0; i < maxSteps && !stop; i++)
         {
             BookingPlan? plan;
@@ -76,6 +93,7 @@ public sealed class BookingChatAgent(BookingChatPlanner planner, BookingChatServ
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 timeout.CancelAfter(planTimeout);
                 plan = await planner.PlanStepAsync(history, question, timeout.Token, state, steps);
+                Lap("LLM chọn công cụ");
             }
             catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException
                 || ex is OperationCanceledException && !ct.IsCancellationRequested)
@@ -102,11 +120,15 @@ public sealed class BookingChatAgent(BookingChatPlanner planner, BookingChatServ
                 if (!readOnly && executed > 0) break;   // thao tác ghi chỉ chạy khi đứng đầu phản hồi, sau các bước đọc sẽ hỏi lại model
 
                 if (progress is not null) await progress(new("status", call.Name, StatusFor(call.Name)));
-                var reply = await booking.ExecuteAsync(call, cart, sessionExpiry, ct, memberId);
+                var reply = await booking.ExecuteAsync(call, cart, sessionExpiry, ct, memberId, history);
                 replies.Add(reply);
                 steps.Add(new(call, reply.Answer, SameTurn: executed > 0));
                 executed++;
+                Lap("công cụ " + call.Name);
                 if (progress is not null) await progress(new("step", call.Name, reply.Brief ?? reply.Answer));
+                // Có thẻ dữ liệu: gửi trước cho khách xem, không đợi lời tư vấn
+                if (readOnly && progress is not null && reply.Blocks.Count > 0)
+                    await progress(new("cards", call.Name, reply.Brief ?? "", replies.SelectMany(r => r.Blocks).ToList()));
                 if (readOnly) continue;
                 // Khách đã nói luôn combo / muốn chốt đơn: cho phép thêm đúng một bước lập đơn nháp sau khi giữ ghế thành công
                 if (call.Name == "hold_seats_for_chat" && !heldThisTurn && reply.Answer.Split('\n').Any(l => l.StartsWith(BookingChatService.HeldPrefix, StringComparison.Ordinal)))
@@ -139,13 +161,15 @@ public sealed class BookingChatAgent(BookingChatPlanner planner, BookingChatServ
         // Model không viết reply (hoặc lượt dừng giữa chừng sau các bước tra cứu): soạn bằng một lần gọi riêng.
         // Sau thao tác ghi (giữ ghế, lập đơn, hủy) dùng câu dựng sẵn từ dữ liệu, không chờ thêm LLM.
         bool lastWrites = steps.Count > 0 && !BookingChatPlanner.ReadOnlyTools.Contains(steps[^1].Call.Name);
-        if (lead is null && finishReply is null && !lastWrites && composer is { Enabled: true } && (steps.Count > 0 || finished)
+        if (lead is null && finishReply is null && !lastWrites && !fast && composer is { Enabled: true } && (steps.Count > 0 || finished)
             && (budget is null || clientKey is null || budget.TryAcquire(clientKey)))
         {
             if (progress is not null) await progress(new("status", "compose", StatusFor("compose")));
             llmCalls++;
             lead = await composer.ComposeAsync(history, question, steps, StateText(after), ct);
+            Lap("LLM soạn lời");
         }
+        log?.LogInformation("Lượt chat {Total} ms, {Calls} lần gọi LLM: {Timings}", clock.ElapsedMilliseconds, llmCalls, string.Join(" · ", timings));
 
         var blocks = replies.SelectMany(r => r.Blocks).ToList();
         var actions = ChatQuickReplies.Build(after, replies.Select(r => r.Tool).ToList(), blocks);

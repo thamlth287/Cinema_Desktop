@@ -11,4 +11,6 @@ public class SeatHold {
     public int EmployeeId { get; set; }
     public string Source { get; set; } = "POS";
     public DateTime ExpiresAtUtc { get; set; }
+    // Loại vé khách online chọn cho ghế này (ADULT, U22, CHILD, COUPLE, COUPLE_U22). Null = mặc định Adult/Couple.
+    public string? TicketTypeCode { get; set; }
 }

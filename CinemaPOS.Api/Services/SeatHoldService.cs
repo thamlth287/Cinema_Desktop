@@ -46,11 +46,12 @@ public class SeatHoldService(AppDbContext db, IOptions<PosRules> rules, IConfigu
     }
 
     // ===== Giữ ghế (POS-06, BR-02, BR-03, TC-04) =====
-    public Task<HoldResultDto> HoldOnlineAsync(int cinemaId, HoldRequest req, DateTime sessionExpiresUtc, bool fromChat = false) =>
-        HoldAsync(cinemaId, SeatHold.OnlineTerminalId, 0, req, sessionExpiresUtc, fromChat);
+    public Task<HoldResultDto> HoldOnlineAsync(int cinemaId, HoldRequest req, DateTime sessionExpiresUtc, bool fromChat = false,
+        string? ticketType = null) =>
+        HoldAsync(cinemaId, SeatHold.OnlineTerminalId, 0, req, sessionExpiresUtc, fromChat, ticketType);
 
     public async Task<HoldResultDto> HoldAsync(int cinemaId, int terminalId, int employeeId, HoldRequest req,
-        DateTime? sessionExpiresUtc = null, bool fromChat = false)
+        DateTime? sessionExpiresUtc = null, bool fromChat = false, string? ticketType = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
         var st = await LockShowtimeAsync(db, req.ShowtimeId, cinemaId);
@@ -103,7 +104,10 @@ public class SeatHoldService(AppDbContext db, IOptions<PosRules> rules, IConfigu
                 ShowtimeId = st.Id, SeatId = id, CartId = req.CartId,
                 Source = fromChat ? "CHATBOT" : online ? "WEB" : "POS",
                 TerminalId = terminalId, EmployeeId = employeeId, ExpiresAtUtc = expires,
+                TicketTypeCode = online ? ticketType : null,
             });
+        if (online && ticketType is not null)
+            foreach (var hold in existing.Where(h => !takenByOther.Contains(h.SeatId))) hold.TicketTypeCode = ticketType;
 
         try
         {
@@ -117,6 +121,28 @@ public class SeatHoldService(AppDbContext db, IOptions<PosRules> rules, IConfigu
 
         return new HoldResultDto(true, $"Đã giữ ghế {Names(seats, seatIds)}.", seatIds,
             existing.Select(h => h.ExpiresAtUtc).Append(expires).Min());
+    }
+
+    /// <summary>
+    /// Khách online đổi loại vé cho ghế mình đang giữ (cả cặp nếu là ghế đôi). Loại vé phải hợp lệ cho ghế và phim
+    /// (OnlineTicketTypes); thời hạn giữ không đổi. Trả về false nếu ghế không còn do giỏ này giữ.
+    /// </summary>
+    public async Task<bool> SetOnlineTicketTypeAsync(int cinemaId, int showtimeId, Guid cartId, int seatId, string code)
+    {
+        var st = await db.Showtimes.Where(s => s.Id == showtimeId && s.CinemaId == cinemaId)
+            .Select(s => new { s.RoomId, s.Movie.AgeRating }).FirstOrDefaultAsync();
+        if (st is null) return false;
+        var seats = await ExpandCoupleSeatsAsync(st.RoomId, [seatId]);
+        var ids = seats.Select(s => s.Id).ToList();
+        var mine = await db.SeatHolds.Where(h => h.ShowtimeId == showtimeId && h.CartId == cartId && ids.Contains(h.SeatId)
+            && h.TerminalId == SeatHold.OnlineTerminalId && h.ExpiresAtUtc > DateTime.UtcNow).ToListAsync();
+        if (seats.Count == 0 || mine.Count != ids.Count) return false;
+        var prices = await new PricingService(db, rules).GetPriceListAsync(cinemaId, showtimeId);
+        bool couple = seats[0].CoupleGroup.HasValue;
+        if (prices is null || !OnlineTicketTypes.Choices(prices, couple, seats[0].SeatType, st.AgeRating).Any(c => c.Code == code)) return false;
+        foreach (var hold in mine) hold.TicketTypeCode = code;
+        await db.SaveChangesAsync();
+        return true;
     }
 
     // ===== Bỏ giữ (POS-08) =====

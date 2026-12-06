@@ -2285,6 +2285,18 @@ body.customer-portal.customer-inner h1 {
     color: var(--muted);
 }
 
+.customer-portal .bill-lines select.ticket-type {
+    display: block;
+    margin-top: 4px;
+    max-width: 100%;
+    padding: 4px 6px;
+    border: 1px solid var(--line, #c4d5e6);
+    border-radius: 8px;
+    font: inherit;
+    font-size: .9em;
+    background: #fff;
+}
+
 .customer-portal .bill-lines, .customer-portal .bill-combos {
     margin-block: 8px;
 }

@@ -1,0 +1,34 @@
+<UserControl x:Class="CinemaPOS.Customer.Views.TicketsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:CinemaPOS.Customer"
+             x:Name="Root">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,20" MaxWidth="900">
+            <TextBlock Text="Vé của tôi" Style="{StaticResource H1}"/>
+            <TextBlock Style="{StaticResource MutedText}" Margin="0,4,0,12"
+                       Text="Khách vãng lai chỉ thấy đơn đặt trong phiên này. Đăng nhập thành viên để xem toàn bộ vé đã mua."
+                       Visibility="{Binding IsMember, Converter={StaticResource InverseBoolToVis}}"/>
+            <TextBlock Text="Chưa có vé nào." Style="{StaticResource MutedText}" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"/>
+            <ItemsControl ItemsSource="{Binding Bookings}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,8">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Xem mã nhận vé" VerticalAlignment="Center"
+                                        Command="{Binding DataContext.OpenCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Movie}" FontWeight="Bold" FontSize="16" Foreground="{StaticResource Deep}"/>
+                                    <TextBlock Style="{StaticResource MutedText}">
+                                        Suất <Run Text="{Binding StartLocal, Mode=OneWay, StringFormat=HH:mm dd/MM/yyyy}"/> · Mã <Run Text="{Binding Code, Mode=OneWay}"/> ·
+                                        <Run Text="{Binding Amount, Mode=OneWay, Converter={StaticResource Money}}"/> · <Run Text="{Binding Status, Mode=OneWay}"/>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

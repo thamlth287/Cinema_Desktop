@@ -315,6 +315,7 @@
         addUser(question);
         showTyping('Trợ lý đang đọc yêu cầu…');
         let received = false;
+        let preview = null;   // thẻ dữ liệu hiện trước trong lúc trợ lý soạn lời tư vấn
         try {
             if (!await ensureSession()) throw new Error('session');
             let response = await post('/tin-nhan', { question });
@@ -346,9 +347,17 @@
                     let event;
                     try { event = JSON.parse(line); } catch { continue; }
                     if (event.type === 'status' || event.type === 'step') showTyping(event.type === 'status' ? event.text : 'Đang kiểm tra bước tiếp theo…');
-                    else if (event.type === 'message') {
+                    else if (event.type === 'cards' && Array.isArray(event.blocks)) {
+                        preview?.remove();
+                        const { item, bubble } = botMessage();
+                        bubble.append(markdown(event.text || 'Kết quả từ hệ thống:'));
+                        renderBlocks(item, event.blocks);
+                        preview = item;
+                        showTyping('Đang soạn lời tư vấn…');
+                    } else if (event.type === 'message') {
                         received = true;
                         hideTyping();
+                        preview?.remove();
                         addBot(event.message);
                     } else if (event.type === 'error') {
                         received = true;

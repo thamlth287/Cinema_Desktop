@@ -27,12 +27,40 @@ public sealed class LlmGateway(HttpClient http, IConfiguration config, ILogger<L
         FirstNonEmpty(config[$"Ai:{feature}:Model"], config["Ai:Model"], config["BookingChat:Model"]) ?? DefaultModel;
 
     /// <summary>
-    /// Mức suy nghĩ tùy chọn theo tính năng (Ai:Chat:ThinkingLevel = minimal | low | medium | high) để giảm độ trễ với model Gemini 3.
-    /// Để trống thì dùng mặc định của model (Flash-Lite mặc định đã là minimal). Model 2.5 không hỗ trợ tham số này.
+    /// Mức suy nghĩ theo tính năng (Ai:Chat:ThinkingLevel = minimal | low | medium | high) để giảm độ trễ với model Gemini 3.
+    /// Trợ lý chat cần trả lời nhanh nên khi để trống và model là Gemini 3 thì mặc định "minimal" (suy nghĩ ít nhất).
+    /// Đặt "default" để dùng mức mặc định của model. Model 2.5 không hỗ trợ tham số này nên không gửi.
     /// </summary>
-    public string? ThinkingLevel(AiFeature feature) =>
-        config[$"Ai:{feature}:ThinkingLevel"] is { Length: > 0 } level && level.ToLowerInvariant() is "minimal" or "low" or "medium" or "high"
-            ? level.ToLowerInvariant() : null;
+    public string? ThinkingLevel(AiFeature feature)
+    {
+        var level = config[$"Ai:{feature}:ThinkingLevel"]?.Trim().ToLowerInvariant();
+        if (level is "minimal" or "low" or "medium" or "high") return level;
+        return string.IsNullOrEmpty(level) && feature == AiFeature.Chat && ModelFor(feature).StartsWith("gemini-3", StringComparison.OrdinalIgnoreCase)
+            ? "minimal" : null;
+    }
+
+    private static long lastWarmUp = long.MinValue / 2;
+
+    /// <summary>
+    /// Mở sẵn kết nối HTTPS tới Gemini khi khách vừa mở khung chat (DNS + TLS mất vài trăm ms),
+    /// để tin nhắn đầu tiên không phải chờ bắt tay. Không gửi khóa API, không tốn token; tối đa 1 lần/phút.
+    /// </summary>
+    public void WarmUp()
+    {
+        if (!IsConfigured || !config.GetValue("Ai:WarmUp", true)) return;
+        long now = Environment.TickCount64, last = Interlocked.Read(ref lastWarmUp);
+        if (now - last < 60_000 || Interlocked.CompareExchange(ref lastWarmUp, now, last) != last) return;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                using var request = new HttpRequestMessage(HttpMethod.Head, "https://generativelanguage.googleapis.com/");
+                using var response = await http.SendAsync(request, cts.Token);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException) { }
+        });
+    }
 
     /// <summary>Gửi một yêu cầu generateContent và trả về JSON gốc của nhà cung cấp.</summary>
     public async Task<JsonDocument> GenerateAsync(AiFeature feature, object body, CancellationToken ct)

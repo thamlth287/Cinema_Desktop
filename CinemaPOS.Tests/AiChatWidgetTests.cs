@@ -68,8 +68,9 @@ public class AiChatWidgetTests
         var movies = await db.Movies.OrderBy(m => m.Id).ToListAsync();
         movies[0].Genre = "Hoạt hình, Gia đình";
         movies[1].Genre = "Kinh dị";
-        // Hai suất riêng 10 ngày tới (ngoài lịch mẫu 8 ngày) để kết quả xác định
-        var day = (DateTime.UtcNow + SeedData.VnOffset).Date.AddDays(10);
+        // Hai suất riêng sau lịch mẫu để kết quả xác định.
+        var lastStart = await db.Showtimes.MaxAsync(s => s.StartAt);
+        var day = (lastStart + SeedData.VnOffset).Date.AddDays(1);
         var show = new Showtime { CinemaId = room.CinemaId, RoomId = room.Id, MovieId = movies[2].Id,
             StartAt = DateTime.SpecifyKind(day.AddHours(20) - SeedData.VnOffset, DateTimeKind.Utc) };
         show.EndAt = show.StartAt.AddHours(2);
@@ -159,7 +160,7 @@ public class AiChatWidgetTests
             && !f.Db.SeatHolds.Any(h => h.SeatId == s.Id && h.ShowtimeId == f.Show.Id));
         Assert.True((await f.Holds.HoldAsync(f.Show.CinemaId, 1, 1, new(f.Show.Id, Guid.NewGuid(), [seat.Id]))).Success);
         var taken = await Run(f, "hold_seats_for_chat", new(ShowtimeId: f.Show.Id, Count: 1, TicketType: "ADULT", Seats: [$"{seat.Row}{seat.Number}"]), cart);
-        Assert.Contains("đang có người giữ hoặc đã bán", taken.Answer);
+        Assert.Contains("đang được khách khác giữ", taken.Answer);
         Assert.Contains("thay thế", taken.Answer);
 
         // Đơn nháp có tổng tạm tính và nút xác nhận; thanh toán vẫn ở trang CustomerCheckout

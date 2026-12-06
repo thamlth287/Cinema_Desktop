@@ -1,0 +1,115 @@
+<UserControl x:Class="CinemaPOS.Customer.Views.HomeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:CinemaPOS.Customer"
+             x:Name="Root">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,20">
+            <!-- Tiêu đề + tab: tự xuống dòng khi cửa sổ hẹp (ví dụ lúc mở khung trợ lý), không đè lên nhau -->
+            <WrapPanel>
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource H1}" VerticalAlignment="Center" Margin="0,0,18,8" TextWrapping="NoWrap"/>
+                <Button Content="Đang chiếu" Command="{Binding ShowNowCommand}" Margin="0,0,6,8" VerticalAlignment="Center">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource GhostButton}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Status}" Value="now">
+                                    <Setter Property="Background" Value="#345F81"/>
+                                    <Setter Property="Foreground" Value="White"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button Content="Sắp chiếu" Command="{Binding ShowUpcomingCommand}" Margin="0,0,6,8" VerticalAlignment="Center">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource GhostButton}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Status}" Value="upcoming">
+                                    <Setter Property="Background" Value="#345F81"/>
+                                    <Setter Property="Foreground" Value="White"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </WrapPanel>
+
+            <!-- Ô tìm phim: dòng riêng, co giãn theo bề rộng -->
+            <DockPanel MaxWidth="720" HorizontalAlignment="Stretch" Margin="0,4,0,0">
+                <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Tìm phim" Margin="8,0,0,0" Command="{Binding FindCommand}"/>
+                <Grid>
+                    <TextBox x:Name="SearchBox" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" MinHeight="38"
+                             ToolTip="Gõ tên phim, có dấu hoặc không dấu">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding FindCommand}"/>
+                        </TextBox.InputBindings>
+                    </TextBox>
+                    <TextBlock Text="Tìm theo tên phim (gõ không dấu cũng được)…" Foreground="#8AA0B5" Margin="12,0,0,0" VerticalAlignment="Center"
+                               IsHitTestVisible="False" Visibility="{Binding Search, Converter={StaticResource EmptyToVis}}"/>
+                </Grid>
+            </DockPanel>
+
+            <!-- Hỏi nhanh trợ lý AI -->
+            <Border Style="{StaticResource Card}" Background="{StaticResource Soft}" Margin="0,16,0,6">
+                <StackPanel>
+                    <TextBlock Text="Chưa biết xem gì? Hỏi trợ lý AI:" FontWeight="SemiBold" Foreground="{StaticResource Deep}" Margin="0,0,0,8"/>
+                    <ItemsControl ItemsSource="{Binding Questions}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource ChipButton}" Content="{Binding}"
+                                        Command="{Binding DataContext.AskCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="Không tìm thấy phim phù hợp. Thử tên khác hoặc xem tab còn lại." Style="{StaticResource MutedText}" Margin="0,20"
+                       Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"/>
+
+            <!-- Lưới phim -->
+            <ItemsControl ItemsSource="{Binding Movies}" Margin="0,10,0,0">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Command="{Binding DataContext.OpenCommand, ElementName=Root}" CommandParameter="{Binding}"
+                                Cursor="Hand" Margin="0,0,18,18" Width="210" Background="Transparent" BorderThickness="0" Padding="0">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="Bd" Background="White" CornerRadius="14" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="8">
+                                        <ContentPresenter/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd" Property="BorderBrush" Value="#7FB0E0"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                            <StackPanel>
+                                <Border Width="192" Height="280" CornerRadius="10" ClipToBounds="True" Background="{StaticResource Navy}">
+                        <Grid>
+                            <TextBlock Text="{Binding Title}" Foreground="White" FontWeight="Bold" Margin="10" VerticalAlignment="Bottom" TextAlignment="Center"/>
+                            <Image Source="{Binding Poster, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill"/>
+                        </Grid>
+                    </Border>
+                                <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="15" Foreground="{StaticResource Deep}" Margin="2,8,2,0"/>
+                                <TextBlock Style="{StaticResource MutedText}" Margin="2,2,2,0">
+                                    <Run Text="{Binding Genre, Mode=OneWay}"/> · <Run Text="{Binding DurationMinutes, Mode=OneWay}"/> phút · <Run Text="{Binding AgeRating, Mode=OneWay}"/>
+                                </TextBlock>
+                                <TextBlock Margin="2,4,2,2" FontSize="12.5" Foreground="#B45309"
+                                           Visibility="{Binding Rating, Converter={StaticResource NullToVis}}">
+                                    ★ <Run Text="{Binding Rating, Mode=OneWay, StringFormat=0.0}"/> (<Run Text="{Binding RatingCount, Mode=OneWay}"/> đánh giá)
+                                </TextBlock>
+                                <TextBlock Margin="2,0,2,2" FontSize="12.5" Foreground="{StaticResource Blue}"
+                                           Visibility="{Binding NextShowLocal, Converter={StaticResource NullToVis}}"
+                                           Text="{Binding NextShowLocal, StringFormat='Suất gần nhất: {0:HH:mm dd/MM}'}"/>
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

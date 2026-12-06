@@ -136,7 +136,7 @@ public class BookingChatTests
             Assert.True(posHold.Success);
             var conflict = await Run("hold_seats_for_chat", args with { Count = 1, Seats = [$"{seat.Row}{seat.Number}"] });
             Assert.Contains("thay thế", conflict.Answer);
-            Assert.Contains($"Ghế {seat.Row}{seat.Number} đang có người giữ hoặc đã bán.", conflict.Answer);
+            Assert.Contains($"Ghế {seat.Row}{seat.Number} đang được khách khác giữ", conflict.Answer);   // nói rõ: đang giữ, không phải đã bán
             Assert.False(await db.SeatHolds.AnyAsync(h => h.CartId == cart));
 
             var hold = await Run("hold_seats_for_chat", args);

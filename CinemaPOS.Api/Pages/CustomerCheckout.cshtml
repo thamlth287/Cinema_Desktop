@@ -67,6 +67,11 @@
                             <li><span>@ticket.Seats · @ticket.Name</span><strong>@ticket.Price.ToString("N0") ₫</strong></li>
                         }
                     </ul>
+                    @if (!string.IsNullOrEmpty(Model.TicketNote))
+                    {
+                        <p class="bill-note">@Model.TicketNote</p>
+                    }
+                    <a asp-page="/CustomerSeats" asp-route-showtimeId="@Model.ShowtimeId">Đổi ghế hoặc loại vé</a>
                 </section>
                 @if (Model.QuoteToken is null)
                 {

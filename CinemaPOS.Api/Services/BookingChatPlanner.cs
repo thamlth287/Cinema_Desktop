@@ -54,7 +54,8 @@ public sealed class BookingChatPlanner(LlmGateway llm)
         Tool("get_seat_map_and_prices", "Khách chọn một suất: xem giá vé thật và ghế trống của suất đó.", new { showtimeId = Num }, "showtimeId"),
         Tool("get_ticket_prices", "Giá vé. Có showtimeId thì giá đúng suất đó; không có thì bảng giá chung theo rạp (cinema).",
             new { showtimeId = Num, cinema = Str }),
-        Tool("hold_seats_for_chat", "Tìm và giữ tạm ghế liền nhau tốt nhất khi khách muốn đặt. count là số vé; COUPLE thì count là số cặp. " +
+        Tool("hold_seats_for_chat", "Tìm và giữ tạm ghế liền nhau tốt nhất khi khách muốn đặt. count là số vé; vé đôi thì count là số cặp. " +
+            "ticketType: ADULT, U22 (học sinh/sinh viên dưới 22 tuổi), CHILD (trẻ em), COUPLE (ghế đôi), COUPLE_U22 (ghế đôi U22). " +
             "position: center | back | front. rows là hàng ưu tiên, seats là nhãn ghế chính xác nếu khách chỉ định.",
             new { showtimeId = Num, count = Num, ticketType = Str, position = Str, rows = Strings, seats = Strings }, "showtimeId", "count", "ticketType"),
         Tool("recommend_concessions", "Gợi ý combo bắp nước còn hàng theo suất (nếu có), số khách và sở thích.",
@@ -84,7 +85,7 @@ public sealed class BookingChatPlanner(LlmGateway llm)
         Đặt vé (phim → ngày → suất → số vé → ghế → giá → xác nhận → thanh toán):
         - Khách muốn đặt một phim nhưng chưa chọn suất: search_movies_and_showtimes theo phim và ngày/giờ đã biết.
         - Khách chọn suất ("chọn suất #12", "suất 20h", "cái đầu tiên"): get_seat_map_and_prices với mã suất lấy từ danh sách đã hiển thị.
-        - hold_seats_for_chat khi khách muốn đặt hoặc nhờ chọn ghế ("đặt", "lấy", "tìm 2 ghế giữa", "book"), đã xác định đúng một suất và biết số vé. Mặc định ticketType ADULT; "ghế đôi"/"couple" là COUPLE với count là số cặp. Đổi số vé hoặc vị trí ghế trên cùng suất thì gọi lại hold_seats_for_chat (Backend tự đổi ghế); đổi sang suất khác cũng vậy (Backend bỏ ghế cũ).
+        - hold_seats_for_chat khi khách muốn đặt hoặc nhờ chọn ghế ("đặt", "lấy", "tìm 2 ghế giữa", "book"), đã xác định đúng một suất và biết số vé. Mặc định ticketType ADULT; "sinh viên"/"học sinh"/"U22" là U22; "trẻ em"/"cho bé" là CHILD; "ghế đôi"/"couple" là COUPLE (sinh viên thì COUPLE_U22) với count là số cặp. Nhóm có nhiều loại vé khác nhau thì giữ bằng loại chiếm đa số rồi nhắc khách đổi loại vé từng ghế trên sơ đồ. Đổi số vé hoặc vị trí ghế trên cùng suất thì gọi lại hold_seats_for_chat (Backend tự đổi ghế); đổi sang suất khác cũng vậy (Backend bỏ ghế cũ).
         - Khách chốt ("đặt luôn", "ok", "lấy combo #3", "chỉ lấy vé") khi đang giữ ghế: create_online_booking_draft với mã suất đang giữ và combo khách chọn (ID từ kết quả trước). Đơn nháp chưa thanh toán; khách tự bấm xác nhận để sang bước thanh toán. Không có công cụ thanh toán.
         - Không giữ ghế khi khách chỉ hỏi còn chỗ hay hỏi giá.
         Tốc độ: khi cần nhiều dữ liệu độc lập (vd. thông tin phim và lịch chiếu, giá và khuyến mãi) hãy gọi các công cụ chỉ đọc đó song song trong cùng một phản hồi.

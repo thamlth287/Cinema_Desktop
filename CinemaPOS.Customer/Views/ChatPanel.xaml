@@ -1,0 +1,140 @@
+<UserControl x:Class="CinemaPOS.Customer.Views.ChatPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:CinemaPOS.Customer"
+             x:Name="Root">
+    <UserControl.Resources>
+        <!-- Nút trong câu trả lời: chạy ActionCommand của ChatViewModel -->
+        <DataTemplate x:Key="ActionTemplate">
+            <Button Style="{StaticResource ChipButton}" Content="{Binding Label}"
+                    Command="{Binding DataContext.ActionCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+        </DataTemplate>
+        <ItemsPanelTemplate x:Key="Wrap"><WrapPanel/></ItemsPanelTemplate>
+    </UserControl.Resources>
+
+    <Border Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0">
+        <DockPanel>
+            <!-- Đầu khung -->
+            <Border DockPanel.Dock="Top" Background="{StaticResource HeaderBrush}" Padding="14,10">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource NavButton}" FontSize="12.5" Content="Cuộc trò chuyện mới"
+                            Command="{Binding NewCommand}"/>
+                    <StackPanel>
+                        <TextBlock Text="✨ Trợ lý CinemaHub" Foreground="White" FontWeight="Bold" FontSize="16"/>
+                        <TextBlock Text="Gợi ý phim · tìm suất · giữ ghế · lập đơn" Foreground="#B9D3EC" FontSize="12"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Tiến trình đặt vé (Backend tính) -->
+            <Border DockPanel.Dock="Top" Background="{StaticResource Soft}" Padding="12,8" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1"
+                    Visibility="{Binding Progress, Converter={StaticResource NullToVis}}">
+                <StackPanel>
+                    <TextBlock FontWeight="SemiBold" Foreground="{StaticResource Deep}" Text="{Binding ProgressTitle}"/>
+                    <TextBlock Style="{StaticResource MutedText}" Text="{Binding ProgressDetail}" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Ô nhập -->
+            <Border DockPanel.Dock="Bottom" Padding="10" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Gửi" Margin="8,0,0,0"
+                            Command="{Binding SendInputCommand}" IsDefault="False"/>
+                    <TextBox x:Name="InputBox" Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}" MaxLength="600"
+                             KeyDown="InputBox_KeyDown" VerticalContentAlignment="Center"
+                             ToolTip="Gõ có dấu hoặc không dấu đều được, Enter để gửi"/>
+                </DockPanel>
+            </Border>
+
+            <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Padding="12">
+                <StackPanel>
+                    <!-- Lời chào + câu gợi ý khi chưa có tin nhắn -->
+                    <Border Style="{StaticResource Card}" Background="{StaticResource Soft}" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="Xin chào! Mình là trợ lý của rạp. Bạn muốn xem phim gì hôm nay?" Foreground="{StaticResource Deep}"/>
+                            <ItemsControl ItemsSource="{Binding Starters}" ItemTemplate="{StaticResource ActionTemplate}"
+                                          ItemsPanel="{StaticResource Wrap}" Margin="0,8,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <ItemsControl ItemsSource="{Binding Turns}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,0,12">
+                                    <!-- Câu khách hỏi -->
+                                    <Border Background="{StaticResource Blue}" CornerRadius="12,12,2,12" Padding="10,7"
+                                            HorizontalAlignment="Right" MaxWidth="320" Margin="40,0,0,6">
+                                        <TextBlock Text="{Binding Question}" Foreground="White"/>
+                                    </Border>
+                                    <!-- Trạng thái khi đang xử lý -->
+                                    <TextBlock Text="{Binding Status}" Style="{StaticResource MutedText}" FontStyle="Italic"
+                                               Visibility="{Binding Status, Converter={StaticResource NullToVis}}"/>
+                                    <!-- Câu trả lời -->
+                                    <Border CornerRadius="12,12,12,2" Padding="10,8" Margin="0,0,30,0"
+                                            Visibility="{Binding Answer, Converter={StaticResource NullToVis}}">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="#F1F5FA"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsError}" Value="True">
+                                                        <Setter Property="Background" Value="#FDECEA"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock local:Markdown.Text="{Binding Answer}" Foreground="#1F2D3D"/>
+                                    </Border>
+                                    <!-- Thẻ: phim, suất chiếu, tóm tắt đơn… -->
+                                    <ItemsControl ItemsSource="{Binding Blocks}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="0,8,0,0">
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{StaticResource Deep}" Margin="0,0,0,4"
+                                                               Visibility="{Binding Title, Converter={StaticResource NullToVis}}"/>
+                                                    <ItemsControl ItemsSource="{Binding Cards}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Border Style="{StaticResource Card}" Padding="10" Margin="0,0,0,6">
+                                                                    <DockPanel>
+                                                                        <Border DockPanel.Dock="Left" Width="64" Height="92" CornerRadius="8" Margin="0,0,10,0"
+                                                                                Background="{StaticResource Navy}" ClipToBounds="True"
+                                                                                Visibility="{Binding Image, Converter={StaticResource NullToVis}}">
+                                                                            <Image Source="{Binding Image, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill"/>
+                                                                        </Border>
+                                                                        <StackPanel>
+                                                                            <TextBlock Text="{Binding Title}" FontWeight="Bold" Foreground="{StaticResource Deep}"/>
+                                                                            <TextBlock Text="{Binding Subtitle}" Style="{StaticResource MutedText}"
+                                                                                       Visibility="{Binding Subtitle, Converter={StaticResource NullToVis}}"/>
+                                                                            <TextBlock local:Markdown.Text="{Binding Text}" FontSize="13" Margin="0,4,0,0"
+                                                                                       Visibility="{Binding Text, Converter={StaticResource NullToVis}}"/>
+                                                                            <ItemsControl ItemsSource="{Binding Lines}" Margin="0,2,0,0">
+                                                                                <ItemsControl.ItemTemplate>
+                                                                                    <DataTemplate><TextBlock Text="{Binding StringFormat='• {0}'}" FontSize="13"/></DataTemplate>
+                                                                                </ItemsControl.ItemTemplate>
+                                                                            </ItemsControl>
+                                                                            <TextBlock Text="{Binding Highlight}" FontWeight="Bold" Foreground="#B45309" Margin="0,4,0,0"
+                                                                                       Visibility="{Binding Highlight, Converter={StaticResource NullToVis}}"/>
+                                                                            <ItemsControl ItemsSource="{Binding Actions}" ItemTemplate="{StaticResource ActionTemplate}"
+                                                                                          ItemsPanel="{StaticResource Wrap}" Margin="0,6,0,0"/>
+                                                                        </StackPanel>
+                                                                    </DockPanel>
+                                                                </Border>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <!-- Nút gợi ý bước tiếp theo -->
+                                    <ItemsControl ItemsSource="{Binding Actions}" ItemTemplate="{StaticResource ActionTemplate}"
+                                                  ItemsPanel="{StaticResource Wrap}" Margin="0,8,0,0"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</UserControl>
