@@ -275,8 +275,32 @@ public sealed partial class CheckoutViewModel : PageViewModel
 public sealed class ReceiptViewModel(MainViewModel main, AppReceiptDto receipt) : PageViewModel(main)
 {
     public AppReceiptDto Receipt { get; } = receipt;
-    public BitmapImage? QrImage { get; } = Qr.Create(receipt.BookingCode);
+    public BitmapImage? QrImage { get; } = receipt.IsRefunded || string.IsNullOrWhiteSpace(receipt.BookingCode)
+        ? null : Qr.Create(receipt.BookingCode);
     public List<IssuedTicketDto> Tickets => Receipt.Receipt?.Tickets ?? [];
     public List<ReceiptLineDto> Lines => Receipt.Receipt?.Lines ?? [];
-    public string Status => Receipt.IsRefunded ? "Đơn đã hoàn tiền" : "Đã thanh toán (mô phỏng)";
+    public IEnumerable<PaymentLineDto> Payments => (Receipt.Receipt?.Payments ?? []).Select(p => p with
+    {
+        Method = p.Method switch
+        {
+            PaymentMethods.Cash => "Tiền mặt",
+            PaymentMethods.Credit => "Thẻ tín dụng",
+            PaymentMethods.GiftCard => "Thẻ quà tặng",
+            PaymentMethods.PaymentCode => "Mã thanh toán",
+            _ => p.Method,
+        },
+    });
+
+    public string Title => Receipt.OrderStatus is null && !Receipt.IsRefunded ? "Đặt vé thành công" : "Chi tiết giao dịch";
+    public string Status => Receipt.IsRefunded ? StatusLabel("Refunded")
+        : Receipt.Receipt?.IsDemoPayment == true ? $"{StatusLabel(Receipt.OrderStatus ?? "Paid")} · Thanh toán mô phỏng"
+        : StatusLabel(Receipt.OrderStatus ?? "Paid");
+
+    internal static string StatusLabel(string status) => status switch
+    {
+        "Paid" => "Đã thanh toán",
+        "Refunded" => "Đã hoàn tiền",
+        "PartiallyRefunded" => "Đã hoàn một phần",
+        _ => status,
+    };
 }

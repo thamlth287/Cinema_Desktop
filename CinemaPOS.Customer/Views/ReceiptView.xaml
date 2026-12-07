@@ -5,15 +5,16 @@
              x:Name="Root">
     <ScrollViewer local:SmoothScroll.Enabled="True" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24,22,24,48" MaxWidth="820">
-            <Button Style="{StaticResource WebLink}" Content="← Vé của tôi" Margin="0,0,0,12"
+            <Button Style="{StaticResource WebLink}" Content="← Lịch sử giao dịch" Margin="0,0,0,12"
                     Command="{Binding DataContext.TicketsCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+            <TextBlock Text="{Binding Title}" Style="{StaticResource WebH1}" Margin="0,0,0,4"/>
+            <TextBlock Text="{Binding Status}" Style="{StaticResource WebMutedText}" Margin="0,0,0,16"/>
 
             <!-- Mã nhận vé + QR -->
-            <Border Style="{StaticResource GlassPanel}" Padding="28,24">
+            <Border Style="{StaticResource GlassPanel}" Padding="28,24"
+                    Visibility="{Binding QrImage, Converter={StaticResource NullToVis}}">
                 <StackPanel>
-                    <TextBlock Text="🎉 Đặt vé thành công" Style="{StaticResource WebH1}" FontSize="30" HorizontalAlignment="Center"/>
-                    <TextBlock Text="{Binding Status}" Style="{StaticResource WebMutedText}" FontSize="14" HorizontalAlignment="Center" Margin="0,4,0,0"/>
-                    <Border Background="White" CornerRadius="16" Padding="10" HorizontalAlignment="Center" Margin="0,18,0,10"
+                    <Border Background="White" CornerRadius="16" Padding="10" HorizontalAlignment="Center" Margin="0,0,0,10"
                             BorderBrush="{StaticResource WebBorder}" BorderThickness="1">
                         <Image Source="{Binding QrImage}" Width="210" Height="210" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
                     </Border>
@@ -25,7 +26,8 @@
                 </StackPanel>
             </Border>
 
-            <TextBlock Text="Vé" Style="{StaticResource WebH2}" Margin="0,30,0,12"/>
+            <TextBlock Text="Vé" Style="{StaticResource WebH2}" Margin="0,20,0,12"
+                       Visibility="{Binding Tickets, Converter={StaticResource NullToVis}}"/>
             <ItemsControl ItemsSource="{Binding Tickets}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
@@ -48,8 +50,9 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <TextBlock Text="Hóa đơn" Style="{StaticResource WebH2}" Margin="0,18,0,12"/>
-            <Border Style="{StaticResource GlassPanel}">
+            <TextBlock Text="Hóa đơn" Style="{StaticResource WebH2}" Margin="0,18,0,12"
+                       Visibility="{Binding Receipt.Receipt, Converter={StaticResource NullToVis}}"/>
+            <Border Style="{StaticResource GlassPanel}" Visibility="{Binding Receipt.Receipt, Converter={StaticResource NullToVis}}">
                 <StackPanel>
                     <ItemsControl ItemsSource="{Binding Lines}">
                         <ItemsControl.ItemTemplate>
@@ -69,9 +72,19 @@
                     <DockPanel Margin="0,8,0,0">
                         <TextBlock DockPanel.Dock="Right" Text="{Binding Receipt.Receipt.NetAmount, Converter={StaticResource Money}}" FontWeight="Bold" FontSize="19"
                                    Foreground="#23496B"/>
-                        <TextBlock Text="Đã thanh toán" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock Text="Tổng tiền đơn" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     </DockPanel>
-                    <TextBlock Style="{StaticResource WebMutedText}" Margin="0,10,0,0">
+                    <ItemsControl ItemsSource="{Binding Payments}" Margin="0,10,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Amount, Converter={StaticResource Money}}"/>
+                                    <TextBlock Text="{Binding Method}" Style="{StaticResource WebMutedText}"/>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Style="{StaticResource WebMutedText}" Margin="0,10,0,0" TextWrapping="Wrap">
                         Mã đơn <Run Text="{Binding Receipt.Receipt.OrderCode, Mode=OneWay}"/> · <Run Text="{Binding Receipt.Receipt.CinemaName, Mode=OneWay}"/> ·
                         <Run Text="{Binding Receipt.Receipt.PaidAtLocal, Mode=OneWay, StringFormat=HH:mm dd/MM/yyyy}"/>
                     </TextBlock>

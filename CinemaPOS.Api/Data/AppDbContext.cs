@@ -12,6 +12,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
     public DbSet<Region> Regions => Set<Region>();
     public DbSet<Cinema> Cinemas => Set<Cinema>();
+    public IQueryable<Cinema> CustomerCinemas(bool includeDemo = false) =>
+        Cinemas.AsNoTracking().Where(c => includeDemo || !c.IsDemo).OrderBy(c => c.Name);
     public DbSet<Movie> Movies => Set<Movie>();
     public DbSet<MovieReview> MovieReviews => Set<MovieReview>();
     public DbSet<AiQueryLog> AiQueryLogs => Set<AiQueryLog>();

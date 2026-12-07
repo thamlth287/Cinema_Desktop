@@ -78,6 +78,8 @@ public sealed class CustomerApi
     public Task<ApiResult<AppMessageDto>> ChangePasswordAsync(AppChangePasswordRequest input) =>
         PostAsync<AppMessageDto>("khach/api/app/phien/doi-mat-khau", input);
 
+    public Task<AppMemberProfileDto> MemberProfileAsync() => GetAsync<AppMemberProfileDto>("khach/api/app/phien/ho-so");
+
     public Task<ApiResult<AppMessageDto>> LogoutAsync() =>
         PostAsync<AppMessageDto>("khach/api/app/phien/dang-xuat", new { }, refreshAfter: true);
 
@@ -102,8 +104,11 @@ public sealed class CustomerApi
     public Task<ApiResult<AppMessageDto>> ReviewAsync(int movieId, int rating, string content) =>
         PostAsync<AppMessageDto>($"khach/api/app/phim/{movieId}/danh-gia", new AppReviewRequest(rating, content));
 
-    public Task<List<AppScreeningDto>> ScheduleAsync(DateOnly date) =>
-        GetAsync<List<AppScreeningDto>>($"khach/api/app/lich?date={date:yyyy-MM-dd}");
+    public Task<List<AppCinemaDto>> CinemasAsync() => GetAsync<List<AppCinemaDto>>("khach/api/app/rap");
+
+    public Task<List<AppScreeningDto>> ScheduleAsync(DateOnly date, int? cinemaId) =>
+        GetAsync<List<AppScreeningDto>>($"khach/api/app/lich?date={date:yyyy-MM-dd}"
+            + (cinemaId is int id ? $"&cinemaId={id}" : ""));
 
     // ===== Ghế, thanh toán, vé =====
 
@@ -139,11 +144,13 @@ public sealed class CustomerApi
     public Task<ApiResult<AppReceiptDto>> ConfirmAsync(int showtimeId, string quoteToken) =>
         PostAsync<AppReceiptDto>("khach/api/app/thanh-toan/xac-nhan", new AppConfirmRequest(showtimeId, quoteToken));
 
-    public async Task<List<AppBookingDto>> BookingsAsync()
+    public async Task<AppTransactionHistoryDto> TransactionsAsync()
     {
         await EnsureSessionAsync();
-        return await GetAsync<List<AppBookingDto>>("khach/api/app/ve");
+        return await GetAsync<AppTransactionHistoryDto>("khach/api/app/giao-dich");
     }
+
+    public Task<AppReceiptDto> TransactionAsync(int orderId) => GetAsync<AppReceiptDto>($"khach/api/app/giao-dich/{orderId}");
 
     public Task<AppReceiptDto> BookingAsync(int orderId, int showtimeId) =>
         GetAsync<AppReceiptDto>($"khach/api/app/ve/{orderId}?showtimeId={showtimeId}");

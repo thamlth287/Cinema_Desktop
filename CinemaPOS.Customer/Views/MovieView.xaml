@@ -137,46 +137,32 @@
                 <StackPanel>
                     <TextBlock Text="Đánh giá của khán giả" Style="{StaticResource WebH2}" Margin="0,0,0,10"/>
 
-                    <!-- AI tóm tắt đánh giá -->
-                    <Border Background="#EEF4FB" CornerRadius="14" Padding="16,12" Margin="0,0,0,14"
-                            Visibility="{Binding Detail.SummaryOverall, Converter={StaticResource NullToVis}}">
+                    <Border Background="#EEF4FB" CornerRadius="14" Padding="16,12" Margin="0,0,0,14">
                         <StackPanel>
-                            <TextBlock Text="✨ AI tóm tắt đánh giá" Style="{StaticResource WebH3}"/>
-                            <Grid Margin="0,8,0,0">
-                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="Tóm tắt đánh giá bởi AI" Style="{StaticResource WebH3}"/>
+                            <TextBlock Text="Chưa có tóm tắt từ AI." Style="{StaticResource WebMutedText}" Margin="0,6,0,0"
+                                       Visibility="{Binding Detail.SummaryOverall, Converter={StaticResource NullToVis}, ConverterParameter=invert}"/>
+                            <TextBlock Text="{Binding Detail.SummaryOverall}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                       Visibility="{Binding Detail.SummaryOverall, Converter={StaticResource NullToVis}}"/>
+                            <UniformGrid Rows="1" Visibility="{Binding Detail.SummaryOverall, Converter={StaticResource NullToVis}}">
+                                <StackPanel Margin="0,8,12,0" Visibility="{Binding Detail.SummaryPros, Converter={StaticResource NullToVis}}">
                                     <TextBlock Text="Điểm khen" FontWeight="SemiBold" Foreground="#15803D"/>
                                     <ItemsControl ItemsSource="{Binding Detail.SummaryPros}">
-                                        <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat='• {0}'}" Margin="0,2,0,0"/></DataTemplate></ItemsControl.ItemTemplate>
+                                        <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat='• {0}'}" TextWrapping="Wrap" Margin="0,2,0,0"/></DataTemplate></ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                 </StackPanel>
-                                <StackPanel Grid.Column="1">
+                                <StackPanel Margin="0,8,0,0" Visibility="{Binding Detail.SummaryCons, Converter={StaticResource NullToVis}}">
                                     <TextBlock Text="Điểm chê" FontWeight="SemiBold" Foreground="{StaticResource Danger}"/>
                                     <ItemsControl ItemsSource="{Binding Detail.SummaryCons}">
-                                        <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat='• {0}'}" Margin="0,2,0,0"/></DataTemplate></ItemsControl.ItemTemplate>
+                                        <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat='• {0}'}" TextWrapping="Wrap" Margin="0,2,0,0"/></DataTemplate></ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                 </StackPanel>
-                            </Grid>
-                            <TextBlock Text="{Binding Detail.SummaryOverall}" Margin="0,10,0,0"/>
+                            </UniformGrid>
                         </StackPanel>
                     </Border>
 
-                    <!-- Viết đánh giá -->
-                    <StackPanel Visibility="{Binding Detail.CanReview, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="Điểm đánh giá" FontWeight="SemiBold" FontSize="13.5"/>
-                        <ComboBox ItemsSource="{Binding RatingChoices}" SelectedItem="{Binding NewRating}" Width="120" HorizontalAlignment="Left" Margin="0,6,0,10"
-                                  Padding="8,6">
-                            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat='{}{0} sao'}"/></DataTemplate></ComboBox.ItemTemplate>
-                        </ComboBox>
-                        <TextBlock Text="Cảm nhận của bạn" FontWeight="SemiBold" FontSize="13.5"/>
-                        <TextBox Text="{Binding NewContent, UpdateSourceTrigger=PropertyChanged}" Height="90" TextWrapping="Wrap" AcceptsReturn="True"
-                                 VerticalContentAlignment="Top" Margin="0,6,0,12" MaxLength="1000" BorderBrush="#D1DDE5" Padding="8"/>
-                        <Button Style="{StaticResource WebPrimary}" Content="Gửi đánh giá" HorizontalAlignment="Left" Command="{Binding SubmitReviewCommand}"/>
-                    </StackPanel>
-                    <TextBlock Text="Thành viên có vé của phim có thể đánh giá một lần sau khi suất chiếu kết thúc." Style="{StaticResource WebMutedText}"
-                               Visibility="{Binding Detail.CanReview, Converter={StaticResource InverseBoolToVis}}"/>
-
-                    <TextBlock Text="Chưa có đánh giá công khai." Style="{StaticResource WebMutedText}" Margin="0,14,0,0">
+                    <TextBlock Text="Chi tiết đánh giá" Style="{StaticResource WebH3}"/>
+                    <TextBlock Text="Chưa có đánh giá công khai." Style="{StaticResource WebMutedText}" Margin="0,6,0,0">
                         <TextBlock.Visibility>
                             <Binding Path="Reviews.Count" Converter="{StaticResource CountToVis}" ConverterParameter="invert"/>
                         </TextBlock.Visibility>
@@ -246,6 +232,19 @@
                             </StackPanel>
                         </Border>
                     </StackPanel>
+                    <StackPanel Margin="0,18,0,0" Visibility="{Binding Detail.CanReview, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Điểm đánh giá" FontWeight="SemiBold" FontSize="13.5"/>
+                        <ComboBox ItemsSource="{Binding RatingChoices}" SelectedItem="{Binding NewRating}" Width="120" HorizontalAlignment="Left" Margin="0,6,0,10"
+                                  Padding="8,6">
+                            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat='{}{0} sao'}"/></DataTemplate></ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock Text="Cảm nhận của bạn" FontWeight="SemiBold" FontSize="13.5"/>
+                        <TextBox Text="{Binding NewContent, UpdateSourceTrigger=PropertyChanged}" Height="90" TextWrapping="Wrap" AcceptsReturn="True"
+                                 VerticalContentAlignment="Top" Margin="0,6,0,12" MaxLength="1000" BorderBrush="#D1DDE5" Padding="8"/>
+                        <Button Style="{StaticResource WebPrimary}" Content="Gửi đánh giá" HorizontalAlignment="Left" Command="{Binding SubmitReviewCommand}"/>
+                    </StackPanel>
+                    <TextBlock Text="Thành viên có vé của phim có thể đánh giá một lần sau khi suất chiếu kết thúc." Style="{StaticResource WebMutedText}"
+                               TextWrapping="Wrap" Margin="0,18,0,0" Visibility="{Binding Detail.CanReview, Converter={StaticResource InverseBoolToVis}}"/>
                 </StackPanel>
             </Border>
         </StackPanel>

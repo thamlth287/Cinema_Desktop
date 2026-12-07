@@ -10,8 +10,10 @@ public record AppMovieDto(int Id, string Title, string Genre, string AgeRating, 
 
 public record AppReviewDto(int Id, int Rating, string Content, bool IsSpoiler, DateTime CreatedAtLocal);
 
+public record AppCinemaDto(int Id, string Name);
+
 public record AppScreeningDto(int Id, string Cinema, string Address, string Room, DateTime StartLocal, DateTime EndLocal,
-    int AvailableSeats, string Movie = "", int MovieId = 0, string Format = "");
+    int AvailableSeats, string Movie = "", int MovieId = 0, string Format = "", bool IsDemo = false);
 
 public record AppMovieDetailDto(AppMovieDto Movie, string? SummaryOverall, List<string> SummaryPros, List<string> SummaryCons,
     List<AppReviewDto> Reviews, bool CanReview, DateOnly Date, List<AppScreeningDto> Screenings);
@@ -40,7 +42,14 @@ public record AppQuoteDto(int ShowtimeId, List<AppBillLineDto> Tickets, List<App
 
 public record AppConfirmRequest(int ShowtimeId, string QuoteToken);
 
-public record AppReceiptDto(int ShowtimeId, string BookingCode, bool IsRefunded, CheckoutResultDto? Receipt);
+public record AppReceiptDto(int ShowtimeId, string BookingCode, bool IsRefunded, CheckoutResultDto? Receipt, string? OrderStatus = null);
+
+public record AppMemberProfileDto(string Code, string FullName, string Phone, string? Email);
+
+public record AppTransactionDto(int OrderId, string OrderCode, string? BookingCode, DateTime CreatedLocal,
+    decimal Amount, string Status, string CinemaName, string Channel, string? Movie, DateTime? StartLocal);
+
+public record AppTransactionHistoryDto(AppMemberProfileDto? Profile, List<AppTransactionDto> Transactions);
 
 public record AppBookingDto(int OrderId, int ShowtimeId, string Code, DateTime CreatedLocal, decimal Amount, string Status,
     string Movie, DateTime? StartLocal);

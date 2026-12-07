@@ -623,10 +623,37 @@
         <DataTemplate DataType="{x:Type vm:CheckoutViewModel}"><v:CheckoutView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ReceiptViewModel}"><v:ReceiptView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:TicketsViewModel}"><v:TicketsView/></DataTemplate>
+
+        <DataTemplate x:Key="MemberProfileDetails">
+            <StackPanel>
+                <TextBlock Text="{Binding FullName}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Style="{StaticResource WebMutedText}" TextWrapping="Wrap">
+                    Mã thành viên <Run Text="{Binding Code, Mode=OneWay}"/> ·
+                    Số điện thoại <Run Text="{Binding Phone, Mode=OneWay}"/>
+                </TextBlock>
+                <TextBlock Style="{StaticResource WebMutedText}" TextWrapping="Wrap">
+                    Email <Run Text="{Binding Email, Mode=OneWay, TargetNullValue='Chưa cập nhật'}"/>
+                </TextBlock>
+            </StackPanel>
+        </DataTemplate>
+
         <!-- Lớp phủ trong cửa sổ chính -->
         <DataTemplate DataType="{x:Type vm:TrailerViewModel}"><v:TrailerView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:AccountViewModel}"><v:AccountView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ChangePasswordViewModel}"><v:ChangePasswordView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:MemberProfileViewModel}">
+            <Border Background="White" CornerRadius="16" Padding="26" Width="460" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    BorderBrush="{StaticResource Line}" BorderThickness="1">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,14">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Đóng"
+                                Command="{Binding CloseCommand}"/>
+                        <TextBlock Text="Thông tin cá nhân" Style="{StaticResource H2}" Margin="0" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ContentControl Content="{Binding Profile}" ContentTemplate="{StaticResource MemberProfileDetails}"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:ConfirmViewModel}"><v:ConfirmView/></DataTemplate>
     </Application.Resources>
 </Application>

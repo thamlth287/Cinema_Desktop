@@ -106,7 +106,7 @@
                                     </Style>
                                 </Button.Style>
                             </Button>
-                            <Button Content="Vé của tôi" Command="{Binding TicketsCommand}">
+                            <Button Content="Lịch sử giao dịch" Command="{Binding TicketsCommand}">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource GlassNavButton}">
                                         <Style.Triggers>
@@ -122,8 +122,13 @@
                     </Border>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <TextBlock Foreground="#DCEAFA" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,0" TextWrapping="NoWrap"
-                                   TextTrimming="CharacterEllipsis" MaxWidth="180" Text="{Binding CustomerLabel}"/>
+                        <TextBlock Foreground="#DCEAFA" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,0" Text="{Binding CustomerLabel}"
+                                   Visibility="{Binding IsMember, Converter={StaticResource InverseBoolToVis}}"/>
+                        <Button Style="{StaticResource GlassButton}" Command="{Binding MemberProfileCommand}" Margin="0,0,10,0" Padding="10,9"
+                                ToolTip="Thông tin cá nhân" AutomationProperties.Name="Thông tin cá nhân"
+                                Visibility="{Binding IsMember, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding CustomerLabel}" TextTrimming="CharacterEllipsis" MaxWidth="130"/>
+                        </Button>
                         <Button Content="Đăng nhập / Đăng ký" Command="{Binding AccountCommand}" Margin="0,0,10,0"
                                 Visibility="{Binding IsMember, Converter={StaticResource InverseBoolToVis}}">
                             <Button.Style>

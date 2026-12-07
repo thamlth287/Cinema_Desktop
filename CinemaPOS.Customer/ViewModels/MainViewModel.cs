@@ -73,10 +73,17 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void UpdateSession()
     {
+        var memberSessionEnded = IsMember && Api.Session?.IsMember != true;
         IsMember = Api.Session?.IsMember == true;
         CustomerLabel = IsMember ? Api.Session?.Name ?? "Thành viên" : "Khách vãng lai";
-        // Hết phiên đăng nhập khi đang chọn ghế/thanh toán: quay về trang chủ (đặt vé cần đăng nhập)
-        if (!IsMember && Current is SeatsViewModel or CheckoutViewModel)
+        if (memberSessionEnded)
+        {
+            if (Overlay is MemberProfileViewModel) CloseOverlay();
+            history.Clear();
+            CanGoBack = false;
+        }
+        if ((!IsMember && Current is SeatsViewModel or CheckoutViewModel)
+            || (memberSessionEnded && Current is TicketsViewModel or ReceiptViewModel))
         {
             history.Clear();
             _ = NavigateAsync(new HomeViewModel(this), push: false);
@@ -147,6 +154,13 @@ public sealed partial class MainViewModel : ObservableObject
 
     [RelayCommand] private void Account() { afterSignIn = null; Overlay = new AccountViewModel(this); }
     [RelayCommand] private void ChangePassword() => Overlay = new ChangePasswordViewModel(this);
+
+    [RelayCommand]
+    private Task MemberProfileAsync() => RunAsync(async () =>
+    {
+        var profile = await Api.MemberProfileAsync();
+        if (IsMember) Overlay = new MemberProfileViewModel(this, profile);
+    });
 
     private Task RequireMemberAsync(Func<Task> next)
     {

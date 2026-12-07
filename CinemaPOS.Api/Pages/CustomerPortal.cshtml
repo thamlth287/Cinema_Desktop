@@ -366,25 +366,17 @@
     {
         <section class="panel detail-reviews" aria-labelledby="reviews-title">
             <h2 id="reviews-title">Đánh giá của khán giả</h2>
-            @if (Model.Summary is { } summary)
-            {
-                <h3>AI tóm tắt đánh giá</h3>
-                @if (summary.Pros.Length > 0) { <strong>Điểm khen</strong><ul>@foreach (var item in summary.Pros) { <li>@item</li> }</ul> }
-                @if (summary.Cons.Length > 0) { <strong>Điểm chê</strong><ul>@foreach (var item in summary.Cons) { <li>@item</li> }</ul> }
-                <p>@summary.Overall</p>
-            }
-            @if (Model.ReviewNotice != null) { <p role="status">@Model.ReviewNotice</p> }
-            @if (Model.CanReview)
-            {
-                <form method="post" asp-page-handler="Review" asp-route-movieId="@movie.Id">
-                    <label for="rating">Điểm đánh giá</label>
-                    <select id="rating" name="rating" required><option value="">Chọn điểm</option>@for (int i=1; i<=5; i++) { <option value="@i">@i sao</option> }</select>
-                    <label for="review-text">Cảm nhận của bạn</label>
-                    <textarea id="review-text" name="content" maxlength="2000" required></textarea>
-                    <button type="submit" class="button primary">Gửi đánh giá</button>
-                </form>
-            }
-            else { <p>Thành viên có vé của phim có thể đánh giá một lần sau khi suất chiếu kết thúc.</p> }
+            <section id="ai-review-summary" class="ai-review-summary" aria-labelledby="ai-review-title">
+                <h3 id="ai-review-title">Tóm tắt đánh giá bởi AI</h3>
+                @if (Model.Summary is { } summary)
+                {
+                    <p>@summary.Overall</p>
+                    @if (summary.Pros.Length > 0) { <strong>Điểm khen</strong><ul>@foreach (var item in summary.Pros) { <li>@item</li> }</ul> }
+                    @if (summary.Cons.Length > 0) { <strong>Điểm chê</strong><ul>@foreach (var item in summary.Cons) { <li>@item</li> }</ul> }
+                }
+                else { <p>Chưa có tóm tắt từ AI.</p> }
+            </section>
+            <h3 id="audience-review-list">Chi tiết đánh giá</h3>
             @if (Model.PublicReviews.Count == 0) { <p>Chưa có đánh giá công khai.</p> }
             @foreach (var review in Model.PublicReviews)
             {
@@ -405,6 +397,18 @@
                     else { <p>@review.Content</p> }
                 </article>
             }
+            @if (Model.ReviewNotice != null) { <p role="status">@Model.ReviewNotice</p> }
+            @if (Model.CanReview)
+            {
+                <form method="post" asp-page-handler="Review" asp-route-movieId="@movie.Id">
+                    <label for="rating">Điểm đánh giá</label>
+                    <select id="rating" name="rating" required><option value="">Chọn điểm</option>@for (int i=1; i<=5; i++) { <option value="@i">@i sao</option> }</select>
+                    <label for="review-text">Cảm nhận của bạn</label>
+                    <textarea id="review-text" name="content" maxlength="2000" required></textarea>
+                    <button type="submit" class="button primary">Gửi đánh giá</button>
+                </form>
+            }
+            else { <p>Thành viên có vé của phim có thể đánh giá một lần sau khi suất chiếu kết thúc.</p> }
         </section>
     }
 </main>

@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using CinemaPOS.Api.Data;
+using CinemaPOS.Api.Entities;
 using CinemaPOS.Api.Pages;
 using CinemaPOS.Api.Services;
 using CinemaPOS.Shared;
@@ -55,6 +56,20 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
         var token = antiforgery.GetAndStoreTokens(HttpContext).RequestToken ?? "";
         return new(customer is not null, customer?.MemberId is not null, customer?.Name, token);
     }
+
+    [HttpGet("phien/ho-so")]
+    public async Task<IActionResult> MemberProfile(CancellationToken ct)
+    {
+        var customer = await ChatConversationService.ReadCustomerAsync(HttpContext);
+        if (customer?.MemberId is not int memberId)
+            return Unauthorized(new AppMessageDto("Vui lòng đăng nhập thành viên để xem thông tin cá nhân."));
+        var profile = await FindMemberProfileAsync(memberId, ct);
+        return profile is null ? NotFound() : Ok(profile);
+    }
+
+    private Task<AppMemberProfileDto?> FindMemberProfileAsync(int memberId, CancellationToken ct) =>
+        db.Members.Where(m => m.Id == memberId)
+            .Select(m => new AppMemberProfileDto(m.Code, m.FullName, m.Phone, m.Email)).SingleOrDefaultAsync(ct);
 
     [HttpPost("phien/khach"), ValidateAntiForgeryToken]
     public async Task<IActionResult> StartGuest()
@@ -202,13 +217,18 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
 
     // ===== Lịch chiếu =====
 
+    [HttpGet("rap")]
+    public async Task<List<AppCinemaDto>> Cinemas(CancellationToken ct) =>
+        await db.CustomerCinemas(includeDemo: true)
+            .Select(c => new AppCinemaDto(c.Id, c.IsDemo ? c.Name + " (demo)" : c.Name)).ToListAsync(ct);
+
     [HttpGet("lich")]
     public async Task<IActionResult> Schedule(DateOnly? date, int? cinemaId)
     {
         var page = Page<CustomerExploreModel>();
         if (await page.OnGetAsync("lich", date, cinemaId) is not PageResult) return BadRequest();
         return Ok(page.Shows.Select(s => new AppScreeningDto(s.Id, s.Cinema, "", s.Room, Local(s.Start), Local(s.Start), s.AvailableSeats,
-            s.Movie, s.MovieId, s.Format)).ToList());
+            s.Movie, s.MovieId, s.Format, s.IsDemo)).ToList());
     }
 
     // ===== Ghế: dùng CustomerSeatsModel (cùng quy tắc giữ ghế, hết hạn, tính tiền với web) =====
@@ -334,6 +354,65 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
         var result = await page.OnGetBookingAsync(showtimeId, orderId);
         if (result is not RedirectToPageResult redirect || redirect.RouteValues?["receipt"] is not string receipt) return NotFound();
         return await ReceiptAsync(showtimeId, receipt) is { } dto ? Ok(dto) : NotFound();
+    }
+
+    [HttpGet("giao-dich")]
+    public async Task<IActionResult> Transactions(CancellationToken ct)
+    {
+        var customer = await ChatConversationService.ReadCustomerAsync(HttpContext);
+        if (customer is null) return Unauthorized(new AppMessageDto("Phiên đã hết hạn."));
+
+        var profile = customer.MemberId is int memberId
+            ? await FindMemberProfileAsync(memberId, ct)
+            : null;
+        var rows = await (from order in OwnedTransactions(customer)
+                          join cinema in db.Cinemas on order.CinemaId equals cinema.Id
+                          orderby order.CreatedAtUtc descending, order.Id descending
+                          select new
+                          {
+                              order.Id, order.OrderCode, order.CreatedAtUtc, order.NetAmount, order.Status, order.Channel, CinemaName = cinema.Name,
+                              BookingCode = db.OnlineBookings.Where(b => b.OrderId == order.Id).Select(b => b.BookingCode).FirstOrDefault(),
+                              ShowtimeId = order.Tickets.OrderBy(t => t.Id).Select(t => t.ShowtimeId).FirstOrDefault(),
+                          }).ToListAsync(ct);
+        var showIds = rows.Select(row => row.ShowtimeId).Where(id => id != 0).Distinct().ToArray();
+        var shows = await db.Showtimes.Where(s => showIds.Contains(s.Id)).Select(s => new { s.Id, s.Movie.Title, s.StartAt })
+            .ToDictionaryAsync(s => s.Id, ct);
+        var history = rows.Select(row =>
+        {
+            var show = shows.GetValueOrDefault(row.ShowtimeId);
+            return new AppTransactionDto(row.Id, row.OrderCode, row.BookingCode, Local(row.CreatedAtUtc), row.NetAmount,
+                row.Status, row.CinemaName, row.Channel, show?.Title, show is null ? null : Local(show.StartAt));
+        }).ToList();
+        return Ok(new AppTransactionHistoryDto(profile, history));
+    }
+
+    [HttpGet("giao-dich/{orderId:int}")]
+    public async Task<IActionResult> Transaction(int orderId, [FromServices] CheckoutService checkout, CancellationToken ct)
+    {
+        var customer = await ChatConversationService.ReadCustomerAsync(HttpContext);
+        if (customer is null) return Unauthorized(new AppMessageDto("Phiên đã hết hạn."));
+
+        var order = await OwnedTransactions(customer).Include(o => o.Items).Include(o => o.Payments)
+            .Include(o => o.Tickets).ThenInclude(t => t.Seats).AsSplitQuery().SingleOrDefaultAsync(o => o.Id == orderId, ct);
+        if (order is null) return NotFound();
+
+        var bookingCode = await db.OnlineBookings.Where(b => b.OrderId == orderId)
+            .Select(b => b.BookingCode).SingleOrDefaultAsync(ct);
+        var receipt = await checkout.ToResultAsync(order);
+        return Ok(new AppReceiptDto(order.Tickets.Select(t => t.ShowtimeId).FirstOrDefault(), bookingCode ?? "",
+            order.Status == OrderStatus.Refunded, receipt with
+            {
+                EmployeeName = "",
+                Payments = receipt.Payments.Select(p => p with { Reference = null }).ToList(),
+            }, order.Status));
+    }
+
+    private IQueryable<Order> OwnedTransactions(ChatCustomer customer)
+    {
+        var memberId = customer.MemberId;
+        var sessionBookings = db.CustomerBookings(customer.Cart, null);
+        return db.Orders.AsNoTracking().Where(o => (memberId != null && o.MemberId == memberId)
+            || (o.MemberId == null && sessionBookings.Any(b => b.OrderId == o.Id)));
     }
 
     /// <summary>Poster theo quy ước Cổng khách: wwwroot/customer/posters/&lt;tên trailer&gt;.jpg.</summary>

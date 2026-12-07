@@ -31,12 +31,21 @@
     @if (Model.Section == "lich")
     {
         <form method="get" class="date-filter">
-            @if (Model.CinemaId.HasValue) { <input type="hidden" name="cinemaId" value="@Model.CinemaId"> }
             <div><label for="date">Ngày chiếu</label><input required id="date" type="date" name="date" value="@Model.Day.ToString("yyyy-MM-dd")"></div>
+            <div>
+                <label for="cinema">Rạp</label>
+                <select id="cinema" name="cinemaId">
+                    <option value="" selected="@(Model.CinemaId is null)">Tất cả rạp</option>
+                    @foreach (var cinema in Model.Cinemas)
+                    {
+                        <option value="@cinema.Id" selected="@(cinema.Id == Model.CinemaId)">@cinema.Name@(cinema.IsDemo ? " (demo)" : "")</option>
+                    }
+                </select>
+            </div>
             <button class="button primary">Xem suất chiếu</button>
         </form>
         <p class="local-time">Giờ Việt Nam (UTC+7) · Số ghế trống tại thời điểm tải trang.</p>
-        @if (Model.Shows.Count == 0) { <p>Chưa có suất chiếu vào ngày này.</p> }
+        @if (Model.Shows.Count == 0) { <p>Chưa có suất chiếu phù hợp.</p> }
         @foreach (var movie in Model.Shows.GroupBy(s => s.MovieId))
         {
             <article class="panel cinema schedule-movie">
@@ -57,7 +66,11 @@
                     <li class="@(closed ? "show-closed" : null)">
                         <strong>@show.Start.Add(SeedData.VnOffset).ToString("HH:mm")</strong>
                         <span>@show.Cinema · @show.Room</span>
-                        @if (closed)
+                        @if (show.IsDemo)
+                        {
+                            <span>Lịch demo · Chỉ xem</span>
+                        }
+                        else if (closed)
                         {
                             <span>Đã bắt đầu hoặc kết thúc</span>
                             <button class="button" type="button" disabled>Đã đóng đặt vé</button>

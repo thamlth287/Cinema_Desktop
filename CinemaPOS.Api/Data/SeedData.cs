@@ -8,6 +8,11 @@ public static class SeedData
 {
     // Việt Nam là UTC+7 quanh năm. DB lưu UTC, hiển thị thì cộng 7 giờ.
     public static readonly TimeSpan VnOffset = TimeSpan.FromHours(7);
+    private static readonly DateTime SeasonStart = new(2026, 12, 1);
+    private static readonly DateTime SeasonEnd = new(2027, 2, 1);
+    // Giờ Việt Nam: 08:00, 10:30, 13:00, 15:30, 18:00, 20:30, 23:00.
+    private static readonly int[] SlotMinutes = [480, 630, 780, 930, 1080, 1230, 1380];
+    private const int CleaningMinutes = 15;
 
     public static async Task InitializeAsync(AppDbContext db)
     {
@@ -16,11 +21,11 @@ public static class SeedData
         if (db.Database.IsSqlServer()) await db.Database.MigrateAsync();
         else await db.Database.EnsureCreatedAsync();
         if (!await db.Regions.AnyAsync()) await SeedCinemaDataAsync(db);
-        await SeedShowtimesAsync(db);
         if (!await db.Employees.AnyAsync()) await SeedAccountsAsync(db);
         if (!await db.TicketTypes.AnyAsync()) await SeedPricesAsync(db);
         if (!await db.Products.AnyAsync()) await SeedProductsAsync(db);
         if (!await db.Orders.AnyAsync(o => o.OrderCode.StartsWith("DEMO-"))) await SeedDemoCinemasAsync(db);
+        await SeedShowtimesAsync(db);
         if (!await db.BenefitCodes.AnyAsync()) await SeedBenefitsAsync(db);
     }
 
@@ -72,7 +77,8 @@ public static class SeedData
 
     private static async Task SeedShowtimesAsync(AppDbContext db)
     {
-        var rooms = await db.Rooms.AsNoTracking().Where(r => r.Cinema.Code == "HN01").OrderBy(r => r.Id).ToListAsync();
+        var rooms = await db.Rooms.AsNoTracking().OrderBy(r => r.Id)
+            .Select(r => new { r.Id, r.CinemaId, r.Cinema.Code }).ToListAsync();
         if (rooms.Count == 0) return;
         var movies = await db.Movies.AsNoTracking().Where(m => m.DurationMinutes > 0)
             .OrderBy(m => m.Id).ToListAsync();
@@ -80,39 +86,77 @@ public static class SeedData
 
         var now = DateTime.UtcNow;
         var todayUtc = now.Add(VnOffset).Date - VnOffset;
-        // Giờ Việt Nam: 08:00, 10:30, 13:00, 15:30, 18:00, 20:30, 23:00.
-        int[] slotMinutes = [480, 630, 780, 930, 1080, 1230, 1380];
         const int days = 42;
-        const int cleaningMinutes = 15;
-        var earliestEnd = now.AddMinutes(-cleaningMinutes);
+        var seasonStartUtc = SeasonStart - VnOffset;
+        var seasonEndUtc = SeasonEnd - VnOffset;
+        var lastSlotMinutes = SlotMinutes[^1] + movies.Max(m => m.DurationMinutes) + CleaningMinutes;
+        var earliestEnd = now.AddMinutes(-CleaningMinutes);
         var lastEndUtc = todayUtc.AddDays(days - 1)
-            .AddMinutes(slotMinutes[^1] + movies.Max(m => m.DurationMinutes) + cleaningMinutes);
+            .AddMinutes(lastSlotMinutes);
+        var seasonEarliestEnd = seasonStartUtc.AddMinutes(-CleaningMinutes);
+        var seasonLastEnd = seasonEndUtc.AddDays(-1).AddMinutes(lastSlotMinutes);
         var roomIds = rooms.Select(r => r.Id).ToArray();
         await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
         var existing = await db.Showtimes.AsNoTracking().Where(s => roomIds.Contains(s.RoomId)
-            && s.StartAt < lastEndUtc && s.EndAt > earliestEnd).ToListAsync();
+            && ((s.StartAt < lastEndUtc && s.EndAt > earliestEnd)
+                || (s.StartAt < seasonLastEnd && s.EndAt > seasonEarliestEnd))).ToListAsync();
+        var existingByRoom = existing.ToLookup(s => s.RoomId);
+        var roomSchedules = rooms.ToDictionary(r => r.Id, r => existingByRoom[r.Id].ToList());
+        var counts = existing.Where(s => s.StartAt >= seasonStartUtc && s.StartAt < seasonEndUtc)
+            .GroupBy(s => (s.CinemaId, Day: (s.StartAt + VnOffset).Date, s.MovieId))
+            .ToDictionary(g => g.Key, g => g.Count());
 
-        for (var day = 0; day < days; day++)
-        for (var roomIndex = 0; roomIndex < rooms.Count; roomIndex++)
-        for (var slotIndex = 0; slotIndex < slotMinutes.Length; slotIndex++)
+        bool TryAddShowtime(int cinemaId, int roomId, Movie movie, DateTime startUtc)
         {
-            var room = rooms[roomIndex];
-            var movie = movies[(day * rooms.Count + slotIndex * rooms.Count + roomIndex) % movies.Count];
-            var startUtc = todayUtc.AddDays(day).AddMinutes(slotMinutes[slotIndex]);
             var endUtc = startUtc.AddMinutes(movie.DurationMinutes);
-            if (startUtc <= now || existing.Any(s => s.RoomId == room.Id
-                && s.StartAt < endUtc.AddMinutes(cleaningMinutes) && s.EndAt > startUtc.AddMinutes(-cleaningMinutes))) continue;
-
+            var roomSchedule = roomSchedules[roomId];
+            if (roomSchedule.Any(s => s.StartAt < endUtc.AddMinutes(CleaningMinutes)
+                && s.EndAt > startUtc.AddMinutes(-CleaningMinutes))) return false;
             var showtime = new Showtime
             {
-                CinemaId = room.CinemaId,
-                RoomId = room.Id,
-                MovieId = movie.Id,
-                StartAt = startUtc,
-                EndAt = endUtc,
+                CinemaId = cinemaId, RoomId = roomId, MovieId = movie.Id, StartAt = startUtc, EndAt = endUtc,
             };
-            existing.Add(showtime);
+            roomSchedule.Add(showtime);
             db.Showtimes.Add(showtime);
+            return true;
+        }
+
+        var mainRooms = rooms.Where(r => r.Code == "HN01").ToArray();
+        for (var day = 0; day < days; day++)
+        {
+            var dayUtc = todayUtc.AddDays(day);
+            if (dayUtc >= seasonStartUtc && dayUtc < seasonEndUtc) continue;
+            for (var slotIndex = 0; slotIndex < SlotMinutes.Length; slotIndex++)
+            for (var roomIndex = 0; roomIndex < mainRooms.Length; roomIndex++)
+            {
+                var room = mainRooms[roomIndex];
+                var movie = movies[(day * mainRooms.Length + slotIndex * mainRooms.Length + roomIndex) % movies.Count];
+                var startUtc = dayUtc.AddMinutes(SlotMinutes[slotIndex]);
+                if (startUtc > now) TryAddShowtime(room.CinemaId, room.Id, movie, startUtc);
+            }
+        }
+
+        foreach (var cinema in rooms.GroupBy(r => r.CinemaId))
+        for (var day = SeasonStart; day < SeasonEnd; day = day.AddDays(1))
+        {
+            var dayUtc = day - VnOffset;
+            var slots = SlotMinutes.SelectMany(minute => cinema.Select(room => (RoomId: room.Id, Start: dayUtc.AddMinutes(minute)))).ToArray();
+            var rounds = day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? 3 : 2;
+            // Xếp đủ hai lượt trước khi thêm suất cuối tuần, rồi xoay thứ tự phim để chia đều phòng còn trống.
+            for (var round = 1; round <= rounds; round++)
+            for (var index = 0; index < movies.Count; index++)
+            {
+                var movie = movies[(index + (day - SeasonStart).Days) % movies.Count];
+                var key = (cinema.Key, day, movie.Id);
+                var count = counts.GetValueOrDefault(key);
+                if (count >= round) continue;
+                foreach (var slot in slots)
+                {
+                    if (!TryAddShowtime(cinema.Key, slot.RoomId, movie, slot.Start)) continue;
+                    counts[key] = count + 1;
+                    break;
+                }
+            }
         }
         await db.SaveChangesAsync();
         await transaction.CommitAsync();

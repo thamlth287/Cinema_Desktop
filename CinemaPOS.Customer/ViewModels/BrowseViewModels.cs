@@ -23,11 +23,11 @@ public sealed record DateChoice(DateOnly Date, string Label)
 /// <summary>Ô suất chiếu giống web: giờ, phòng, "Còn N vé trống" / "Chỉ còn N vé trống" / "Hết vé" và nút đặt.</summary>
 public sealed record ShowItem(AppScreeningDto Show, string Detail, bool Primary)
 {
-    public bool IsSoldOut => Show.AvailableSeats <= 0;
-    public bool IsLow => !IsSoldOut && Show.AvailableSeats <= 10;
-    public bool CanBook => !IsSoldOut;
-    public string Availability => IsSoldOut ? "Hết vé" : IsLow ? $"Chỉ còn {Show.AvailableSeats} vé trống" : $"Còn {Show.AvailableSeats} vé trống";
-    public string ActionLabel => IsSoldOut ? "Hết vé" : Primary ? "Đặt vé" : "Chọn ghế";
+    public bool IsSoldOut => !Show.IsDemo && Show.AvailableSeats <= 0;
+    public bool IsLow => CanBook && Show.AvailableSeats <= 10;
+    public bool CanBook => !Show.IsDemo && !IsSoldOut;
+    public string Availability => Show.IsDemo ? "Lịch demo" : IsSoldOut ? "Hết vé" : IsLow ? $"Chỉ còn {Show.AvailableSeats} vé trống" : $"Còn {Show.AvailableSeats} vé trống";
+    public string ActionLabel => Show.IsDemo ? "Chỉ xem" : IsSoldOut ? "Hết vé" : Primary ? "Đặt vé" : "Chọn ghế";
 }
 
 /// <summary>Một nút số trang trong thanh phân trang.</summary>
@@ -280,6 +280,8 @@ public sealed partial class ScheduleViewModel(MainViewModel main) : PageViewMode
     [ObservableProperty] private DateTime? pickedDate;
     /// <summary>Ngày của lịch chiếu đang hiện.</summary>
     [ObservableProperty] private DateChoice shownDate = DateChoice.For(DateChoice.Today);
+    [ObservableProperty] private AppCinemaDto? selectedCinema;
+    public ObservableCollection<AppCinemaDto> Cinemas { get; } = [];
     public ObservableCollection<AppScreeningDto> Shows { get; } = [];
     /// <summary>Suất chiếu gom theo phim: ảnh phim bên trái, các ô giờ chiếu bên phải (giống trang Lịch chiếu web).</summary>
     public ObservableCollection<ShowGroup> Movies { get; } = [];
@@ -291,12 +293,21 @@ public sealed partial class ScheduleViewModel(MainViewModel main) : PageViewMode
         var day = ShownDate.Date;
         PickedDate ??= day.ToDateTime(TimeOnly.MinValue);
         var now = DateTime.UtcNow.AddHours(7);
-        // Lịch chiếu và ảnh phim tải song song; ảnh phim chỉ cần một lần gọi (status=all) và được giữ cho các lần đổi ngày sau.
-        var scheduleTask = Api.ScheduleAsync(day);
-        if (posters is null)
+        var cinemaId = SelectedCinema is { Id: > 0 } cinema ? (int?)cinema.Id : null;
+        var scheduleTask = Api.ScheduleAsync(day, cinemaId);
+        var moviesTask = posters is null ? Api.MoviesAsync("all", null) : null;
+        var cinemasTask = Cinemas.Count == 0 ? Api.CinemasAsync() : null;
+        await Task.WhenAll(scheduleTask, moviesTask ?? Task.CompletedTask, cinemasTask ?? Task.CompletedTask);
+        if (moviesTask is not null)
         {
-            var movies = await Api.MoviesAsync("all", null);
+            var movies = await moviesTask;
             posters = movies.GroupBy(m => m.Id).ToDictionary(g => g.Key, g => g.First().Poster);
+        }
+        if (cinemasTask is not null && Cinemas.Count == 0)
+        {
+            Cinemas.Add(new AppCinemaDto(0, "Tất cả rạp"));
+            foreach (var option in await cinemasTask) Cinemas.Add(option);
+            SelectedCinema = Cinemas[0];
         }
         var list = await scheduleTask;
         Shows.Clear();
@@ -305,7 +316,7 @@ public sealed partial class ScheduleViewModel(MainViewModel main) : PageViewMode
         foreach (var movie in Shows.GroupBy(s => s.MovieId))
         {
             var first = movie.First();
-            Movies.Add(new ShowGroup(first.Movie, first.Format, movie.Key, posters.GetValueOrDefault(movie.Key),
+            Movies.Add(new ShowGroup(first.Movie, first.Format, movie.Key, posters?.GetValueOrDefault(movie.Key),
                 movie.Select(s => new ShowItem(s, $"{s.Cinema} · {s.Room}", Primary: true)).ToList()));
         }
         IsEmpty = Shows.Count == 0;
@@ -326,23 +337,30 @@ public sealed partial class ScheduleViewModel(MainViewModel main) : PageViewMode
     [RelayCommand] private Task MovieAsync(ShowGroup group) => Main.OpenMovieAsync(group.MovieId, ShownDate.Date);
 }
 
-/// <summary>Vé của tôi: đơn trong phiên này; thành viên thấy toàn bộ đơn đã mua.</summary>
+public sealed record TransactionItem(AppTransactionDto Order)
+{
+    public string Status => ReceiptViewModel.StatusLabel(Order.Status);
+    public string Channel => Order.Channel == "POS" ? "Tại quầy" : "Online";
+}
+
 public sealed partial class TicketsViewModel(MainViewModel main) : PageViewModel(main)
 {
-    public ObservableCollection<AppBookingDto> Bookings { get; } = [];
+    public ObservableCollection<TransactionItem> Transactions { get; } = [];
+    [ObservableProperty] private AppMemberProfileDto? profile;
     [ObservableProperty] private bool isEmpty;
-    public bool IsMember => Main.IsMember;
 
     public override async Task LoadAsync()
     {
-        var list = await Api.BookingsAsync();
-        Bookings.Clear();
-        foreach (var b in list) Bookings.Add(b);
-        IsEmpty = Bookings.Count == 0;
-        OnPropertyChanged(nameof(IsMember));
+        Profile = null;
+        Transactions.Clear();
+        IsEmpty = false;
+        var history = await Api.TransactionsAsync();
+        Profile = history.Profile;
+        foreach (var transaction in history.Transactions) Transactions.Add(new TransactionItem(transaction));
+        IsEmpty = Transactions.Count == 0;
     }
 
     [RelayCommand]
-    private Task OpenAsync(AppBookingDto booking) =>
-        Main.RunAsync(async () => await Main.OpenReceiptAsync(await Api.BookingAsync(booking.OrderId, booking.ShowtimeId)));
+    private Task OpenAsync(TransactionItem transaction) =>
+        Main.RunAsync(async () => await Main.OpenReceiptAsync(await Api.TransactionAsync(transaction.Order.OrderId)));
 }

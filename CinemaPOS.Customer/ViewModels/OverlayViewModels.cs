@@ -15,6 +15,11 @@ public abstract class OverlayViewModel(MainViewModel main) : ObservableObject
     public IRelayCommand CloseCommand => Main.CloseOverlayCommand;
 }
 
+public sealed class MemberProfileViewModel(MainViewModel main, AppMemberProfileDto profile) : OverlayViewModel(main)
+{
+    public AppMemberProfileDto Profile { get; } = profile;
+}
+
 /// <summary>Trailer MP4 phát trực tiếp từ API (/api/movies/{id}/trailer).</summary>
 public sealed class TrailerViewModel(MainViewModel main, string url, string title) : OverlayViewModel(main)
 {

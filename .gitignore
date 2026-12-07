@@ -10,6 +10,11 @@ publish/
 *.suo
 *.DotSettings.user
 
+# Skill cá nhân
+/.agents/
+/.claude/
+/skills-lock.json
+
 # Thư mục cất tạm phần đang làm dở
 _wip_mvp_mo_rong/
 

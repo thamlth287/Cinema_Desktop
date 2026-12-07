@@ -32,8 +32,8 @@ App khách là một phần của hệ thống Cinema POS (đặc tả `Cinema_P
 | Chọn ghế | Sơ đồ ghế của suất, bấm để giữ hoặc bỏ giữ, đổi loại vé từng ghế, đồng hồ đếm ngược thời gian giữ |
 | Thanh toán | Vé đang giữ, thêm combo, nhập mã giảm giá, chọn QR hoặc thẻ (mô phỏng), xác nhận |
 | Biên nhận | Mã nhận vé, QR để quét tại quầy BOX/CON, danh sách vé và hóa đơn |
-| Vé của tôi | Đơn trong phiên hiện tại; thành viên thấy mọi đơn đã mua và mở lại được biên nhận |
-| Tài khoản | Đăng nhập bằng mã thành viên hoặc số điện thoại, đăng ký, quên mật khẩu qua OTP, đổi mật khẩu, đăng xuất |
+| Lịch sử giao dịch | Đơn trong phiên hiện tại. Thành viên xem thông tin tài khoản và các đơn online hoặc tại quầy đã gắn với tài khoản, kèm hóa đơn từng đơn |
+| Tài khoản | Bấm vào tên thành viên để xem thông tin cá nhân ở chế độ chỉ đọc. App hỗ trợ đăng ký, đăng nhập, đặt lại mật khẩu qua OTP, đổi mật khẩu và đăng xuất |
 | Trợ lý AI | Khung chat bên phải: tìm suất, gợi ý ghế và combo, giữ ghế, lập đơn nháp |
 
 Khách vãng lai xem được phim, lịch chiếu, trailer và chat với trợ lý. Chọn ghế và thanh toán cần đăng nhập thành viên: khi khách vãng lai bấm đặt vé, app mở khung đăng nhập, đăng nhập xong thì đi tiếp tới đúng màn hình đang định mở.
@@ -87,7 +87,7 @@ CinemaPOS.Customer/
 │   └── CustomerApi.cs         HttpClient có cookie, antiforgery token, gọi /khach/api/app và /khach/api/tro-ly
 ├── ViewModels/
 │   ├── MainViewModel.cs       Điều hướng (có nút Quay lại), phiên khách, thông báo, mở trợ lý
-│   ├── BrowseViewModels.cs    Trang chủ, Chi tiết phim, Lịch chiếu, Vé của tôi
+│   ├── BrowseViewModels.cs    Trang chủ, Chi tiết phim, Lịch chiếu, Lịch sử giao dịch
 │   ├── BookingViewModels.cs   Chọn ghế, Thanh toán, Biên nhận
 │   ├── OverlayViewModels.cs   Trailer, Tài khoản (đăng nhập / đăng ký / quên mật khẩu), Đổi mật khẩu, Xác nhận
 │   └── ChatViewModel.cs       Khung chat với trợ lý AI
@@ -204,7 +204,7 @@ Mật khẩu chung: `CinemaDemo26!`
 
 ### Rạp và ghế
 
-Rạp HN01 Bỏng Ngô Hà Đông có 4 phòng, mỗi phòng 96 ghế: hàng E–G là ghế VIP, hàng H là ghế đôi. Suất chiếu được tạo sẵn cho 7 ngày. Rạp HN02, HN03 chỉ có dữ liệu báo cáo, không có suất bán online.
+Rạp HN01 Bỏng Ngô Hà Đông có 4 phòng, mỗi phòng 96 ghế. Hàng E–G là ghế VIP, hàng H là ghế đôi. Lịch mẫu từ 01/12/2026 đến 31/01/2027 có 2–3 suất mỗi phim mỗi ngày tại từng rạp. Khách có thể xem lịch HN02 và HN03 trong mục Lịch chiếu ở chế độ demo. Vé online chỉ bán tại HN01 trong dữ liệu mẫu.
 
 ### Bảng giá vé (ngày thường, 2D)
 
@@ -239,7 +239,7 @@ Mỗi đơn áp tối đa một mã.
 5. Đồng hồ "Giữ ghế còn mm:ss" đếm ngược. Hết giờ thì ghế được trả, app tải lại sơ đồ và báo khách chọn lại.
 6. Bấm Tiếp tục để sang Thanh toán. Khách thêm combo (Solo, Couple, Gia đình…), nhập mã giảm giá, chọn QR hoặc thẻ. Mỗi thay đổi gửi lên API để lấy báo giá mới.
 7. Bấm xác nhận Demo Payment. API kiểm tra lại lượt giữ, giá, tồn kho bắp nước và mã giảm giá trong một transaction rồi phát hành vé.
-8. Biên nhận hiện mã nhận vé (BookingCode) và QR. Tại rạp, nhân viên quét QR ở quầy BOX để in vé, ở quầy CON để giao bắp nước. Biên nhận mở lại được từ mục Vé của tôi.
+8. Biên nhận hiện mã nhận vé (BookingCode) và QR. Tại rạp, nhân viên quét QR ở quầy BOX để in vé, ở quầy CON để giao bắp nước. Mở lại biên nhận trong mục Lịch sử giao dịch.
 
 Đăng xuất trả lại mọi ghế khách đang giữ. Nếu phiên đăng nhập hết hạn khi khách đang ở trang chọn ghế hoặc thanh toán, app quay về trang chủ.
 
@@ -270,6 +270,7 @@ Tất cả nằm dưới `/khach/api/app`. Lệnh POST cần header `RequestVeri
 | POST | `/phien/quen-mat-khau/otp` | Gửi OTP 6 số tới SĐT |
 | POST | `/phien/quen-mat-khau` | Đặt mật khẩu mới bằng OTP |
 | POST | `/phien/doi-mat-khau` | Đổi mật khẩu |
+| GET | `/phien/ho-so` | Xem thông tin cá nhân của thành viên đang đăng nhập |
 | POST | `/phien/dang-xuat` | Đăng xuất, trả ghế đang giữ |
 | GET | `/phim?status=&q=` | Danh sách phim đang chiếu / sắp chiếu, có tìm kiếm |
 | GET | `/phim/{id}?date=` | Chi tiết phim, đánh giá, suất chiếu theo ngày |
@@ -283,6 +284,8 @@ Tất cả nằm dưới `/khach/api/app`. Lệnh POST cần header `RequestVeri
 | POST | `/thanh-toan/xac-nhan` | Xác nhận Demo Payment, phát hành vé |
 | GET | `/ve` | Danh sách đơn của khách |
 | GET | `/ve/{orderId}?showtimeId=` | Mở lại biên nhận (chỉ chủ đơn) |
+| GET | `/giao-dich` | Hồ sơ thành viên và lịch sử giao dịch mà phiên hiện tại có quyền xem |
+| GET | `/giao-dich/{orderId}` | Chi tiết đơn, vé, hóa đơn và thanh toán |
 
 Trợ lý AI: `GET /khach/api/tro-ly` (lịch sử chat), `POST /khach/api/tro-ly/moi` (cuộc trò chuyện mới), `POST /khach/api/tro-ly/tin-nhan` (gửi tin, trả NDJSON stream). Trailer: `GET /api/movies/{id}/trailer` (MP4).
 
@@ -298,7 +301,7 @@ Lỗi nghiệp vụ trả JSON `{ "message": "..." }`. App hiện nguyên câu n
 | Hai nơi giữ cùng ghế (TC-04) | Mở app khách và app nhân viên (POS-01) cùng suất, cùng bấm một ghế: chỉ một bên giữ được, bên kia thấy "Người khác đang giữ" |
 | Hết hạn giữ | Đặt `CustomerPortal:HoldMinutes=1`, giữ ghế rồi chờ: app báo hết giờ và tải lại sơ đồ |
 | Mã giảm giá | Thử `KM20VE` (giảm đúng 20%, tối đa 60.000), `KMHETHAN` và `VCDADUNG` (hiện lý do từ chối) |
-| Vé + combo | Giữ 2 ghế, thêm Combo Couple, xác nhận. Kiểm tra biên nhận có QR và đơn xuất hiện ở Vé của tôi |
+| Vé + combo | Giữ 2 ghế, thêm Combo Couple, xác nhận. Kiểm tra biên nhận có QR và đơn xuất hiện trong Lịch sử giao dịch |
 | Nhận vé tại quầy | Lấy BookingCode trên biên nhận, ở app nhân viên vào BOX → Lấy vé online, nhập mã để in |
 | Quên mật khẩu | Khung tài khoản → Quên mật khẩu, nhập SĐT của TV0002. Ở chế độ Dev mã OTP được điền sẵn |
 | Trợ lý đặt vé | Hỏi "Đặt 2 vé Adult phim Biệt Đội Ngân Hà suất tối nay", lập đơn nháp, bấm link mở trang thanh toán |
