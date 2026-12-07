@@ -59,6 +59,8 @@ public class CustomerAppApiTests
         builder.Services.Configure<PosRules>(_ => { });
         builder.Services.AddScoped<SeatHoldService>().AddScoped<PricingService>().AddScoped<ProductService>().AddScoped<ReviewService>()
             .AddScoped<MemberAccountService>().AddScoped<CheckoutService>().AddScoped<BenefitService>().AddSingleton<ReviewModerationQueue>();
+        // CustomerAppController dùng bộ nhớ đệm danh sách phim và kiểm tra file trailer
+        builder.Services.AddMemoryCache().AddSingleton(new TrailerStorage(Path.Combine(Path.GetTempPath(), "cinemapos-test-trailers")));
         builder.Services.AddHttpClient<LlmGateway>();
         await using var app = builder.Build();
         int showId, movieId;

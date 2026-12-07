@@ -13,7 +13,7 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer local:SmoothScroll.Enabled="True" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24,22,24,48" MaxWidth="1200">
             <Button Style="{StaticResource WebLink}" Content="← Lịch chiếu" Margin="0,0,0,12"
                     Command="{Binding DataContext.BackCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>

@@ -46,7 +46,7 @@
                 </DockPanel>
             </Border>
 
-            <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Padding="12">
+            <ScrollViewer local:SmoothScroll.Enabled="True" x:Name="Scroller" VerticalScrollBarVisibility="Auto" Padding="12">
                 <StackPanel>
                     <!-- Lời chào + câu gợi ý khi chưa có tin nhắn -->
                     <Border Style="{StaticResource Card}" Background="{StaticResource Soft}" Margin="0,0,0,10">

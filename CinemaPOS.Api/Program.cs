@@ -140,6 +140,10 @@ builder.Services.AddSingleton(sp => new PosterGenerator(
     sp.GetRequiredService<ILogger<PosterGenerator>>()));
 builder.Services.AddHostedService<TrailerSyncJob>();
 
+// Nén JSON và HTML (Brotli/Gzip): dữ liệu phim, lịch chiếu, sơ đồ ghế nhẹ hơn khi app khách gọi qua tunnel/Internet.
+// Không nén video trailer và luồng chat NDJSON (không nằm trong danh sách MIME mặc định).
+builder.Services.AddResponseCompression();
+
 var app = builder.Build();
 
 // Tạo/cập nhật database và nạp dữ liệu mẫu khi API khởi động
@@ -164,6 +168,7 @@ if (app.Environment.IsDevelopment())
 if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 
+app.UseResponseCompression();
 app.UseAuthentication();   // đọc token → biết ai đang gọi
 app.UseAuthorization();    // kiểm tra quyền theo [Authorize]
 

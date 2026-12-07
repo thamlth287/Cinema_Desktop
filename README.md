@@ -1,3 +1,4 @@
+
 # CinemaHub: app khách trên desktop
 
 `CinemaPOS.Customer` là app WPF (.NET 10) để khách tự xem phim, chọn ghế, mua vé và combo bắp nước. App chạy trên máy kiosk đặt tại rạp Bỏng Ngô hoặc trên máy tính Windows của khách. Toàn bộ dữ liệu và nghiệp vụ nằm ở `CinemaPOS.Api`; app chỉ hiển thị và gửi yêu cầu.

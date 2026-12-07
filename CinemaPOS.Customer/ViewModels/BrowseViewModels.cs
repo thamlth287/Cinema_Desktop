@@ -8,15 +8,15 @@ namespace CinemaPOS.Customer.ViewModels;
 
 public sealed record DateChoice(DateOnly Date, string Label)
 {
-    public static List<DateChoice> NextDays(int days = 7)
+    /// <summary>Hôm nay theo giờ Việt Nam.</summary>
+    public static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+
+    public static DateChoice For(DateOnly d)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
-        return Enumerable.Range(0, days).Select(i =>
-        {
-            var d = today.AddDays(i);
-            var dow = d.DayOfWeek == DayOfWeek.Sunday ? "CN" : "T" + ((int)d.DayOfWeek + 1);
-            return new DateChoice(d, i == 0 ? $"Hôm nay {d:dd/MM}" : i == 1 ? $"Ngày mai {d:dd/MM}" : $"{dow} {d:dd/MM}");
-        }).ToList();
+        int offset = d.DayNumber - Today.DayNumber;
+        var dow = d.DayOfWeek == DayOfWeek.Sunday ? "Chủ nhật" : "Thứ " + ((int)d.DayOfWeek + 1);
+        var prefix = offset == 0 ? "hôm nay, " : offset == 1 ? "ngày mai, " : "";
+        return new DateChoice(d, $"Suất chiếu {prefix}{dow} {d:dd/MM/yyyy}");
     }
 }
 
@@ -164,7 +164,12 @@ public sealed partial class MovieViewModel(MainViewModel main, int movieId, Date
     /// <summary>Mở từ nút "Đặt vé": màn hình cuộn tới phần Lịch chiếu sau khi tải xong.</summary>
     public bool FocusSchedule { get; set; } = focusSchedule;
     public ObservableCollection<ShowGroup> CinemaGroups { get; } = [];
-    public List<DateChoice> Dates { get; } = DateChoice.NextDays();
+    /// <summary>Ngày đang mở của lịch DatePicker (giờ Việt Nam).</summary>
+    public DateTime Today { get; } = DateTime.UtcNow.AddHours(7).Date;
+    /// <summary>Ngày khách chọn trong ô ngày; chỉ tải suất chiếu khi bấm "Xem suất chiếu".</summary>
+    [ObservableProperty] private DateTime? pickedDate;
+    /// <summary>Ngày của danh sách suất chiếu đang hiện.</summary>
+    [ObservableProperty] private DateChoice? shownDate;
     public ObservableCollection<AppScreeningDto> Screenings { get; } = [];
     /// <summary>Đánh giá chia trang, mỗi trang 10 đánh giá; thanh phân trang « ‹ 1 2 3 › » bên dưới.</summary>
     public ObservableCollection<ReviewItem> Reviews { get; } = [];
@@ -207,25 +212,18 @@ public sealed partial class MovieViewModel(MainViewModel main, int movieId, Date
     public IReadOnlyList<int> RatingChoices { get; } = [5, 4, 3, 2, 1];
 
     [ObservableProperty] private AppMovieDetailDto? detail;
-    [ObservableProperty] private DateChoice? selectedDate;
     [ObservableProperty] private bool noScreenings;
     [ObservableProperty] private int newRating = 5;
     [ObservableProperty] private string newContent = "";
-    private bool loading;
 
     public override async Task LoadAsync()
     {
-        loading = true;
-        try
-        {
-            var day = SelectedDate?.Date ?? date ?? Dates[0].Date;
-            Detail = await Api.MovieAsync(movieId, day);
-            SelectedDate = Dates.FirstOrDefault(d => d.Date == Detail.Date) ?? new DateChoice(Detail.Date, $"{Detail.Date:dd/MM}");
-            allReviews = Detail.Reviews.Select(r => new ReviewItem(r)).ToList();
-            ShowReviewPage(1);
-            FillScreenings(Detail.Screenings);
-        }
-        finally { loading = false; }
+        var day = ShownDate?.Date ?? date ?? DateChoice.Today;
+        Detail = await Api.MovieAsync(movieId, day);
+        Show(Detail.Date);
+        allReviews = Detail.Reviews.Select(r => new ReviewItem(r)).ToList();
+        ShowReviewPage(1);
+        FillScreenings(Detail.Screenings);
     }
 
     private void FillScreenings(IEnumerable<AppScreeningDto> list)
@@ -239,10 +237,23 @@ public sealed partial class MovieViewModel(MainViewModel main, int movieId, Date
         NoScreenings = Screenings.Count == 0;
     }
 
-    partial void OnSelectedDateChanged(DateChoice? value)
+    private void Show(DateOnly day)
     {
-        if (loading || value is null) return;
-        _ = Main.RunAsync(async () => FillScreenings((await Api.MovieAsync(movieId, value.Date)).Screenings));
+        ShownDate = DateChoice.For(day);
+        PickedDate = day >= DateChoice.Today ? day.ToDateTime(TimeOnly.MinValue) : null;
+    }
+
+    /// <summary>Nút "Xem suất chiếu": tải suất chiếu của ngày trong ô ngày (không nhận ngày đã qua).</summary>
+    [RelayCommand]
+    private Task ShowScreeningsAsync()
+    {
+        var day = PickedDate is { } picked ? DateOnly.FromDateTime(picked) : DateChoice.Today;
+        if (day < DateChoice.Today) day = DateChoice.Today;
+        return Main.RunAsync(async () =>
+        {
+            FillScreenings((await Api.MovieAsync(movieId, day)).Screenings);
+            Show(day);
+        });
     }
 
     [RelayCommand] private Task PickAsync(AppScreeningDto show) => Main.OpenSeatsAsync(show.Id);
@@ -263,24 +274,31 @@ public sealed partial class MovieViewModel(MainViewModel main, int movieId, Date
 /// <summary>Lịch chiếu theo ngày của tất cả phim.</summary>
 public sealed partial class ScheduleViewModel(MainViewModel main) : PageViewModel(main)
 {
-    public List<DateChoice> Dates { get; } = DateChoice.NextDays();
+    /// <summary>Ngày đang mở của lịch DatePicker (giờ Việt Nam).</summary>
+    public DateTime Today { get; } = DateTime.UtcNow.AddHours(7).Date;
+    /// <summary>Ngày khách chọn trong ô ngày; chỉ tải lịch khi bấm "Xem suất chiếu".</summary>
+    [ObservableProperty] private DateTime? pickedDate;
+    /// <summary>Ngày của lịch chiếu đang hiện.</summary>
+    [ObservableProperty] private DateChoice shownDate = DateChoice.For(DateChoice.Today);
     public ObservableCollection<AppScreeningDto> Shows { get; } = [];
     /// <summary>Suất chiếu gom theo phim: ảnh phim bên trái, các ô giờ chiếu bên phải (giống trang Lịch chiếu web).</summary>
     public ObservableCollection<ShowGroup> Movies { get; } = [];
-    [ObservableProperty] private DateChoice? selectedDate;
     [ObservableProperty] private bool isEmpty;
     private Dictionary<int, string?>? posters;
 
     public override async Task LoadAsync()
     {
-        SelectedDate ??= Dates[0];
+        var day = ShownDate.Date;
+        PickedDate ??= day.ToDateTime(TimeOnly.MinValue);
         var now = DateTime.UtcNow.AddHours(7);
-        var list = await Api.ScheduleAsync(SelectedDate.Date);
+        // Lịch chiếu và ảnh phim tải song song; ảnh phim chỉ cần một lần gọi (status=all) và được giữ cho các lần đổi ngày sau.
+        var scheduleTask = Api.ScheduleAsync(day);
         if (posters is null)
         {
-            posters = [];
-            foreach (var m in (await Api.MoviesAsync("now", null)).Concat(await Api.MoviesAsync("upcoming", null))) posters.TryAdd(m.Id, m.Poster);
+            var movies = await Api.MoviesAsync("all", null);
+            posters = movies.GroupBy(m => m.Id).ToDictionary(g => g.Key, g => g.First().Poster);
         }
+        var list = await scheduleTask;
         Shows.Clear();
         foreach (var s in list.Where(s => s.StartLocal > now)) Shows.Add(s);
         Movies.Clear();
@@ -293,13 +311,19 @@ public sealed partial class ScheduleViewModel(MainViewModel main) : PageViewMode
         IsEmpty = Shows.Count == 0;
     }
 
-    partial void OnSelectedDateChanged(DateChoice? oldValue, DateChoice? newValue)
+    /// <summary>Nút "Xem suất chiếu": tải lịch của ngày trong ô ngày (không nhận ngày đã qua).</summary>
+    [RelayCommand]
+    private Task ShowAsync()
     {
-        if (oldValue is not null && newValue is not null) _ = Main.RunAsync(LoadAsync);
+        var day = PickedDate is { } picked ? DateOnly.FromDateTime(picked) : DateChoice.Today;
+        if (day < DateChoice.Today) day = DateChoice.Today;
+        ShownDate = DateChoice.For(day);
+        PickedDate = day.ToDateTime(TimeOnly.MinValue);
+        return Main.RunAsync(LoadAsync);
     }
 
     [RelayCommand] private Task PickAsync(AppScreeningDto show) => Main.OpenSeatsAsync(show.Id);
-    [RelayCommand] private Task MovieAsync(ShowGroup group) => Main.OpenMovieAsync(group.MovieId, SelectedDate?.Date);
+    [RelayCommand] private Task MovieAsync(ShowGroup group) => Main.OpenMovieAsync(group.MovieId, ShownDate.Date);
 }
 
 /// <summary>Vé của tôi: đơn trong phiên này; thành viên thấy toàn bộ đơn đã mua.</summary>

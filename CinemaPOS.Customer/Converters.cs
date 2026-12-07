@@ -179,6 +179,88 @@ public sealed class ComboArtConverter : IValueConverter
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
 }
 
+/// <summary>Khóa các ngày đã qua (theo giờ Việt Nam) trên lịch DatePicker: khách chỉ chọn được hôm nay trở đi.</summary>
+public static class DatePickerPast
+{
+    public static readonly DependencyProperty BlockProperty = DependencyProperty.RegisterAttached("Block", typeof(bool), typeof(DatePickerPast),
+        new PropertyMetadata(false, (d, e) =>
+        {
+            if (d is DatePicker picker && e.NewValue is true)
+                picker.BlackoutDates.Add(new CalendarDateRange(DateTime.MinValue, DateTime.UtcNow.AddHours(7).Date.AddDays(-1)));
+        }));
+    public static bool GetBlock(DependencyObject d) => (bool)d.GetValue(BlockProperty);
+    public static void SetBlock(DependencyObject d, bool value) => d.SetValue(BlockProperty, value);
+}
+
+/// <summary>
+/// Cuộn mượt bằng con lăn chuột cho ScrollViewer của trang: mỗi nấc chuột trượt dần tới vị trí mới
+/// thay vì nhảy 48 px một lần. Bỏ qua khi giữ Shift/Ctrl (cuộn ngang kệ phim) và khi con trỏ nằm trong
+/// một vùng cuộn dọc khác (ô nhập nhiều dòng, danh sách thả xuống, lịch của DatePicker).
+/// </summary>
+public static class SmoothScroll
+{
+    public static readonly DependencyProperty EnabledProperty = DependencyProperty.RegisterAttached("Enabled", typeof(bool), typeof(SmoothScroll),
+        new PropertyMetadata(false, (d, e) =>
+        {
+            if (d is not ScrollViewer viewer) return;
+            if (e.NewValue is true) viewer.PreviewMouseWheel += OnWheel;
+            else viewer.PreviewMouseWheel -= OnWheel;
+        }));
+    public static bool GetEnabled(DependencyObject d) => (bool)d.GetValue(EnabledProperty);
+    public static void SetEnabled(DependencyObject d, bool value) => d.SetValue(EnabledProperty, value);
+
+    /// <summary>Quãng cuộn cho một nấc chuột (Delta = 120), đơn vị điểm ảnh trước khi thu nhỏ giao diện.</summary>
+    private const double PixelsPerNotch = 110;
+
+    private sealed class State
+    {
+        public double Target;
+        public EventHandler? Tick;
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ScrollViewer, State> States = new();
+
+    private static void OnWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+    {
+        if (e.Handled || sender is not ScrollViewer viewer || System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.None) return;
+        if (!ReachesViewer(e.OriginalSource as DependencyObject, viewer) || viewer.ScrollableHeight <= 0) return;
+
+        var state = States.GetOrCreateValue(viewer);
+        if (state.Tick is null) state.Target = viewer.VerticalOffset;
+        state.Target = Math.Clamp(state.Target - e.Delta / 120.0 * PixelsPerNotch, 0, viewer.ScrollableHeight);
+        e.Handled = true;
+        if (state.Tick is not null) return;
+        state.Tick = (_, _) => Step(viewer, state);
+        CompositionTarget.Rendering += state.Tick;
+    }
+
+    private static void Step(ScrollViewer viewer, State state)
+    {
+        double target = Math.Min(state.Target, viewer.ScrollableHeight);
+        double diff = target - viewer.VerticalOffset;
+        if (Math.Abs(diff) < 0.6 || !viewer.IsLoaded)
+        {
+            if (viewer.IsLoaded) viewer.ScrollToVerticalOffset(target);
+            CompositionTarget.Rendering -= state.Tick;
+            state.Tick = null;
+            return;
+        }
+        viewer.ScrollToVerticalOffset(viewer.VerticalOffset + diff * 0.22);
+    }
+
+    /// <summary>Đi từ phần tử dưới con trỏ lên tới viewer; gặp vùng cuộn dọc khác trước thì để vùng đó tự xử lý.</summary>
+    private static bool ReachesViewer(DependencyObject? node, ScrollViewer viewer)
+    {
+        while (node is not null)
+        {
+            if (ReferenceEquals(node, viewer)) return true;
+            if (node is ScrollViewer inner && inner.ScrollableHeight > 0) return false;
+            node = node is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node);
+        }
+        return false;   // phần tử nằm trong cửa sổ bật lên (popup), không thuộc trang này
+    }
+}
+
 /// <summary>
 /// Cuộn chuột trong một kệ phim cuộn ngang: chuyển lên ScrollViewer cha để trang vẫn cuộn dọc bình thường
 /// (giữ Shift để cuộn ngang kệ phim).

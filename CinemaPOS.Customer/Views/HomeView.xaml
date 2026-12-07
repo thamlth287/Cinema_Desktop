@@ -104,7 +104,7 @@
         </Style>
     </UserControl.Resources>
 
-    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto">
+    <ScrollViewer local:SmoothScroll.Enabled="True" x:Name="Scroller" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24,22,24,40" MaxWidth="1600">
 
             <!-- ========== Carousel "Phim hot" ========== -->

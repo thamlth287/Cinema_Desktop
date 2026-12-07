@@ -10,6 +10,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        FitToScreen();
         // F11: bật/tắt toàn màn hình (chế độ kiosk tại rạp)
         InputBindings.Add(new KeyBinding(new RelayKey(() => SetFullScreen(WindowStyle != WindowStyle.None)), Key.F11, ModifierKeys.None));
         // Esc: đóng lớp phủ đang mở (trailer, tài khoản, xác nhận)
@@ -17,6 +18,27 @@ public partial class MainWindow : Window
     }
 
     private ViewModels.MainViewModel? Main => DataContext as ViewModels.MainViewModel;
+
+    // Giao diện thiết kế cho cửa sổ 1360×860 ở tỉ lệ 0.88.
+    private const double DesignWidth = 1360, DesignHeight = 860, DesignScale = 0.88;
+
+    /// <summary>
+    /// Mở cửa sổ vừa vùng làm việc của màn hình (không tính thanh tác vụ): rộng tối đa 92%, không vượt 1600×1000.
+    /// Màn hình nhỏ (laptop 1366×768, hoặc đặt tỉ lệ hiển thị 125–150%) thì thu nhỏ giao diện theo cùng tỉ lệ
+    /// để không bị cắt nội dung; dưới 1100 px thì mở toàn cửa sổ.
+    /// </summary>
+    private void FitToScreen()
+    {
+        var area = SystemParameters.WorkArea;
+        double width = Math.Min(area.Width * 0.92, 1600), height = Math.Min(area.Height * 0.92, 1000);
+        MinWidth = Math.Min(MinWidth, area.Width);
+        MinHeight = Math.Min(MinHeight, area.Height);
+        Width = Math.Max(width, MinWidth);
+        Height = Math.Max(height, MinHeight);
+        double scale = DesignScale * Math.Min(1, Math.Min(Width / DesignWidth, Height / DesignHeight));
+        UiScale.ScaleX = UiScale.ScaleY = Math.Max(0.66, scale);
+        if (area.Width < 1100 || area.Height < 650) WindowState = WindowState.Maximized;
+    }
 
     // Bấm vào vùng tối bên ngoài khung nội dung thì đóng lớp phủ
     private void Overlay_MouseDown(object sender, MouseButtonEventArgs e)

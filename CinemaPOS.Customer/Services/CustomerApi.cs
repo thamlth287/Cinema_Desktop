@@ -29,7 +29,9 @@ public sealed class CustomerApi
 
     public CustomerApi(string baseUrl)
     {
-        var handler = new HttpClientHandler { CookieContainer = new CookieContainer(), UseCookies = true, AllowAutoRedirect = false };
+        // AutomaticDecompression: API nén JSON (Brotli/Gzip), nhận về nhỏ hơn nhiều khi đi qua tunnel
+        var handler = new HttpClientHandler { CookieContainer = new CookieContainer(), UseCookies = true, AllowAutoRedirect = false,
+            AutomaticDecompression = DecompressionMethods.All };
         http = new HttpClient(handler) { BaseAddress = new Uri(baseUrl.EndsWith('/') ? baseUrl : baseUrl + "/"), Timeout = TimeSpan.FromSeconds(60) };
     }
 
@@ -81,8 +83,18 @@ public sealed class CustomerApi
 
     // ===== Phim, lịch chiếu =====
 
-    public Task<List<AppMovieDto>> MoviesAsync(string status, string? query) =>
-        GetAsync<List<AppMovieDto>>($"khach/api/app/phim?status={status}" + (string.IsNullOrWhiteSpace(query) ? "" : "&q=" + Uri.EscapeDataString(query)));
+    /// <summary>Danh sách phim vừa tải được dùng lại trong 30 giây: quay lại trang chủ hay mở Lịch chiếu không phải chờ máy chủ.</summary>
+    private readonly Dictionary<string, (DateTime At, List<AppMovieDto> Movies)> movieCache = [];
+    private static readonly TimeSpan MovieCacheTime = TimeSpan.FromSeconds(30);
+
+    public async Task<List<AppMovieDto>> MoviesAsync(string status, string? query)
+    {
+        var path = $"khach/api/app/phim?status={status}" + (string.IsNullOrWhiteSpace(query) ? "" : "&q=" + Uri.EscapeDataString(query));
+        if (movieCache.TryGetValue(path, out var hit) && DateTime.UtcNow - hit.At < MovieCacheTime) return hit.Movies;
+        var movies = await GetAsync<List<AppMovieDto>>(path);
+        movieCache[path] = (DateTime.UtcNow, movies);
+        return movies;
+    }
 
     public Task<AppMovieDetailDto> MovieAsync(int id, DateOnly? date) =>
         GetAsync<AppMovieDetailDto>($"khach/api/app/phim/{id}" + (date is { } d ? $"?date={d:yyyy-MM-dd}" : ""));

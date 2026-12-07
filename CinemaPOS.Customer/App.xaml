@@ -220,6 +220,17 @@
 
         <DropShadowEffect x:Key="CardShadow" Color="#2A5082" Direction="270" ShadowDepth="5" BlurRadius="20" Opacity="0.12"/>
         <DropShadowEffect x:Key="PanelShadow" Color="#264670" Direction="270" ShadowDepth="6" BlurRadius="24" Opacity="0.11"/>
+        <!-- Viền thay bóng đổ cho thẻ và khối nội dung trong vùng cuộn -->
+        <LinearGradientBrush x:Key="CardEdgeBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#CCFFFFFF" Offset="0"/>
+            <GradientStop Color="#CCFFFFFF" Offset="0.8"/>
+            <GradientStop Color="#4D2A5082" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="PanelEdgeBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#EBFFFFFF" Offset="0"/>
+            <GradientStop Color="#EBFFFFFF" Offset="0.85"/>
+            <GradientStop Color="#40264670" Offset="1"/>
+        </LinearGradientBrush>
 
         <!-- Nút trong khung menu kính -->
         <Style x:Key="GlassNavButton" TargetType="Button">
@@ -316,6 +327,70 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- Ô chọn ngày giống Cổng khách web: nền trắng bo góc, ngày dd/MM/yyyy, biểu tượng lịch bên phải -->
+        <Style x:Key="WebDateText" TargetType="DatePickerTextBox">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DatePickerTextBox">
+                        <Grid>
+                            <ContentControl x:Name="PART_Watermark" Visibility="Collapsed" IsHitTestVisible="False"/>
+                            <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Focusable="False"
+                                          HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="WebDatePicker" TargetType="DatePicker">
+            <Setter Property="FontSize" Value="17"/>
+            <Setter Property="Foreground" Value="#2B3A4A"/>
+            <Setter Property="Width" Value="260"/>
+            <Setter Property="Height" Value="50"/>
+            <Setter Property="SelectedDateFormat" Value="Short"/>
+            <Setter Property="IsTodayHighlighted" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DatePicker">
+                        <Border x:Name="Box" Background="White" BorderBrush="#D3DEEA" BorderThickness="1" CornerRadius="12" Padding="16,0,8,0">
+                            <Grid x:Name="PART_Root">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <DatePickerTextBox x:Name="PART_TextBox" Style="{StaticResource WebDateText}" VerticalAlignment="Center"
+                                                   Foreground="{TemplateBinding Foreground}" FontSize="{TemplateBinding FontSize}"/>
+                                <Button x:Name="PART_Button" Grid.Column="1" Focusable="False" Cursor="Hand" ToolTip="Mở lịch">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Bg" Width="38" Height="38" CornerRadius="8" Background="Transparent">
+                                                <TextBlock Text="&#xE787;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="19"
+                                                           Foreground="#1F2A36" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Bg" Property="Background" Value="#EEF3F9"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                                <Popup x:Name="PART_Popup" Placement="Bottom" PlacementTarget="{Binding ElementName=Box}" StaysOpen="False"
+                                       AllowsTransparency="True"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="#7FA7CF"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="#A9C1DA"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="WebPrimary" TargetType="Button">
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Background" Value="{StaticResource WebBlue}"/>
@@ -405,7 +480,10 @@
             <Setter Property="BorderBrush" Value="#CCFFFFFF"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="16"/>
-            <Setter Property="Effect" Value="{StaticResource CardShadow}"/>
+            <!-- Không dùng DropShadowEffect: hiệu ứng mờ phải vẽ lại mỗi khung hình khi cuộn, làm trang bị giật.
+                 Viền dưới đậm hơn thay cho bóng đổ. -->
+            <Setter Property="BorderThickness" Value="1,1,1,2"/>
+            <Setter Property="BorderBrush" Value="{StaticResource CardEdgeBrush}"/>
         </Style>
         <!-- Khối nội dung (panel) của các trang con -->
         <Style x:Key="GlassPanel" TargetType="Border">
@@ -414,7 +492,8 @@
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="20"/>
             <Setter Property="Padding" Value="22,18"/>
-            <Setter Property="Effect" Value="{StaticResource PanelShadow}"/>
+            <Setter Property="BorderThickness" Value="1,1,1,2"/>
+            <Setter Property="BorderBrush" Value="{StaticResource PanelEdgeBrush}"/>
         </Style>
         <Style x:Key="WebH1" TargetType="TextBlock">
             <Setter Property="FontSize" Value="34"/>

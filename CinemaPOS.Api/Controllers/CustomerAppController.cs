@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace CinemaPOS.Api.Controllers;
 
@@ -22,8 +23,19 @@ namespace CinemaPOS.Api.Controllers;
 [ApiController, Route("khach/api/app")]
 [EnableRateLimiting("CustomerApp")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforgery, IWebHostEnvironment env) : ControllerBase
+public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforgery, IWebHostEnvironment env,
+    TrailerStorage trailers, IMemoryCache cache) : ControllerBase
 {
+    /// <summary>Danh sách phim giữ trong bộ nhớ 30 giây: trang chủ, tìm kiếm và trang Lịch chiếu dùng chung, không truy vấn lại mỗi lần.</summary>
+    private const string MoviesCacheKey = "customer-app:movies";
+    private static readonly TimeSpan MoviesCacheTime = TimeSpan.FromSeconds(30);
+
+    private sealed record MovieRow(AppMovieDto Movie, bool HasShowToday);
+
+    /// <summary>Chỉ báo có trailer khi file MP4 đã nằm trong thư mục trailer (đồng bộ xong), để app không hiện nút phát cho file chưa có.</summary>
+    private bool TrailerReady(string? name) => name is { Length: > 0 } && name == Path.GetFileName(name)
+        && System.IO.File.Exists(Path.Combine(trailers.DirectoryPath, name));
+
     /// <summary>Tạo PageModel của Cổng khách với đúng HttpContext của yêu cầu hiện tại (cookie, DI, phản hồi).</summary>
     private T Page<T>() where T : PageModel
     {
@@ -111,6 +123,30 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
     [HttpGet("phim")]
     public async Task<List<AppMovieDto>> Movies(string? status, string? q, CancellationToken ct)
     {
+        var rows = await cache.GetOrCreateAsync(MoviesCacheKey, async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = MoviesCacheTime;
+            return await LoadMoviesAsync(ct);
+        }) ?? [];
+        IEnumerable<MovieRow> list = status switch
+        {
+            "upcoming" => rows.Where(r => !r.HasShowToday),
+            "all" => rows,
+            _ => rows.Where(r => r.Movie.NextShowLocal != null),
+        };
+        if (!string.IsNullOrWhiteSpace(q)) list = ChatText.Best(list, q, r => r.Movie.Title);
+        else list = status == "upcoming"
+            ? list.OrderBy(r => r.Movie.NextShowLocal ?? DateTime.MaxValue).ThenBy(r => r.Movie.Title)
+            : list.OrderBy(r => r.Movie.NextShowLocal).ThenBy(r => r.Movie.Title);
+        return list.Select(r => r.Movie).ToList();
+    }
+
+    /// <summary>
+    /// Một truy vấn cho cả danh sách: suất gần nhất, có suất hôm nay, điểm trung bình và số đánh giá đều tính trong SQL
+    /// (trước đây kéo toàn bộ điểm đánh giá của mọi phim về rồi mới tính trung bình).
+    /// </summary>
+    private async Task<List<MovieRow>> LoadMoviesAsync(CancellationToken ct)
+    {
         var now = DateTime.UtcNow;
         var todayEnd = DateOnly.FromDateTime(Local(now)).AddDays(1).ToDateTime(TimeOnly.MinValue) - SeedData.VnOffset;
         var rows = await db.Movies.AsNoTracking().Select(m => new
@@ -118,19 +154,12 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
             m.Id, m.Title, m.Genre, m.AgeRating, m.DurationMinutes, m.Format, m.Description, m.TrailerFileName,
             Next = db.Showtimes.Where(s => s.MovieId == m.Id && s.StartAt > now && !s.Room.Cinema.IsDemo).Min(s => (DateTime?)s.StartAt),
             Today = db.Showtimes.Any(s => s.MovieId == m.Id && s.StartAt > now && s.StartAt < todayEnd && !s.Room.Cinema.IsDemo),
-            Ratings = db.MovieReviews.Where(r => r.MovieId == m.Id && r.Status == "Approved" && !r.IsToxic).Select(r => r.Rating).ToList(),
+            Rating = db.MovieReviews.Where(r => r.MovieId == m.Id && r.Status == "Approved" && !r.IsToxic).Average(r => (double?)r.Rating),
+            RatingCount = db.MovieReviews.Count(r => r.MovieId == m.Id && r.Status == "Approved" && !r.IsToxic),
         }).ToListAsync(ct);
-        var list = status switch
-        {
-            "upcoming" => rows.Where(r => !r.Today),
-            "all" => rows,
-            _ => rows.Where(r => r.Next != null),
-        };
-        if (!string.IsNullOrWhiteSpace(q)) list = ChatText.Best(list, q, r => r.Title);
-        else list = status == "upcoming" ? list.OrderBy(r => r.Next ?? DateTime.MaxValue).ThenBy(r => r.Title) : list.OrderBy(r => r.Next).ThenBy(r => r.Title);
-        return list.Select(r => new AppMovieDto(r.Id, r.Title, r.Genre, r.AgeRating, r.DurationMinutes, r.Format, r.Description,
-            Poster(r.TrailerFileName), r.TrailerFileName != null, r.Next is { } n ? Local(n) : null,
-            r.Ratings.Count > 0 ? Math.Round(r.Ratings.Average(), 1) : null, r.Ratings.Count)).ToList();
+        return rows.Select(r => new MovieRow(new AppMovieDto(r.Id, r.Title, r.Genre, r.AgeRating, r.DurationMinutes, r.Format, r.Description,
+            Poster(r.TrailerFileName), TrailerReady(r.TrailerFileName), r.Next is { } n ? Local(n) : null,
+            r.Rating is { } avg ? Math.Round(avg, 1) : null, r.RatingCount), r.Today)).ToList();
     }
 
     /// <summary>Chi tiết phim, tóm tắt AI, đánh giá công khai (spoiler có cờ), suất chiếu theo ngày; dùng CustomerPortalModel.</summary>
@@ -141,11 +170,16 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
         var result = await page.OnGetAsync(id, date);
         if (result is not PageResult || page.Movie is not { } m) return result is BadRequestResult ? BadRequest() : NotFound();
         var ratings = page.PublicReviews.Where(r => !r.IsToxic).Select(r => r.Rating).ToList();
-        var next = await db.Showtimes.Where(s => s.MovieId == id && s.StartAt > DateTime.UtcNow && !s.Room.Cinema.IsDemo)
-            .MinAsync(s => (DateTime?)s.StartAt, HttpContext.RequestAborted);
-        var trailer = await db.Movies.Where(x => x.Id == id).Select(x => x.TrailerFileName).SingleAsync(HttpContext.RequestAborted);
-        var movie = new AppMovieDto(m.Id, m.Title, m.Genre, m.AgeRating, m.DurationMinutes, m.Format, m.Description, Poster(trailer),
-            m.HasTrailer, next is { } n ? Local(n) : null, ratings.Count > 0 ? Math.Round(ratings.Average(), 1) : null, ratings.Count);
+        var now = DateTime.UtcNow;
+        // Gộp hai truy vấn (suất gần nhất, tên file trailer) thành một lượt gọi database
+        var extra = await db.Movies.Where(x => x.Id == id).Select(x => new
+        {
+            x.TrailerFileName,
+            Next = db.Showtimes.Where(s => s.MovieId == id && s.StartAt > now && !s.Room.Cinema.IsDemo).Min(s => (DateTime?)s.StartAt),
+        }).SingleAsync(HttpContext.RequestAborted);
+        var movie = new AppMovieDto(m.Id, m.Title, m.Genre, m.AgeRating, m.DurationMinutes, m.Format, m.Description, Poster(extra.TrailerFileName),
+            TrailerReady(extra.TrailerFileName), extra.Next is { } n ? Local(n) : null,
+            ratings.Count > 0 ? Math.Round(ratings.Average(), 1) : null, ratings.Count);
         return Ok(new AppMovieDetailDto(movie, page.Summary?.Overall, [.. page.Summary?.Pros ?? []], [.. page.Summary?.Cons ?? []],
             page.PublicReviews.Where(r => !r.IsToxic).Select(r => new AppReviewDto(r.Id, r.Rating, r.Content, r.IsSpoiler, Local(r.CreatedAtUtc))).ToList(),
             page.CanReview, page.SelectedDate,

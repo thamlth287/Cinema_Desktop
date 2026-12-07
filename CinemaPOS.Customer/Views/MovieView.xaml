@@ -40,7 +40,7 @@
             </Setter>
         </Style>
     </UserControl.Resources>
-    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto">
+    <ScrollViewer local:SmoothScroll.Enabled="True" x:Name="Scroller" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24,22,24,48" MaxWidth="960">
             <Button Style="{StaticResource WebLink}" Content="← Tất cả phim" Margin="0,0,0,12"
                     Command="{Binding DataContext.HomeCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
@@ -52,7 +52,7 @@
                         <Image Source="{Binding Poster, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill" VerticalAlignment="Center"/>
                         <Rectangle Fill="#66101D2C"/>
                         <Button Command="{Binding DataContext.TrailerCommand, ElementName=Root}" Cursor="Hand" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                Visibility="{Binding HasTrailer, Converter={StaticResource BoolToVis}}" ToolTip="Xem trailer">
+                                Visibility="{Binding HasTrailer, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" ToolTip="Xem trailer">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
                                     <StackPanel>
@@ -69,8 +69,9 @@
                                 </ControlTemplate>
                             </Button.Template>
                         </Button>
+                        <!-- Chưa tải xong chi tiết phim thì không hiện gì; nút phát chỉ hiện khi máy chủ đã có file trailer -->
                         <TextBlock Text="Trailer đang được cập nhật." Foreground="#E5EEF4" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   Visibility="{Binding HasTrailer, Converter={StaticResource InverseBoolToVis}}"/>
+                                   Visibility="{Binding HasTrailer, Converter={StaticResource InverseBoolToVis}, FallbackValue=Collapsed}"/>
                     </Grid>
                 </Border>
 
@@ -98,13 +99,20 @@
 
             <!-- ========== Lịch chiếu ========== -->
             <TextBlock x:Name="ScheduleAnchor" Text="Lịch chiếu" Style="{StaticResource WebH2}" Margin="0,38,0,12"/>
-            <Border Background="#B8FFFFFF" BorderBrush="#B0FFFFFF" BorderThickness="1" CornerRadius="16" Padding="16,14,16,6">
+            <Border Background="#B8FFFFFF" BorderBrush="#B0FFFFFF" BorderThickness="1" CornerRadius="16" Padding="24,20,24,22">
+                <!-- Chọn ngày giống Cổng khách web: ô ngày dd/MM/yyyy (bấm biểu tượng để mở lịch) + nút Xem suất chiếu -->
                 <StackPanel>
-                    <TextBlock Text="Ngày chiếu" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,8"/>
-                    <ListBox Style="{StaticResource DateChipList}" ItemsSource="{Binding Dates}" SelectedItem="{Binding SelectedDate}" DisplayMemberPath="Label"/>
+                    <TextBlock Text="Ngày chiếu" FontWeight="Bold" FontSize="18" Foreground="{StaticResource WebHeading}" Margin="0,0,0,12"/>
+                    <StackPanel Orientation="Horizontal">
+                        <DatePicker Style="{StaticResource WebDatePicker}" Language="vi-VN" local:DatePickerPast.Block="True"
+                                    SelectedDate="{Binding PickedDate, Mode=TwoWay}" DisplayDate="{Binding Today, Mode=OneTime}"/>
+                        <Button Style="{StaticResource WebPrimary}" Content="Xem suất chiếu" Margin="16,0,0,0" MinHeight="50" Padding="24,0"
+                                FontSize="16.5" Command="{Binding ShowScreeningsCommand}"/>
+                    </StackPanel>
                 </StackPanel>
             </Border>
-            <TextBlock Text="Giờ Việt Nam (UTC+7) · Số ghế trống tại thời điểm tải trang." Style="{StaticResource WebMutedText}" Margin="0,12,0,12"/>
+            <TextBlock Text="{Binding ShownDate.Label}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource WebHeading}" Margin="0,18,0,2"/>
+            <TextBlock Text="Giờ Việt Nam (UTC+7) · Số ghế trống tại thời điểm tải trang." Style="{StaticResource WebMutedText}" Margin="0,0,0,12"/>
             <Border Style="{StaticResource GlassPanel}" Visibility="{Binding NoScreenings, Converter={StaticResource BoolToVis}}">
                 <TextBlock Text="Chưa có suất chiếu còn bán vào ngày này. Hãy chọn ngày khác."/>
             </Border>
