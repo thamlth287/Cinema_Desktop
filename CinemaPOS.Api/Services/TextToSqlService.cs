@@ -95,7 +95,7 @@ public class TextToSqlService(AppDbContext db, LlmGateway llm, IConfiguration co
 
     public async Task<AnalystResult> ReadAsync(AnalystPlan plan, bool regional, int scope, int? cinema, CancellationToken ct)
     {
-        var query = AnalystSql.CompileQuery(plan.Sql!, regional);
+        var query = AnalystSql.CompileQuery(plan.Sql!, regional, detectOverflow: true);
         var sql = query.Sql;
         var from = plan.From;
         var until = plan.Until;
@@ -138,6 +138,9 @@ public class TextToSqlService(AppDbContext db, LlmGateway llm, IConfiguration co
         var bars = new List<AnalystBar>();
         while (await reader.ReadAsync(deadline.Token))
         {
+            if (rows.Count == 200)
+                return new("Chỉ hiển thị 200 dòng đầu. Còn dữ liệu khác, hãy thu hẹp khoảng ngày hoặc chọn một rạp.", sql,
+                    columns, rows, [], "none", HasMore: true);
             var row = new List<string?>();
             for (int i=0; i<reader.FieldCount; i++)
                 row.Add(reader.GetValue(i) switch { DBNull => null, DateTime d => d.ToString("yyyy-MM-dd HH:mm"), var v => Convert.ToString(v,CultureInfo.InvariantCulture) });
@@ -188,7 +191,7 @@ public class TextToSqlService(AppDbContext db, LlmGateway llm, IConfiguration co
     /// tổng ngân sách Ai:Analyst:TotalSeconds (mặc định 8 giây); không đủ thời gian thì giữ câu trả lời dựng sẵn.</param>
     public async Task<AnalystResult> ExplainAsync(string question, AnalystResult result, CancellationToken ct, TimeSpan elapsed = default)
     {
-        if (result.Rows.Count == 0 || !llm.IsConfigured || !config.GetValue("Ai:Analyst:Explain", true)) return result;
+        if (result.HasMore || result.Rows.Count == 0 || !llm.IsConfigured || !config.GetValue("Ai:Analyst:Explain", true)) return result;
         var remaining = TimeSpan.FromSeconds(Math.Clamp(config.GetValue("Ai:Analyst:TotalSeconds", 8), 2, 60)) - elapsed;
         var explainLimit = TimeSpan.FromSeconds(Math.Clamp(config.GetValue("Ai:Analyst:ExplainSeconds", 4), 1, 15));
         if (remaining < TimeSpan.FromSeconds(1.5)) return result;

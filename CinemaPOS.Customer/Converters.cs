@@ -107,7 +107,7 @@ public sealed class SeatBrushConverter : IMultiValueConverter
     private static SolidColorBrush B(string hex) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)); b.Freeze(); return b; }
     private static Color C(string hex) => (Color)ColorConverter.ConvertFromString(hex);
 
-    private static readonly Brush Free = B("#C93849"), Sold = B("#252931");
+    private static readonly Brush Free = B("#C93849"), Sold = B("#252931"), Blocked = B("#636B78");
     private static readonly Brush Mine = Freeze(new LinearGradientBrush(C("#A7273C"), C("#201B25"), 50));
     private static readonly Brush Held = Freeze(new LinearGradientBrush(new GradientStopCollection
     {
@@ -123,6 +123,7 @@ public sealed class SeatBrushConverter : IMultiValueConverter
         SeatStatus.Available => Free,
         SeatStatus.HeldByMe => Mine,
         SeatStatus.Held => Held,
+        SeatStatus.Blocked => Blocked,
         _ => Sold,
     };
 
@@ -135,6 +136,7 @@ public sealed class SeatBrushConverter : IMultiValueConverter
                 SeatStatus.Available => FreeBorder,
                 SeatStatus.HeldByMe => MineBorder,
                 SeatStatus.Held => HeldBorder,
+                SeatStatus.Blocked => Blocked,
                 _ => Sold,
             };
         return For(status);

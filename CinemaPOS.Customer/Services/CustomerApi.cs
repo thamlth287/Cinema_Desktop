@@ -27,12 +27,56 @@ public sealed class CustomerApi
     private readonly HttpClient http;
     private string token = "";
 
-    public CustomerApi(string baseUrl)
+    public static Uri? ResolveEndpoint(string configured, string? overrideUrl)
+    {
+        var address = string.IsNullOrWhiteSpace(overrideUrl) ? configured : overrideUrl.Trim();
+        return Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
+            && uri.UserInfo.Length == 0 && uri.Query.Length == 0 && uri.Fragment.Length == 0 ? uri : null;
+    }
+
+    public CustomerApi(string baseUrl, HttpMessageHandler? handler = null, string? recoveryFolder = null)
     {
         // AutomaticDecompression: API nén JSON (Brotli/Gzip), nhận về nhỏ hơn nhiều khi đi qua tunnel
-        var handler = new HttpClientHandler { CookieContainer = new CookieContainer(), UseCookies = true, AllowAutoRedirect = false,
+        pendingFolder = recoveryFolder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "CinemaPOS.Customer", "PendingPayments");
+        handler ??= new HttpClientHandler { CookieContainer = new CookieContainer(), UseCookies = true, AllowAutoRedirect = false,
             AutomaticDecompression = DecompressionMethods.All };
         http = new HttpClient(handler) { BaseAddress = new Uri(baseUrl.EndsWith('/') ? baseUrl : baseUrl + "/"), Timeout = TimeSpan.FromSeconds(60) };
+    }
+
+    private readonly string pendingFolder;
+
+    private string PaymentPath(string id)
+    {
+        if (id.Length != 64 || !id.All(Uri.IsHexDigit)) throw new CustomerApiException("Mã đối chiếu không hợp lệ.");
+        return Path.Combine(pendingFolder, id + ".pending");
+    }
+
+    public bool HasPendingPayments()
+    {
+        try { return Directory.Exists(pendingFolder) && Directory.EnumerateFiles(pendingFolder, "*.pending").Any(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new CustomerApiException("Không đọc được mã đối chiếu. Vui lòng kiểm tra lịch sử giao dịch.");
+        }
+    }
+    public bool HasPendingPayment(string? id) => id != null && File.Exists(PaymentPath(id));
+
+    public void MarkPendingPayment(string? id)
+    {
+        if (id == null) return;
+        Directory.CreateDirectory(pendingFolder);
+        File.WriteAllText(PaymentPath(id), "");
+    }
+
+    public void ClearPendingPayment(string? id)
+    {
+        if (id == null) return;
+        try { File.Delete(PaymentPath(id)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Trace.TraceWarning("Chưa dọn được mã đối chiếu: {0}", ex.GetType().Name);
+        }
     }
 
     public CustomerSessionDto? Session { get; private set; }
@@ -44,23 +88,31 @@ public sealed class CustomerApi
 
     // ===== Phiên =====
 
-    public async Task<CustomerSessionDto> RefreshSessionAsync()
+    public async Task<CustomerSessionDto> RefreshSessionAsync(CancellationToken ct = default)
     {
-        using var response = await http.GetAsync("khach/api/app/phien");
+        using var response = SyncTime(await http.GetAsync("khach/api/app/phien", ct));
         await EnsureOkAsync(response);
-        Session = (await response.Content.ReadFromJsonAsync<CustomerSessionDto>(Json))!;
-        token = Session.Token;
+        var current = await response.Content.ReadFromJsonAsync<CustomerSessionDto>(Json, ct)
+            ?? throw new CustomerApiException("Không đọc được phiên khách.");
+        ct.ThrowIfCancellationRequested();
+        SetSession(current);
+        return current;
+    }
+
+    private void SetSession(CustomerSessionDto current)
+    {
+        Session = current;
+        token = current.Token;
         SessionChanged?.Invoke();
-        return Session;
     }
 
     /// <summary>Bảo đảm có phiên (giữ ghế, thanh toán cần giỏ hàng): chưa có thì mở phiên khách vãng lai.</summary>
-    public async Task EnsureSessionAsync()
+    public async Task EnsureSessionAsync(CancellationToken ct = default)
     {
-        if (Session is not { SignedIn: true }) await RefreshSessionAsync();
+        if (Session is not { SignedIn: true }) await RefreshSessionAsync(ct);
         if (Session is { SignedIn: true }) return;
-        using (var start = await SendRawAsync(HttpMethod.Post, "khach/api/app/phien/khach", new { })) await EnsureOkAsync(start);
-        await RefreshSessionAsync();
+        using (var start = await SendRawAsync(HttpMethod.Post, "khach/api/app/phien/khach", new { }, ct)) await EnsureOkAsync(start);
+        await RefreshSessionAsync(ct);
     }
 
     public Task<ApiResult<AppMessageDto>> LoginAsync(string code, string password) =>
@@ -94,6 +146,7 @@ public sealed class CustomerApi
         var path = $"khach/api/app/phim?status={status}" + (string.IsNullOrWhiteSpace(query) ? "" : "&q=" + Uri.EscapeDataString(query));
         if (movieCache.TryGetValue(path, out var hit) && DateTime.UtcNow - hit.At < MovieCacheTime) return hit.Movies;
         var movies = await GetAsync<List<AppMovieDto>>(path);
+        if (movieCache.Count >= 64) movieCache.Remove(movieCache.MinBy(p => p.Value.At).Key);
         movieCache[path] = (DateTime.UtcNow, movies);
         return movies;
     }
@@ -150,18 +203,26 @@ public sealed class CustomerApi
         return await GetAsync<AppTransactionHistoryDto>("khach/api/app/giao-dich");
     }
 
-    public Task<AppReceiptDto> TransactionAsync(int orderId) => GetAsync<AppReceiptDto>($"khach/api/app/giao-dich/{orderId}");
+    public Task<AppReceiptDto> TransactionAsync(int orderId, CancellationToken ct) => GetAsync<AppReceiptDto>($"khach/api/app/giao-dich/{orderId}", ct);
 
-    public Task<AppReceiptDto> BookingAsync(int orderId, int showtimeId) =>
-        GetAsync<AppReceiptDto>($"khach/api/app/ve/{orderId}?showtimeId={showtimeId}");
+    public Task<AppReceiptDto> BookingAsync(int orderId, int showtimeId, CancellationToken ct) =>
+        GetAsync<AppReceiptDto>($"khach/api/app/ve/{orderId}?showtimeId={showtimeId}", ct);
 
     // ===== Trợ lý AI (dùng lại API của widget web /khach/api/tro-ly) =====
 
-    public async Task<(List<ChatMessageView> Messages, List<ChatActionView> Starters)> ChatHistoryAsync()
+    public async Task<(List<ChatMessageView> Messages, List<ChatActionView> Starters)> ChatHistoryAsync(CancellationToken ct)
     {
-        using var response = await http.GetAsync("khach/api/tro-ly");
+        var previous = Session;
+        using var response = await http.GetAsync("khach/api/tro-ly", ct);
         await EnsureOkAsync(response);
-        var history = (await response.Content.ReadFromJsonAsync<ChatHistory>(Json))!;
+        var history = await response.Content.ReadFromJsonAsync<ChatHistory>(Json, ct)
+            ?? throw new CustomerApiException("Không đọc được lịch sử trò chuyện.");
+        ct.ThrowIfCancellationRequested();
+        if (!history.SignedIn && previous is { SignedIn: true } && ReferenceEquals(previous, Session))
+        {
+            SetSession(new(false, false, null, history.Token ?? ""));
+            if (previous.IsMember) MemberSessionExpired?.Invoke();
+        }
         return (history.Messages ?? [], history.Starters ?? []);
     }
 
@@ -171,33 +232,51 @@ public sealed class CustomerApi
         await EnsureOkAsync(response);
     }
 
+    private sealed record CurrentProgress(ChatProgressView? Progress);
+
+    public async Task<ChatProgressView?> ChatProgressAsync(CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        using var response = await http.GetAsync("khach/api/tro-ly/tien-do", timeout.Token);
+        await EnsureOkAsync(response);
+        return (await response.Content.ReadFromJsonAsync<CurrentProgress>(Json, timeout.Token))?.Progress;
+    }
+
     /// <summary>Gửi tin nhắn và đọc dần từng dòng NDJSON: trạng thái từng bước, cuối cùng là tin nhắn hoàn chỉnh.</summary>
     public async Task<ChatMessageView?> ChatSendAsync(string question, Action<string> status,
         Action<string, List<ChatBlockView>>? cards = null, CancellationToken ct = default)
     {
-        await EnsureSessionAsync();
+        await EnsureSessionAsync(ct);
         for (int attempt = 0; ; attempt++)
         {
+            ct.ThrowIfCancellationRequested();
             using var request = Request(HttpMethod.Post, "khach/api/tro-ly/tin-nhan", new { question });
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-            if (attempt == 0 && await NeedsRetryAsync(response)) continue;
+            if (attempt == 0 && await NeedsRetryAsync(response, ct)) continue;
             if (response.StatusCode == HttpStatusCode.TooManyRequests) throw new CustomerApiException("Bạn đang gửi hơi nhanh. Hãy thử lại sau một phút.");
             await EnsureOkAsync(response);
-            using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(ct));
-            while (await reader.ReadLineAsync(ct) is { } line)
+            using var idle = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            var timeout = TimeSpan.FromSeconds(30);
+            idle.CancelAfter(timeout);
+            using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(idle.Token));
+            while (await reader.ReadLineAsync(idle.Token) is { } line)
             {
                 if (string.IsNullOrWhiteSpace(line)) continue;
-                var item = JsonSerializer.Deserialize<ChatStreamLine>(line, Json);
+                ChatStreamLine? item;
+                try { item = JsonSerializer.Deserialize<ChatStreamLine>(line, Json); }
+                catch (JsonException) { throw new CustomerApiException("Phản hồi của trợ lý bị gián đoạn."); }
+                idle.CancelAfter(timeout);
                 switch (item?.Type)
                 {
                     case "status": status(item.Text ?? "Đang xử lý…"); break;
                     case "step": status("Đang kiểm tra bước tiếp theo…"); break;
                     case "cards" when item.Blocks is { Count: > 0 } blocks: cards?.Invoke(item.Text ?? "", blocks); status("Đang soạn lời tư vấn…"); break;
-                    case "message": return item.Message;
-                    case "error": throw new CustomerApiException(item.Text ?? "Trợ lý chưa trả lời được.");
+                    case "message": ct.ThrowIfCancellationRequested(); return item.Message;
+                    case "error": throw new CustomerApiException(item.Text ?? "Trợ lý chưa trả lời được.", response.StatusCode);
                 }
             }
-            throw new CustomerApiException("Mất kết nối với trợ lý. Bạn thử lại nhé.");
+            throw new CustomerApiException("Mất kết nối với trợ lý.");
         }
     }
 
@@ -211,29 +290,29 @@ public sealed class CustomerApi
         return request;
     }
 
-    private async Task<HttpResponseMessage> SendRawAsync(HttpMethod method, string path, object? body)
+    private async Task<HttpResponseMessage> SendRawAsync(HttpMethod method, string path, object? body, CancellationToken ct = default)
     {
         using var request = Request(method, path, body);
-        return await http.SendAsync(request);
+        return SyncTime(await http.SendAsync(request, ct));
     }
 
     /// <summary>
     /// 400 do antiforgery (token gắn với phiên cũ) → lấy token mới; 401 khi là khách vãng lai → mở phiên mới.
     /// Cả hai chỉ thử lại một lần.
     /// </summary>
-    private async Task<bool> NeedsRetryAsync(HttpResponseMessage response)
+    private async Task<bool> NeedsRetryAsync(HttpResponseMessage response, CancellationToken ct = default)
     {
         if (response.StatusCode == HttpStatusCode.BadRequest && response.Content.Headers.ContentType?.MediaType is "application/problem+json" or null)
         {
-            await RefreshSessionAsync();
+            await RefreshSessionAsync(ct);
             return true;
         }
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             bool wasMember = Session?.IsMember == true;
-            await RefreshSessionAsync();
+            await RefreshSessionAsync(ct);
             if (wasMember) { MemberSessionExpired?.Invoke(); return false; }
-            await EnsureSessionAsync();
+            await EnsureSessionAsync(ct);
             return true;
         }
         return false;
@@ -247,18 +326,36 @@ public sealed class CustomerApi
         return await SendRawAsync(method, path, body);
     }
 
-    private async Task<T> GetAsync<T>(string path)
+    private (DateTime Date, long Tick)? serverTime;
+    public DateOnly Today => DateOnly.FromDateTime(UtcNow.AddHours(7));
+    public DateTime UtcNow => serverTime is { } sample
+        ? sample.Date + System.Diagnostics.Stopwatch.GetElapsedTime(sample.Tick) : DateTime.UtcNow;
+
+    private HttpResponseMessage SyncTime(HttpResponseMessage response)
     {
-        var response = await http.GetAsync(path);
-        if (response.StatusCode == HttpStatusCode.Unauthorized && await NeedsRetryAsync(response))
+        if (response.Headers.Date is { } date)
+            serverTime = (date.UtcDateTime, System.Diagnostics.Stopwatch.GetTimestamp());
+        return response;
+    }
+
+    private async Task<T> GetAsync<T>(string path, CancellationToken ct = default)
+    {
+        HttpResponseMessage response;
+        try { response = await http.GetAsync(path, ct); }
+        catch (HttpRequestException) when (!ct.IsCancellationRequested)
+        {
+            await Task.Delay(500, ct);
+            response = await http.GetAsync(path, ct);
+        }
+        if (response.StatusCode == HttpStatusCode.Unauthorized && await NeedsRetryAsync(response, ct))
         {
             response.Dispose();
-            response = await http.GetAsync(path);
+            response = await http.GetAsync(path, ct);
         }
         using (response)
         {
-            await EnsureOkAsync(response);
-            return (await response.Content.ReadFromJsonAsync<T>(Json))!;
+            await EnsureOkAsync(SyncTime(response));
+            return (await response.Content.ReadFromJsonAsync<T>(Json, ct))!;
         }
     }
 
@@ -299,7 +396,7 @@ public sealed class CustomerApi
         throw new CustomerApiException(message, response.StatusCode);
     }
 
-    private sealed record ChatHistory(bool SignedIn, List<ChatMessageView>? Messages, List<ChatActionView>? Starters);
+    private sealed record ChatHistory(bool SignedIn, string? Token, List<ChatMessageView>? Messages, List<ChatActionView>? Starters);
     private sealed record ChatStreamLine(string? Type, string? Text, ChatMessageView? Message, List<ChatBlockView>? Blocks);
 }
 

@@ -17,7 +17,17 @@ public sealed partial class ChatTurn : ObservableObject
     public ObservableCollection<ChatActionView> Actions { get; } = [];
     [ObservableProperty] private ChatProgressView? progress;
 
-    /// <summary>Thẻ dữ liệu đến trước lời tư vấn: hiển thị ngay, sẽ được thay bằng tin nhắn hoàn chỉnh.</summary>
+    public void DisableActions()
+    {
+        Actions.Clear();
+        for (int i = 0; i < Blocks.Count; i++)
+        {
+            var block = Blocks[i];
+            if (block.Cards.Any(c => c.Actions is { Count: > 0 }))
+                Blocks[i] = block with { Cards = block.Cards.Select(c => c with { Actions = null }).ToList() };
+        }
+    }
+
     public void Preview(string text, List<ChatBlockView> blocks)
     {
         Answer = string.IsNullOrWhiteSpace(text) ? "Kết quả từ hệ thống:" : text;
@@ -43,7 +53,6 @@ public sealed partial class ChatTurn : ObservableObject
 /// </summary>
 public sealed partial class ChatViewModel(MainViewModel main) : ObservableObject
 {
-    private bool loaded;
     public ObservableCollection<ChatTurn> Turns { get; } = [];
     public ObservableCollection<ChatActionView> Starters { get; } = [];
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SendInputCommand))] private string input = "";
@@ -75,12 +84,18 @@ public sealed partial class ChatViewModel(MainViewModel main) : ObservableObject
         }
     }
 
-    public async Task OpenAsync()
+    private static bool IsChatFailure(Exception ex) => ex is CustomerApiException or System.Net.Http.HttpRequestException
+        or System.IO.IOException or System.Text.Json.JsonException or OperationCanceledException;
+
+    public async Task<bool> OpenAsync()
     {
-        if (loaded) return;
+        var sending = IsSending;
+        var ct = main.SessionToken;
         try
         {
-            var (messages, starters) = await main.Api.ChatHistoryAsync();
+            var (messages, starters) = await main.Api.ChatHistoryAsync(ct);
+            if (ct.IsCancellationRequested) return false;
+            if (sending || IsSending) return true;
             Starters.Clear();
             foreach (var s in starters) Starters.Add(s);
             Turns.Clear();
@@ -90,15 +105,35 @@ public sealed partial class ChatViewModel(MainViewModel main) : ObservableObject
                 turn.Fill(m);
                 Turns.Add(turn);
             }
-            foreach (var old in Turns.Take(Turns.Count - 1)) old.Actions.Clear();
-            Progress = messages.LastOrDefault()?.Progress;
-            loaded = true;
+            foreach (var old in Turns.Take(Turns.Count - 1)) old.DisableActions();
+            Progress = null;
+            if (messages.Count > 0)
+            {
+                var live = await main.Api.ChatProgressAsync(ct);
+                if (ct.IsCancellationRequested) return false;
+                Progress = live;
+            }
             Scrolled?.Invoke();
+            return true;
         }
-        catch (Exception ex) when (ex is CustomerApiException or System.Net.Http.HttpRequestException) { main.ShowError(MainViewModel.Describe(ex)); }
+        catch (Exception ex) when (IsChatFailure(ex))
+        {
+            if (!ct.IsCancellationRequested) main.ShowError(MainViewModel.Describe(ex));
+            return false;
+        }
     }
 
-    public void Clear() { Turns.Clear(); Progress = null; loaded = false; }
+    public void Clear()
+    {
+        Input = "";
+        Turns.Clear();
+        Starters.Clear();
+        Progress = null;
+        IsSending = false;
+    }
+
+    private CancellationTokenSource? sendingRequest;
+    [RelayCommand] private void Stop() => sendingRequest?.Cancel();
 
     private bool CanSend() => !IsSending && !string.IsNullOrWhiteSpace(Input);
 
@@ -112,36 +147,56 @@ public sealed partial class ChatViewModel(MainViewModel main) : ObservableObject
 
     public async Task SendAsync(string question)
     {
+        var ct = main.SessionToken;
         question = question.Trim();
         if (question.Length == 0 || IsSending) return;
         if (question.Length > 600) question = question[..600];
         var turn = new ChatTurn(question) { Status = "Trợ lý đang đọc yêu cầu…" };
         // Nút gợi ý chỉ giữ ở tin nhắn mới nhất (giống web): nút cũ có thể không còn đúng trạng thái đặt vé
-        foreach (var old in Turns) old.Actions.Clear();
+        foreach (var old in Turns) old.DisableActions();
         Turns.Add(turn);
         Scrolled?.Invoke();
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        sendingRequest = request;
         IsSending = true;
         try
         {
-            var dispatcher = System.Windows.Application.Current.Dispatcher;
             var message = await main.Api.ChatSendAsync(question,
-                s => dispatcher.Invoke(() => turn.Status = s),
-                (text, blocks) => dispatcher.Invoke(() => { turn.Preview(text, blocks); Scrolled?.Invoke(); }));
+                s => turn.Status = s,
+                (text, blocks) => { turn.Preview(text, blocks); Scrolled?.Invoke(); }, request.Token);
+            if (ct.IsCancellationRequested) return;
             if (message is null) throw new CustomerApiException("Trợ lý chưa trả lời được.");
             turn.Fill(message);
             Progress = message.Progress;   // null = đang tìm phim (không còn suất/ghế đang chọn)
             await main.RefreshAfterAssistantAsync();
         }
-        catch (Exception ex) when (ex is CustomerApiException or System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex) when (IsChatFailure(ex))
         {
+            if (ct.IsCancellationRequested) return;
             turn.Status = null;
             turn.IsError = true;
-            turn.Answer = MainViewModel.Describe(ex) + " Bạn vẫn có thể đặt vé trực tiếp trên màn hình chính.";
+            turn.Blocks.Clear();
+            Progress = null;
+            var reason = request.IsCancellationRequested ? "Đã dừng chờ phản hồi."
+                : ex is OperationCanceledException ? "Trợ lý phản hồi quá lâu." : MainViewModel.Describe(ex);
+            turn.Answer = ex is CustomerApiException { Status: not null } ? reason
+                : reason + " Chưa rõ kết quả. Hãy kiểm tra ghế và đơn trước khi thử lại.";
+            await main.RefreshAfterAssistantAsync();
+            if (ct.IsCancellationRequested) return;
+            try
+            {
+                var current = await main.Api.ChatProgressAsync(ct);
+                if (!ct.IsCancellationRequested) Progress = current;
+            }
+            catch (Exception readError) when (IsChatFailure(readError))
+            {
+                if (!ct.IsCancellationRequested) turn.Answer += " Chưa tải lại được trạng thái đặt vé.";
+            }
         }
         finally
         {
-            IsSending = false;
-            Scrolled?.Invoke();
+            if (sendingRequest == request) sendingRequest = null;
+            if (!ct.IsCancellationRequested) { IsSending = false; Scrolled?.Invoke(); }
         }
     }
 
@@ -155,12 +210,16 @@ public sealed partial class ChatViewModel(MainViewModel main) : ObservableObject
     [RelayCommand]
     private async Task NewAsync()
     {
+        if (IsSending) return;
+        var ct = main.SessionToken;
         try
         {
             await main.Api.ChatResetAsync();
+            if (ct.IsCancellationRequested) return;
             Turns.Clear();
             Progress = null;
+            await main.RefreshAfterAssistantAsync();
         }
-        catch (Exception ex) when (ex is CustomerApiException or System.Net.Http.HttpRequestException) { main.ShowError(MainViewModel.Describe(ex)); }
+        catch (Exception ex) when (IsChatFailure(ex)) { if (!ct.IsCancellationRequested) main.ShowError(MainViewModel.Describe(ex)); }
     }
 }

@@ -18,6 +18,8 @@ public sealed class BookingChatMessage
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public List<CinemaPOS.Api.Services.ChatBlock> Blocks { get; set; } = [];   // thẻ do công cụ tạo trong lượt
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public CinemaPOS.Api.Services.BookingArguments? NextPage { get; set; }
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public string? Brief { get; set; }             // câu dẫn ngắn khi đã có thẻ hiển thị chi tiết              // số lần gọi LLM trong lượt (cộng dồn vào ChatSessions)   // chuỗi tool AI đã gọi trong lượt này (tên + tham số), để đối soát
 }
 

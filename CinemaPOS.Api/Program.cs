@@ -150,8 +150,9 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    await SeedData.InitializeAsync(db);
-    if (app.Environment.IsDevelopment())
+    var seedDemo = app.Configuration.GetValue("SeedDemoData", app.Environment.IsDevelopment());
+    await SeedData.InitializeAsync(db, seedDemo);
+    if (seedDemo)
     {
         await DemoOnlineBooking.SeedAsync(db);
         await DemoReviews.SeedAsync(db);

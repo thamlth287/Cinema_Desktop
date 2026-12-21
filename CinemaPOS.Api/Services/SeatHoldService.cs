@@ -47,11 +47,11 @@ public class SeatHoldService(AppDbContext db, IOptions<PosRules> rules, IConfigu
 
     // ===== Giữ ghế (POS-06, BR-02, BR-03, TC-04) =====
     public Task<HoldResultDto> HoldOnlineAsync(int cinemaId, HoldRequest req, DateTime sessionExpiresUtc, bool fromChat = false,
-        string? ticketType = null) =>
-        HoldAsync(cinemaId, SeatHold.OnlineTerminalId, 0, req, sessionExpiresUtc, fromChat, ticketType);
+        string? ticketType = null, IReadOnlyList<int>? previousSeats = null, IReadOnlyList<int>? previousHolds = null) =>
+        HoldAsync(cinemaId, SeatHold.OnlineTerminalId, 0, req, sessionExpiresUtc, fromChat, ticketType, previousSeats, previousHolds);
 
     public async Task<HoldResultDto> HoldAsync(int cinemaId, int terminalId, int employeeId, HoldRequest req,
-        DateTime? sessionExpiresUtc = null, bool fromChat = false, string? ticketType = null)
+        DateTime? sessionExpiresUtc = null, bool fromChat = false, string? ticketType = null, IReadOnlyList<int>? previousSeats = null, IReadOnlyList<int>? previousHolds = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
         var st = await LockShowtimeAsync(db, req.ShowtimeId, cinemaId);
@@ -67,9 +67,14 @@ public class SeatHoldService(AppDbContext db, IOptions<PosRules> rules, IConfigu
             return Fail("Ghế không thuộc phòng của suất chiếu này.");
         if (seats.Any(s => s.IsBlocked)) return Fail("Có ghế đang bị khóa.");
         var seatIds = seats.Select(s => s.Id).ToList();
-        if (fromChat && await db.SeatHolds.AnyAsync(h => h.ShowtimeId == st.Id && h.CartId == req.CartId
-            && h.TerminalId == SeatHold.OnlineTerminalId && h.ExpiresAtUtc > now && !seatIds.Contains(h.SeatId)))
-            return Fail("Bạn đã có ghế cho suất này. Mở sơ đồ để đổi ghế hoặc yêu cầu lập đơn nháp.");
+        var current = db.SeatHolds.Where(h => h.ShowtimeId == st.Id && h.CartId == req.CartId
+            && h.TerminalId == SeatHold.OnlineTerminalId && h.ExpiresAtUtc > now);
+        if (fromChat)
+        {
+            var held = await current.Select(h => h.SeatId).ToListAsync();
+            if (previousSeats is null ? held.Except(seatIds).Any() : !held.ToHashSet().SetEquals(previousSeats))
+                return Fail("Ghế đang giữ đã thay đổi. Vui lòng kiểm tra lại sơ đồ.");
+        }
 
         var soldIds = (await db.TicketSeats
             .Where(t => t.ShowtimeId == st.Id && t.IsActive && seatIds.Contains(t.SeatId))
@@ -88,6 +93,15 @@ public class SeatHoldService(AppDbContext db, IOptions<PosRules> rules, IConfigu
             || (h.TerminalId == SeatHold.OnlineTerminalId) != online).Select(h => h.SeatId).ToHashSet();
         if (takenByOther.Count > 0)
             return Fail($"Ghế {Names(seats, takenByOther)} đang được giữ bởi lượt khác.");
+
+        // Chỉ nhả ghế cũ trong cùng giao dịch với lượt giữ mới.
+        if (fromChat && previousSeats is not null)
+        {
+            await current.Where(h => !seatIds.Contains(h.SeatId)).ExecuteDeleteAsync();
+            if (previousHolds is { Count: > 0 })
+                await db.SeatHolds.Where(h => h.CartId == req.CartId && h.ShowtimeId != st.Id
+                    && h.TerminalId == SeatHold.OnlineTerminalId && previousHolds.Contains(h.Id)).ExecuteDeleteAsync();
+        }
 
         // 3. Thêm lượt giữ cho ghế chưa giữ. Nếu máy khác vừa giữ cùng lúc, UNIQUE index báo lỗi.
         var mine = existing.Select(h => h.SeatId).ToHashSet();

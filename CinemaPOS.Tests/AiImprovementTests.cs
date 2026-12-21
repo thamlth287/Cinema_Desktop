@@ -150,11 +150,16 @@ public class AiImprovementTests
         handler.Ok("""{"isSpoiler":false,"isToxic":false,"sentiment":"Positive","reason":"Không được gọi tới"}""");
         var service = new ReviewService(db, new LlmGateway(new HttpClient(handler), Config()), Config(), NullLogger<ReviewService>.Instance);
 
-        Assert.Equal(1, await service.ModeratePendingAsync(10, TimeSpan.FromMinutes(1), default));
+        var retryAt = new Dictionary<int, DateTime>();
+        Assert.Equal(1, await service.ModeratePendingAsync(10, TimeSpan.FromMinutes(1), default, retryAt: retryAt));
+        Assert.Equal(2, retryAt.Count);
         Assert.Equal(3, handler.Requests.Count);           // 2 lỗi liên tiếp thì dừng, chưa gọi lại lần thứ tư
         Assert.Contains("Phi hành đoàn tìm đường về Trái Đất.", UserText(handler.Requests[0].Body));
         var statuses = await db.MovieReviews.OrderBy(r => r.Id).Select(r => r.Status).ToListAsync();
         Assert.Equal(["Approved", "PendingModeration", "PendingModeration", "PendingModeration"], statuses);
+        await db.MovieReviews.Where(r => r.Id == 4).ExecuteUpdateAsync(u => u.SetProperty(r => r.CreatedAtUtc, old));
+        Assert.Equal(1, await service.ModeratePendingAsync(1, TimeSpan.FromMinutes(1), default, service.LastAttemptedReviewId, retryAt));
+        Assert.Equal("Approved", await db.MovieReviews.Where(r => r.Id == 4).Select(r => r.Status).SingleAsync());
         Assert.True(await db.MovieReviews.Where(r => r.Id == 1).Select(r => r.IsSpoiler).SingleAsync());
     }
 

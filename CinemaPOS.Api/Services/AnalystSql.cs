@@ -44,7 +44,7 @@ public static class AnalystSql
 
     public static string Compile(string input, bool regional) => CompileQuery(input, regional).Sql;
 
-    public static Query CompileQuery(string input, bool regional)
+    public static Query CompileQuery(string input, bool regional, bool detectOverflow = false)
     {
         if (input.Length > 2000) throw Invalid();
         var m = Select.Match(input.Trim());
@@ -77,11 +77,11 @@ public static class AnalystSql
                 groups.Add(col);
             }
         if ((fields.Count != plain.Count || groups.Count > 0) && !plain.ToHashSet().SetEquals(groups)) throw Invalid();
-        int limit = 200;
+        int limit = int.MaxValue;
         if (m.Groups["top"].Success && (!int.TryParse(m.Groups["top"].Value, out limit) || limit < 1)) throw Invalid();
         var parameters = new List<(string Name, object Value)>();
         var filters = m.Groups["where"].Success ? ParseWhere(m.Groups["where"].Value, columns, Ref, parameters) : "";
-        var sql = $"SELECT TOP ({Math.Min(limit, 200)}) {string.Join(", ", fields)} FROM [dbo].[{view.Name}] " +
+        var sql = $"SELECT TOP ({Math.Min(limit, detectOverflow ? 201 : 200)}) {string.Join(", ", fields)} FROM [dbo].[{view.Name}] " +
             $"WHERE [{(regional ? "RegionId" : "CinemaId")}] = @scope AND [BusinessDate] BETWEEN @from AND @until " +
             "AND (@cinema IS NULL OR [CinemaId] = @cinema)" + filters;
         if (groups.Count > 0) sql += " GROUP BY " + string.Join(", ", groups.Select(Ref));

@@ -366,16 +366,16 @@
     {
         <section class="panel detail-reviews" aria-labelledby="reviews-title">
             <h2 id="reviews-title">Đánh giá của khán giả</h2>
-            <section id="ai-review-summary" class="ai-review-summary" aria-labelledby="ai-review-title">
-                <h3 id="ai-review-title">Tóm tắt đánh giá bởi AI</h3>
-                @if (Model.Summary is { } summary)
-                {
+            @if (Model.Summary is { } summary)
+            {
+                <section id="ai-review-summary" class="review-summary" aria-labelledby="review-summary-title">
+                    <h3 id="review-summary-title">Tóm tắt đánh giá</h3>
                     <p>@summary.Overall</p>
+                    @if (!string.IsNullOrEmpty(Model.SummaryNote)) { <small>@Model.SummaryNote</small> }
                     @if (summary.Pros.Length > 0) { <strong>Điểm khen</strong><ul>@foreach (var item in summary.Pros) { <li>@item</li> }</ul> }
                     @if (summary.Cons.Length > 0) { <strong>Điểm chê</strong><ul>@foreach (var item in summary.Cons) { <li>@item</li> }</ul> }
-                }
-                else { <p>Chưa có tóm tắt từ AI.</p> }
-            </section>
+                </section>
+            }
             <h3 id="audience-review-list">Chi tiết đánh giá</h3>
             @if (Model.PublicReviews.Count == 0) { <p>Chưa có đánh giá công khai.</p> }
             @foreach (var review in Model.PublicReviews)
@@ -386,7 +386,7 @@
                         @* AI-06 Blur-to-Reveal: nội dung spoiler KHÔNG có trong HTML cho tới khi khách chủ động bấm xem *@
                         <div class="spoiler">
                             <p class="spoiler-blur" aria-hidden="true">Nội dung đánh giá đã được ẩn để tránh tiết lộ tình tiết phim cho người chưa xem.</p>
-                            <a class="button" rel="nofollow" href="@Url.Page("/CustomerPortal", new { movieId = movie.Id, date, reveal = review.Id })#review-@review.Id">Cảnh báo tiết lộ nội dung phim (AI phát hiện) · Xem nội dung</a>
+                            <a class="button" rel="nofollow" href="@Url.Page("/CustomerPortal", new { movieId = movie.Id, date, reveal = review.Id })#review-@review.Id">Xem đánh giá có tiết lộ nội dung</a>
                         </div>
                     }
                     else if (review.IsSpoiler)
@@ -408,7 +408,7 @@
                     <button type="submit" class="button primary">Gửi đánh giá</button>
                 </form>
             }
-            else { <p>Thành viên có vé của phim có thể đánh giá một lần sau khi suất chiếu kết thúc.</p> }
+            else { <p>Bạn có thể gửi một đánh giá cho mỗi phim đã mua vé.</p> }
         </section>
     }
 </main>

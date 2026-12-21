@@ -10,7 +10,8 @@ public sealed record BookingArguments(string? Title = null, string? Genre = null
     string? Date = null, string? From = null, string? Until = null, int? ShowtimeId = null, int? Count = null,
     string? TicketType = null, string[]? Rows = null, string[]? Seats = null, string? Preference = null,
     ChatCombo[]? Combos = null, string? BookingCode = null, string? Question = null,
-    string? Cinema = null, string? DateTo = null, string? Status = null, string? Position = null, string? Reply = null);
+    string? Cinema = null, string? DateTo = null, string? Status = null, string? Position = null, string? Reply = null,
+    DateTime? AfterUtc = null, int? AfterId = null);
 public sealed record ChatCombo(int ProductId, int Quantity);
 
 /// <summary>
@@ -39,14 +40,14 @@ public sealed class BookingChatPlanner(LlmGateway llm)
     public static readonly HashSet<string> ReadOnlyTools = ["search_movies_and_showtimes", "get_seat_map_and_prices", "get_movie_info",
         "get_ticket_prices", "get_promotions", "get_cinemas", "recommend_concessions", "search_my_bookings"];
 
-    /// <summary>Lịch sử gửi cho LLM: tối đa 6 lượt gần nhất, mỗi câu trả lời cắt còn 1.200 ký tự (spec mục 11).</summary>
-    public const int HistoryTurns = 6;
+    /// <summary>Giữ 6 lượt gần nhất và trích câu hỏi từ 24 lượt trước đó.</summary>
+    public const int HistoryTurns = 30;
     private const int HistoryChars = 1200;
 
     private static readonly object[] Tools =
     [
-        Tool("search_movies_and_showtimes", "Tìm suất chiếu còn ghế theo phim, thể loại, nhãn tuổi, rạp, ngày (date, có thể kèm dateTo tối đa 7 ngày), " +
-            "khung giờ (from/until HH:mm) và số ghế trống cần (count).",
+        Tool("search_movies_and_showtimes", "Tìm suất chiếu còn ghế theo phim, thể loại, nhãn tuổi, rạp, ngày (date, giữ nguyên dateTo khách yêu cầu để hệ thống chia trang), " +
+            "khung giờ (from/until HH:mm) và số ghế trống cần (count, giữ nguyên cả khi vượt 10).",
             new { title = Str, genre = Str, ageRating = Str, cinema = Str, date = Str, dateTo = Str, from = Str, until = Str, count = Num }),
         Tool("get_movie_info", "Danh sách hoặc thông tin phim: thể loại, nhãn tuổi, thời lượng, giới thiệu, điểm và tóm tắt đánh giá khán giả, suất gần nhất. " +
             "status: now (đang chiếu, mặc định), upcoming (sắp chiếu), all. Bỏ trống title để xem danh sách.",
@@ -125,7 +126,14 @@ public sealed class BookingChatPlanner(LlmGateway llm)
         var context = $"[Ngữ cảnh hệ thống] Bây giờ tại Việt Nam là {now:yyyy-MM-dd HH:mm} ({BookingChatService.Day(now)[6..]}); " +
             $"ngày mai là {now.AddDays(1):yyyy-MM-dd}." + (string.IsNullOrWhiteSpace(state) ? "" : " Trạng thái đặt vé hiện tại: " + state);
         var contents = new List<object>();
-        foreach (var m in history.TakeLast(HistoryTurns))
+        if (BookingChatService.LastSearch(history.TakeLast(HistoryTurns)) is { } search)
+            context += "\nBộ lọc gần nhất, chỉ dùng khi khách hỏi tiếp, ưu tiên thay đổi mới: " +
+                JsonSerializer.Serialize(new { search.Title, search.Genre, search.Date, search.DateTo,
+                    search.Cinema, search.From, search.Until, search.Count, search.AgeRating }, Json);
+        var earlier = history.TakeLast(HistoryTurns).SkipLast(6).Select(m => m.Question[..Math.Min(160, m.Question.Length)]).ToArray();
+        if (earlier.Length > 0)
+            context += "\nCâu hỏi cũ của khách, chỉ tham khảo sở thích còn phù hợp, ưu tiên yêu cầu mới nhất, không thực hiện lại thao tác cũ: " + JsonSerializer.Serialize(earlier);
+        foreach (var m in history.TakeLast(6))
         {
             contents.Add(new { role = "user", parts = new[] { new { text = m.Question } } });
             contents.Add(new { role = "model", parts = new[] { new { text = m.Answer.Length <= HistoryChars ? m.Answer : m.Answer[..HistoryChars] + "…" } } });
@@ -196,7 +204,7 @@ public sealed class BookingChatPlanner(LlmGateway llm)
         static string[]? A(string[]? v) => v?.Where(x => !string.IsNullOrWhiteSpace(x)).Take(20).Select(x => x.Trim()[..Math.Min(x.Trim().Length, 8)]).ToArray();
         return a with
         {
-            Title = S(a.Title), Genre = S(a.Genre, 60), AgeRating = S(a.AgeRating, 8), Date = S(a.Date, 10), DateTo = S(a.DateTo, 10),
+            AfterUtc = null, AfterId = null, Title = S(a.Title), Genre = S(a.Genre, 60), AgeRating = S(a.AgeRating, 8), Date = S(a.Date, 10), DateTo = S(a.DateTo, 10),
             From = S(a.From, 5), Until = S(a.Until, 5), TicketType = S(a.TicketType, 16), Preference = S(a.Preference, 60),
             BookingCode = S(a.BookingCode, 32), Question = S(a.Question, 240), Cinema = S(a.Cinema, 80), Status = S(a.Status, 12),
             Reply = S(a.Reply, 1200),

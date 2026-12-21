@@ -637,13 +637,16 @@ namespace CinemaPOS.Api.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid?>("GuestCartId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<bool>("IsSpoiler")
                         .HasColumnType("bit");
 
                     b.Property<bool>("IsToxic")
                         .HasColumnType("bit");
 
-                    b.Property<int>("MemberId")
+                    b.Property<int?>("MemberId")
                         .HasColumnType("int");
 
                     b.Property<int>("MovieId")
@@ -663,8 +666,13 @@ namespace CinemaPOS.Api.Migrations
 
                     b.HasIndex("MemberId");
 
+                    b.HasIndex("MovieId", "GuestCartId")
+                        .IsUnique()
+                        .HasFilter("[GuestCartId] IS NOT NULL");
+
                     b.HasIndex("MovieId", "MemberId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[MemberId] IS NOT NULL");
 
                     b.HasIndex("MovieId", "Status");
 
@@ -693,6 +701,9 @@ namespace CinemaPOS.Api.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("ReviewedCountAtGen")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SampleSize")
                         .HasColumnType("int");
 
                     b.HasKey("MovieId");
@@ -1287,6 +1298,8 @@ namespace CinemaPOS.Api.Migrations
 
                     b.HasIndex("ExpiresAtUtc");
 
+                    b.HasIndex("SeatId");
+
                     b.HasIndex("ShowtimeId", "SeatId")
                         .IsUnique();
 
@@ -1433,6 +1446,8 @@ namespace CinemaPOS.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("SeatId");
+
                     b.HasIndex("TicketId");
 
                     b.HasIndex("ShowtimeId", "SeatId")
@@ -1545,8 +1560,7 @@ namespace CinemaPOS.Api.Migrations
                     b.HasOne("CinemaPOS.Api.Entities.Member", "Member")
                         .WithMany()
                         .HasForeignKey("MemberId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.HasOne("CinemaPOS.Api.Entities.Movie", "Movie")
                         .WithMany()
@@ -1671,6 +1685,21 @@ namespace CinemaPOS.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("CinemaPOS.Api.Entities.SeatHold", b =>
+                {
+                    b.HasOne("CinemaPOS.Api.Entities.Seat", null)
+                        .WithMany()
+                        .HasForeignKey("SeatId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CinemaPOS.Api.Entities.Showtime", null)
+                        .WithMany()
+                        .HasForeignKey("ShowtimeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("CinemaPOS.Api.Entities.Showtime", b =>
                 {
                     b.HasOne("CinemaPOS.Api.Entities.Movie", "Movie")
@@ -1720,6 +1749,18 @@ namespace CinemaPOS.Api.Migrations
 
             modelBuilder.Entity("CinemaPOS.Api.Entities.TicketSeat", b =>
                 {
+                    b.HasOne("CinemaPOS.Api.Entities.Seat", null)
+                        .WithMany()
+                        .HasForeignKey("SeatId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CinemaPOS.Api.Entities.Showtime", null)
+                        .WithMany()
+                        .HasForeignKey("ShowtimeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("CinemaPOS.Api.Entities.Ticket", null)
                         .WithMany("Seats")
                         .HasForeignKey("TicketId")

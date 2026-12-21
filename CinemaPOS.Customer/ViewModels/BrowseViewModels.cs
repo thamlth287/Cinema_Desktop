@@ -8,12 +8,9 @@ namespace CinemaPOS.Customer.ViewModels;
 
 public sealed record DateChoice(DateOnly Date, string Label)
 {
-    /// <summary>Hôm nay theo giờ Việt Nam.</summary>
-    public static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
-
-    public static DateChoice For(DateOnly d)
+    public static DateChoice For(DateOnly d, DateOnly today)
     {
-        int offset = d.DayNumber - Today.DayNumber;
+        int offset = d.DayNumber - today.DayNumber;
         var dow = d.DayOfWeek == DayOfWeek.Sunday ? "Chủ nhật" : "Thứ " + ((int)d.DayOfWeek + 1);
         var prefix = offset == 0 ? "hôm nay, " : offset == 1 ? "ngày mai, " : "";
         return new DateChoice(d, $"Suất chiếu {prefix}{dow} {d:dd/MM/yyyy}");
@@ -79,7 +76,7 @@ public sealed partial class HomeViewModel : PageViewModel
     {
         var query = Search.Trim();
         var list = await Api.MoviesAsync(Status, query);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        var today = DateOnly.FromDateTime(Api.UtcNow.AddHours(7));
         var sorted = list.OrderBy(m => m.NextShowLocal ?? DateTime.MaxValue).ThenBy(m => m.Title).ToList();
 
         // Phim hot: tối đa 5 phim có suất gần nhất (giống web). Chỉ tính lại ở tab Đang chiếu khi không tìm kiếm.
@@ -165,7 +162,7 @@ public sealed partial class MovieViewModel(MainViewModel main, int movieId, Date
     public bool FocusSchedule { get; set; } = focusSchedule;
     public ObservableCollection<ShowGroup> CinemaGroups { get; } = [];
     /// <summary>Ngày đang mở của lịch DatePicker (giờ Việt Nam).</summary>
-    public DateTime Today { get; } = DateTime.UtcNow.AddHours(7).Date;
+    public DateTime Today => Api.UtcNow.AddHours(7).Date;
     /// <summary>Ngày khách chọn trong ô ngày; chỉ tải suất chiếu khi bấm "Xem suất chiếu".</summary>
     [ObservableProperty] private DateTime? pickedDate;
     /// <summary>Ngày của danh sách suất chiếu đang hiện.</summary>
@@ -218,7 +215,7 @@ public sealed partial class MovieViewModel(MainViewModel main, int movieId, Date
 
     public override async Task LoadAsync()
     {
-        var day = ShownDate?.Date ?? date ?? DateChoice.Today;
+        var day = ShownDate?.Date ?? date ?? Api.Today;
         Detail = await Api.MovieAsync(movieId, day);
         Show(Detail.Date);
         allReviews = Detail.Reviews.Select(r => new ReviewItem(r)).ToList();
@@ -229,7 +226,7 @@ public sealed partial class MovieViewModel(MainViewModel main, int movieId, Date
     private void FillScreenings(IEnumerable<AppScreeningDto> list)
     {
         Screenings.Clear();
-        foreach (var s in list.Where(s => s.StartLocal > DateTime.UtcNow.AddHours(7))) Screenings.Add(s);
+        foreach (var s in list.Where(s => s.StartLocal > Api.UtcNow.AddHours(7))) Screenings.Add(s);
         CinemaGroups.Clear();
         foreach (var cinema in Screenings.GroupBy(s => s.Cinema))
             CinemaGroups.Add(new ShowGroup(cinema.Key, cinema.First().Address, 0, null,
@@ -239,16 +236,16 @@ public sealed partial class MovieViewModel(MainViewModel main, int movieId, Date
 
     private void Show(DateOnly day)
     {
-        ShownDate = DateChoice.For(day);
-        PickedDate = day >= DateChoice.Today ? day.ToDateTime(TimeOnly.MinValue) : null;
+        ShownDate = DateChoice.For(day, Api.Today);
+        PickedDate = day >= Api.Today ? day.ToDateTime(TimeOnly.MinValue) : null;
     }
 
     /// <summary>Nút "Xem suất chiếu": tải suất chiếu của ngày trong ô ngày (không nhận ngày đã qua).</summary>
     [RelayCommand]
     private Task ShowScreeningsAsync()
     {
-        var day = PickedDate is { } picked ? DateOnly.FromDateTime(picked) : DateChoice.Today;
-        if (day < DateChoice.Today) day = DateChoice.Today;
+        var day = PickedDate is { } picked ? DateOnly.FromDateTime(picked) : Api.Today;
+        if (day < Api.Today) day = Api.Today;
         return Main.RunAsync(async () =>
         {
             FillScreenings((await Api.MovieAsync(movieId, day)).Screenings);
@@ -275,11 +272,11 @@ public sealed partial class MovieViewModel(MainViewModel main, int movieId, Date
 public sealed partial class ScheduleViewModel(MainViewModel main) : PageViewModel(main)
 {
     /// <summary>Ngày đang mở của lịch DatePicker (giờ Việt Nam).</summary>
-    public DateTime Today { get; } = DateTime.UtcNow.AddHours(7).Date;
+    public DateTime Today => Api.UtcNow.AddHours(7).Date;
     /// <summary>Ngày khách chọn trong ô ngày; chỉ tải lịch khi bấm "Xem suất chiếu".</summary>
     [ObservableProperty] private DateTime? pickedDate;
     /// <summary>Ngày của lịch chiếu đang hiện.</summary>
-    [ObservableProperty] private DateChoice shownDate = DateChoice.For(DateChoice.Today);
+    [ObservableProperty] private DateChoice shownDate = DateChoice.For(main.Api.Today, main.Api.Today);
     [ObservableProperty] private AppCinemaDto? selectedCinema;
     public ObservableCollection<AppCinemaDto> Cinemas { get; } = [];
     public ObservableCollection<AppScreeningDto> Shows { get; } = [];
@@ -292,7 +289,7 @@ public sealed partial class ScheduleViewModel(MainViewModel main) : PageViewMode
     {
         var day = ShownDate.Date;
         PickedDate ??= day.ToDateTime(TimeOnly.MinValue);
-        var now = DateTime.UtcNow.AddHours(7);
+        var now = Api.UtcNow.AddHours(7);
         var cinemaId = SelectedCinema is { Id: > 0 } cinema ? (int?)cinema.Id : null;
         var scheduleTask = Api.ScheduleAsync(day, cinemaId);
         var moviesTask = posters is null ? Api.MoviesAsync("all", null) : null;
@@ -326,9 +323,9 @@ public sealed partial class ScheduleViewModel(MainViewModel main) : PageViewMode
     [RelayCommand]
     private Task ShowAsync()
     {
-        var day = PickedDate is { } picked ? DateOnly.FromDateTime(picked) : DateChoice.Today;
-        if (day < DateChoice.Today) day = DateChoice.Today;
-        ShownDate = DateChoice.For(day);
+        var day = PickedDate is { } picked ? DateOnly.FromDateTime(picked) : Api.Today;
+        if (day < Api.Today) day = Api.Today;
+        ShownDate = DateChoice.For(day, Api.Today);
         PickedDate = day.ToDateTime(TimeOnly.MinValue);
         return Main.RunAsync(LoadAsync);
     }
@@ -354,7 +351,9 @@ public sealed partial class TicketsViewModel(MainViewModel main) : PageViewModel
         Profile = null;
         Transactions.Clear();
         IsEmpty = false;
+        var ct = Main.SessionToken;
         var history = await Api.TransactionsAsync();
+        if (ct.IsCancellationRequested) return;
         Profile = history.Profile;
         foreach (var transaction in history.Transactions) Transactions.Add(new TransactionItem(transaction));
         IsEmpty = Transactions.Count == 0;
@@ -362,5 +361,5 @@ public sealed partial class TicketsViewModel(MainViewModel main) : PageViewModel
 
     [RelayCommand]
     private Task OpenAsync(TransactionItem transaction) =>
-        Main.RunAsync(async () => await Main.OpenReceiptAsync(await Api.TransactionAsync(transaction.Order.OrderId)));
+        Main.LoadReceiptAsync(transaction.Order.OrderId);
 }

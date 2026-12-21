@@ -32,6 +32,7 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
     public decimal Discount { get; private set; }
     public string Method { get; private set; } = PaymentMethods.QR;
     public decimal Total => Tickets.Sum(t => t.Price) + SelectedCombos.Sum(c => c.Product.Price * c.Quantity) - Discount;
+    public Guid? QuoteKey { get; private set; }
     public string? QuoteToken { get; private set; }
     public bool IsRefunded { get; private set; }
     public string? BookingCode { get; private set; }
@@ -209,6 +210,7 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
                 return Page();
             }
         }
+        QuoteKey = reference.Key;
         QuoteToken = quoteProtector.Protect(JsonSerializer.Serialize(new Quote(reference, memberId,
             draft is not null && draft.ExpiresAtUtc < expires ? draft.ExpiresAtUtc : expires,
             Tickets.Select(t => t.Line).ToList(),

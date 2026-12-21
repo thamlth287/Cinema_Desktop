@@ -53,6 +53,7 @@ public class AiChatWidgetHttpTests
         }
 
         using var alice = Client();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await alice.GetAsync("/khach/api/tro-ly/tien-do")).StatusCode);
         var first = await Json(await alice.GetAsync("/khach/api/tro-ly"));
         Assert.False(first.GetProperty("signedIn").GetBoolean());
         Assert.Equal(6, first.GetProperty("starters").GetArrayLength());
@@ -64,6 +65,7 @@ public class AiChatWidgetHttpTests
         Assert.Equal(HttpStatusCode.OK, (await alice.SendAsync(Post("/khach/api/tro-ly/phien", token))).StatusCode);
         // Giống widget: sau khi tạo phiên lấy lại token (token gắn với danh tính hiện tại)
         var signed = await Json(await alice.GetAsync("/khach/api/tro-ly"));
+        Assert.Equal(HttpStatusCode.OK, (await alice.GetAsync("/khach/api/tro-ly/tien-do")).StatusCode);
         Assert.True(signed.GetProperty("signedIn").GetBoolean());
         token = signed.GetProperty("token").GetString();
 

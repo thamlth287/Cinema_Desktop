@@ -15,7 +15,6 @@
         <SolidColorBrush x:Key="Line" Color="#D5E3F2"/>
         <SolidColorBrush x:Key="Muted" Color="#58718A"/>
         <SolidColorBrush x:Key="Page" Color="#F4F8FD"/>
-        <SolidColorBrush x:Key="Amber" Color="#F59E0B"/>
         <SolidColorBrush x:Key="Danger" Color="#B42318"/>
         <LinearGradientBrush x:Key="HeaderBrush" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Color="#071629" Offset="0"/>
@@ -66,24 +65,6 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
-            <Setter Property="Background" Value="{StaticResource Blue}"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="BorderBrush" Value="{StaticResource Blue}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-        </Style>
-        <Style x:Key="GhostButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="Foreground" Value="{StaticResource Blue}"/>
-            <Setter Property="BorderBrush" Value="#B9CFE5"/>
-            <Setter Property="BorderThickness" Value="1"/>
-        </Style>
-        <Style x:Key="ChipButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
-            <Setter Property="Padding" Value="12,4"/>
-            <Setter Property="MinHeight" Value="30"/>
-            <Setter Property="FontSize" Value="12.5"/>
-            <Setter Property="Margin" Value="0,0,6,6"/>
-        </Style>
         <Style x:Key="NavButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="White"/>
@@ -124,10 +105,6 @@
             <Setter Property="BorderBrush" Value="#C4D5E6"/>
         </Style>
 
-        <!-- =====================================================================
-             GIAO DIỆN GIỐNG CỔNG KHÁCH WEB (portal.css · "Galaxy")
-             Các style cũ phía trên vẫn giữ nguyên cho khung Đăng nhập/Đăng ký và Trợ lý AI.
-             ===================================================================== -->
         <SolidColorBrush x:Key="WebBlue" Color="#3D6C91"/>
         <SolidColorBrush x:Key="WebBlueDark" Color="#315B7D"/>
         <SolidColorBrush x:Key="WebHeading" Color="#254C73"/>
@@ -139,58 +116,6 @@
         <SolidColorBrush x:Key="WebWarn" Color="#B45309"/>
         <SolidColorBrush x:Key="WebSoldOut" Color="#9D3542"/>
 
-        <!-- Nền pastel galaxy của trang -->
-        <LinearGradientBrush x:Key="GalaxyBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#A9CBED" Offset="0"/>
-            <GradientStop Color="#C5DCF5" Offset="0.35"/>
-            <GradientStop Color="#D2E5FA" Offset="0.65"/>
-            <GradientStop Color="#D9D9F5" Offset="1"/>
-        </LinearGradientBrush>
-        <RadialGradientBrush x:Key="GalaxyGlowWhite" Center="0.1,0.2" GradientOrigin="0.1,0.2" RadiusX="0.45" RadiusY="0.45">
-            <GradientStop Color="#A6FFFFFF" Offset="0"/>
-            <GradientStop Color="#00FFFFFF" Offset="1"/>
-        </RadialGradientBrush>
-        <RadialGradientBrush x:Key="GalaxyGlowViolet" Center="0.9,0.4" GradientOrigin="0.9,0.4" RadiusX="0.5" RadiusY="0.5">
-            <GradientStop Color="#52A5A0F0" Offset="0"/>
-            <GradientStop Color="#00A5A0F0" Offset="1"/>
-        </RadialGradientBrush>
-        <RadialGradientBrush x:Key="GalaxyGlowCyan" Center="0.35,0.8" GradientOrigin="0.35,0.8" RadiusX="0.5" RadiusY="0.5">
-            <GradientStop Color="#4769C8FF" Offset="0"/>
-            <GradientStop Color="#0069C8FF" Offset="1"/>
-        </RadialGradientBrush>
-        <!-- Lớp sao nhỏ lặp lại (giống body::before của web) -->
-        <DrawingBrush x:Key="StarsBrush" TileMode="Tile" Viewport="0,0,360,260" ViewportUnits="Absolute" Viewbox="0,0,360,260" ViewboxUnits="Absolute" Stretch="None">
-            <DrawingBrush.Drawing>
-                <DrawingGroup>
-                    <GeometryDrawing Brush="#00FFFFFF"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,360,260"/></GeometryDrawing.Geometry></GeometryDrawing>
-                    <GeometryDrawing Brush="White"><GeometryDrawing.Geometry><EllipseGeometry Center="25,30" RadiusX="1.1" RadiusY="1.1"/></GeometryDrawing.Geometry></GeometryDrawing>
-                    <GeometryDrawing Brush="White"><GeometryDrawing.Geometry><EllipseGeometry Center="80,110" RadiusX="0.6" RadiusY="0.6"/></GeometryDrawing.Geometry></GeometryDrawing>
-                    <GeometryDrawing Brush="White"><GeometryDrawing.Geometry><EllipseGeometry Center="130,65" RadiusX="1.1" RadiusY="1.1"/></GeometryDrawing.Geometry></GeometryDrawing>
-                    <GeometryDrawing Brush="White"><GeometryDrawing.Geometry><EllipseGeometry Center="190,160" RadiusX="0.6" RadiusY="0.6"/></GeometryDrawing.Geometry></GeometryDrawing>
-                    <GeometryDrawing Brush="White"><GeometryDrawing.Geometry><EllipseGeometry Center="240,95" RadiusX="0.85" RadiusY="0.85"/></GeometryDrawing.Geometry></GeometryDrawing>
-                    <GeometryDrawing Brush="White"><GeometryDrawing.Geometry><EllipseGeometry Center="290,220" RadiusX="0.6" RadiusY="0.6"/></GeometryDrawing.Geometry></GeometryDrawing>
-                    <GeometryDrawing Brush="White"><GeometryDrawing.Geometry><EllipseGeometry Center="330,180" RadiusX="1.1" RadiusY="1.1"/></GeometryDrawing.Geometry></GeometryDrawing>
-                </DrawingGroup>
-            </DrawingBrush.Drawing>
-        </DrawingBrush>
-        <!-- Lớp sao lấp lánh to hơn (body::after) -->
-        <DrawingBrush x:Key="SparkleBrush" TileMode="Tile" Viewport="0,0,550,400" ViewportUnits="Absolute" Viewbox="0,0,550,400" ViewboxUnits="Absolute" Stretch="None">
-            <DrawingBrush.Drawing>
-                <DrawingGroup>
-                    <GeometryDrawing Brush="#00FFFFFF"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,550,400"/></GeometryDrawing.Geometry></GeometryDrawing>
-                    <GeometryDrawing><GeometryDrawing.Brush><RadialGradientBrush><GradientStop Color="White" Offset="0.1"/><GradientStop Color="#90FFFFFF" Offset="0.35"/><GradientStop Color="#00FFFFFF" Offset="1"/></RadialGradientBrush></GeometryDrawing.Brush>
-                        <GeometryDrawing.Geometry><EllipseGeometry Center="60,90" RadiusX="2.4" RadiusY="2.4"/></GeometryDrawing.Geometry></GeometryDrawing>
-                    <GeometryDrawing><GeometryDrawing.Brush><RadialGradientBrush><GradientStop Color="White" Offset="0.1"/><GradientStop Color="#80FFFFFF" Offset="0.4"/><GradientStop Color="#00FFFFFF" Offset="1"/></RadialGradientBrush></GeometryDrawing.Brush>
-                        <GeometryDrawing.Geometry><EllipseGeometry Center="320,210" RadiusX="3" RadiusY="3"/></GeometryDrawing.Geometry></GeometryDrawing>
-                    <GeometryDrawing><GeometryDrawing.Brush><RadialGradientBrush><GradientStop Color="White" Offset="0.1"/><GradientStop Color="#90FFFFFF" Offset="0.35"/><GradientStop Color="#00FFFFFF" Offset="1"/></RadialGradientBrush></GeometryDrawing.Brush>
-                        <GeometryDrawing.Geometry><EllipseGeometry Center="480,45" RadiusX="2.4" RadiusY="2.4"/></GeometryDrawing.Geometry></GeometryDrawing>
-                    <GeometryDrawing><GeometryDrawing.Brush><RadialGradientBrush><GradientStop Color="White" Offset="0.1"/><GradientStop Color="#90FFFFFF" Offset="0.35"/><GradientStop Color="#00FFFFFF" Offset="1"/></RadialGradientBrush></GeometryDrawing.Brush>
-                        <GeometryDrawing.Geometry><EllipseGeometry Center="180,320" RadiusX="3" RadiusY="3"/></GeometryDrawing.Geometry></GeometryDrawing>
-                </DrawingGroup>
-            </DrawingBrush.Drawing>
-        </DrawingBrush>
-
-        <!-- Dải header tối + khung menu kính bo tròn -->
         <LinearGradientBrush x:Key="WebHeaderBrush" StartPoint="0,0.2" EndPoint="1,0.8">
             <GradientStop Color="#071629" Offset="0"/>
             <GradientStop Color="#102E50" Offset="0.5"/>
@@ -423,6 +348,13 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="ChipButton" TargetType="Button" BasedOn="{StaticResource WebButton}">
+            <Setter Property="Padding" Value="12,4"/>
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+        </Style>
+
         <!-- Nút bật/tắt (tab Đang chiếu/Sắp chiếu, phương thức thanh toán): Tag="active" thì tô xanh -->
         <Style x:Key="WebToggle" TargetType="Button">
             <Setter Property="Cursor" Value="Hand"/>
@@ -519,6 +451,80 @@
             <Setter Property="FontSize" Value="13.5"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
+        <Style x:Key="WebFilterPanel" TargetType="Border">
+            <Setter Property="Background" Value="#B8FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#B0FFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Padding" Value="20,16"/>
+        </Style>
+        <Style x:Key="WebFieldLabel" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
+        <Style x:Key="WebSelect" TargetType="ComboBox">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#D1DDE5"/>
+            <Setter Property="Foreground" Value="{StaticResource WebText}"/>
+            <Setter Property="MaxDropDownHeight" Value="280"/>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ComboBoxItem">
+                        <Setter Property="Padding" Value="8,6"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <Border x:Name="Field" CornerRadius="8" Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"/>
+                            <ToggleButton Focusable="False" Cursor="Hand"
+                                          IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border Background="Transparent"/>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              Margin="12,0,36,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                            <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,13,0" IsHitTestVisible="False"/>
+                            <Popup x:Name="PART_Popup" Placement="Bottom" PlacementTarget="{Binding ElementName=Field}"
+                                   IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True">
+                                <Border Background="White" BorderBrush="#D1DDE5" BorderThickness="1" CornerRadius="8"
+                                        Margin="0,4,0,0" Width="{Binding ActualWidth, ElementName=Field}"
+                                        MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                    <ScrollViewer Padding="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsPresenter/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Field" Property="BorderBrush" Value="#A9C1DA"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="Field" Property="BorderBrush" Value="{StaticResource WebBlue}"/>
+                                <Setter TargetName="Field" Property="BorderThickness" Value="2"/>
+                            </Trigger>
+                            <Trigger Property="IsDropDownOpen" Value="True">
+                                <Setter TargetName="Field" Property="BorderBrush" Value="{StaticResource WebBlue}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.55"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="WebInput" TargetType="TextBox">
             <Setter Property="Padding" Value="10,7"/>
             <Setter Property="FontSize" Value="14"/>
@@ -529,7 +535,8 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
                         <Border x:Name="Bd" Background="White" BorderBrush="#D1DDE5" BorderThickness="1" CornerRadius="9">
-                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsKeyboardFocused" Value="True">
@@ -646,7 +653,7 @@
                     BorderBrush="{StaticResource Line}" BorderThickness="1">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,14">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Đóng"
+                        <Button DockPanel.Dock="Right" Style="{StaticResource WebButton}" Content="Đóng"
                                 Command="{Binding CloseCommand}"/>
                         <TextBlock Text="Thông tin cá nhân" Style="{StaticResource H2}" Margin="0" VerticalAlignment="Center"/>
                     </DockPanel>

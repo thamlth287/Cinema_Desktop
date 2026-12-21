@@ -20,6 +20,7 @@ public sealed record SeatItem(SeatDto Seat)
         SeatStatus.HeldByMe => $"{Label} · bạn đang giữ (bấm để bỏ)",
         SeatStatus.Held => $"{Label} · khách khác đang giữ",
         SeatStatus.Sold => $"{Label} · đã bán",
+        SeatStatus.Blocked => $"{Label} · ghế khóa",
         _ => $"{Label} · trống{(IsCouple ? " · ghế đôi" : "")}{(Seat.SeatType.Equals("VIP", StringComparison.OrdinalIgnoreCase) ? " · VIP" : "")}",
     };
 }
@@ -74,11 +75,21 @@ public sealed partial class SeatsViewModel : PageViewModel
     [ObservableProperty] private string? message;
     [ObservableProperty] private bool messageIsError;
     [ObservableProperty] private string? countdown;
-    [ObservableProperty] private bool canCheckout;
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ContinueCommand))] private bool canCheckout;
     [ObservableProperty] private decimal total;
-    [ObservableProperty] private bool busy;
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ContinueCommand))] private bool busy;
 
-    public override async Task LoadAsync() => Apply(await Api.SeatsAsync(showtimeId));
+    private int revision;
+    private bool reloadPending;
+
+    public override async Task LoadAsync()
+    {
+        if (Busy) { reloadPending = true; return; }
+        var request = ++revision;
+        CanCheckout = false;
+        var map = await Api.SeatsAsync(showtimeId);
+        if (request == revision) Apply(map);
+    }
 
     private void Apply(AppSeatMapDto value)
     {
@@ -90,63 +101,78 @@ public sealed partial class SeatsViewModel : PageViewModel
         foreach (var line in value.Bill) Bill.Add(new BillItem(line, ChangeTypeAsync));
         TicketNote = string.IsNullOrEmpty(value.TicketNote) ? null : value.TicketNote;
         Total = value.TicketTotal;
-        CanCheckout = value.CanCheckout;
+        CanCheckout = value.CanHold && value.CanCheckout && value.HoldExpiresUtc > Api.UtcNow;
         Message = value.BillError ?? value.Message;
         MessageIsError = value.Failed || value.BillError is not null;
         if (!value.CanHold) { Message = "Suất này đã ngừng bán vé online."; MessageIsError = true; }
-        Tick();
         timer.Start();
+        Tick(reload: false);
     }
 
-    private void Tick()
+    private void Tick(bool reload = true)
     {
         if (Map?.HoldExpiresUtc is not { } expires || !Map.Seats.Any(s => s.Status == SeatStatus.HeldByMe)) { Countdown = null; return; }
-        var left = expires - DateTime.UtcNow;
+        var left = expires - Api.UtcNow;
         if (left <= TimeSpan.Zero)
         {
             Countdown = null;
+            CanCheckout = false;
             timer.Stop();
             Message = "Đã hết thời gian giữ ghế. Vui lòng chọn lại.";
             MessageIsError = true;
-            _ = Main.RunAsync(LoadAsync);
+            if (reload && !Busy) _ = Main.RunAsync(LoadAsync);
             return;
         }
         Countdown = $"Giữ ghế còn {(int)left.TotalMinutes:00}:{left.Seconds:00}";
     }
 
     [RelayCommand]
-    private async Task ToggleAsync(SeatItem item)
+    private Task ToggleAsync(SeatItem item)
     {
-        if (Busy || !item.CanClick || Map is not { CanHold: true }) return;
-        Busy = true;
-        try
-        {
-            var ids = new List<int> { item.Seat.Id };
-            var result = item.Seat.Status == SeatStatus.HeldByMe ? await Api.ReleaseAsync(showtimeId, ids) : await Api.HoldAsync(showtimeId, ids);
-            if (result.Value is { } value) Apply(value);
-            else { Message = result.Message ?? "Chưa thực hiện được. Vui lòng thử lại."; MessageIsError = true; }
-        }
-        catch (Exception ex) when (ex is Services.CustomerApiException or System.Net.Http.HttpRequestException) { Main.ShowError(MainViewModel.Describe(ex)); }
-        finally { Busy = false; }
+        if (!item.CanClick || Map is not { CanHold: true }) return Task.CompletedTask;
+        return UpdateSeatsAsync(() => item.Seat.Status == SeatStatus.HeldByMe
+            ? Api.ReleaseAsync(showtimeId, [item.Seat.Id]) : Api.HoldAsync(showtimeId, [item.Seat.Id]));
     }
 
-    private async Task ChangeTypeAsync(BillItem item, AppTicketChoiceDto choice)
+    private Task ChangeTypeAsync(BillItem item, AppTicketChoiceDto choice) =>
+        UpdateSeatsAsync(() => Api.TicketTypeAsync(showtimeId, item.Line.SeatId, choice.Code));
+
+    private async Task UpdateSeatsAsync(Func<Task<Services.ApiResult<AppSeatMapDto>>> update)
     {
         if (Busy) return;
         Busy = true;
+        CanCheckout = false;
+        var request = ++revision;
         try
         {
-            var result = await Api.TicketTypeAsync(showtimeId, item.Line.SeatId, choice.Code);
+            var result = await update();
+            if (request != revision) return;
             if (result.Value is { } value) Apply(value);
-            else { Message = result.Message ?? "Chưa đổi được loại vé."; MessageIsError = true; }
+            else { Message = result.Message ?? "Chưa cập nhật được ghế. Vui lòng tải lại sơ đồ."; MessageIsError = true; }
         }
-        catch (Exception ex) when (ex is Services.CustomerApiException or System.Net.Http.HttpRequestException) { Main.ShowError(MainViewModel.Describe(ex)); }
-        finally { Busy = false; }
+        catch (Exception ex) when (ex is Services.CustomerApiException or System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            if (request == revision) Main.ShowError(MainViewModel.Describe(ex));
+        }
+        finally
+        {
+            Busy = false;
+            if (reloadPending && Main.Current == this)
+            {
+                reloadPending = false;
+                await Main.RunAsync(LoadAsync);
+            }
+        }
     }
 
-    [RelayCommand] private Task ContinueAsync() => Main.OpenCheckoutAsync(showtimeId);
+    private bool CanContinue() => !Busy && CanCheckout && Map?.HoldExpiresUtc > Api.UtcNow;
+
+    [RelayCommand(CanExecute = nameof(CanContinue))]
+    private Task ContinueAsync() => CanContinue() ? Main.OpenCheckoutAsync(showtimeId) : Task.CompletedTask;
+
+    [RelayCommand] private Task RefreshSeatsAsync() => Main.RunAsync(LoadAsync);
     [RelayCommand] private Task AskAsync() => Main.AskAssistantAsync($"Tìm giúp mình 2 ghế đẹp nhất ở giữa suất #{showtimeId}");
-    public override void Leave() => timer.Stop();
+    public override void Leave() { revision++; reloadPending = false; timer.Stop(); }
 }
 
 public sealed partial class ComboItem(ProductDto product, int quantity) : ObservableObject
@@ -176,6 +202,7 @@ public sealed partial class CheckoutViewModel : PageViewModel
 {
     private readonly int showtimeId;
     private Guid? draft;
+    private AppReceiptDto? completedReceipt;
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private DateTime? holdExpires;
 
@@ -197,27 +224,58 @@ public sealed partial class CheckoutViewModel : PageViewModel
     [ObservableProperty] private bool canConfirm;
     [ObservableProperty] private string? ticketNote;
     private string? quoteToken;
+    private string? recoveryId;
     private bool applying;
+    private int quoteRevision;
+    [ObservableProperty] private bool pendingConfirmation;
+    [ObservableProperty] private bool needsQuote;
 
-    public override async Task LoadAsync()
+    private int InvalidateQuote()
     {
-        if (draft is Guid key)
-        {
-            draft = null;
-            var (quote, receipt, problem) = await Api.QuoteDraftAsync(showtimeId, key);
-            if (receipt is not null) { await Main.OpenReceiptAsync(receipt); return; }
-            if (quote is not null) { Apply(quote); return; }
-            Error = problem;
-        }
-        await RequoteAsync();
+        CanConfirm = false;
+        quoteToken = null;
+        NeedsQuote = true;
+        return ++quoteRevision;
     }
+
+    partial void OnBenefitCodeChanged(string value)
+    {
+        if (!applying && !PendingConfirmation) InvalidateQuote();
+    }
+
+    public override Task LoadAsync() => completedReceipt is null
+        ? RequoteAsync() : Main.OpenReceiptAsync(completedReceipt, push: false);
 
     private async Task RequoteAsync()
     {
+        if (PendingConfirmation || completedReceipt is not null) return;
+        var request = InvalidateQuote();
+        if (draft is Guid key)
+        {
+            var (draftQuote, receipt, problem) = await Api.QuoteDraftAsync(showtimeId, key);
+            if (request != quoteRevision) return;
+            if (receipt is { BookingCode.Length: > 0 })
+            {
+                draft = null;
+                await Main.OpenReceiptAsync(receipt, push: false);
+                return;
+            }
+            if (draftQuote is not { Tickets.Count: > 0, QuoteToken.Length: > 0, Error: null }
+                || draftQuote.HoldExpiresUtc is not DateTime expiry || expiry <= Api.UtcNow)
+            {
+                Error = problem ?? draftQuote?.Error ?? "Chưa lấy được báo giá đơn nháp. Hãy thử lại hoặc chọn lại ghế.";
+                return;
+            }
+            draft = null;
+            Apply(draftQuote);
+            return;
+        }
         var quantities = Combos.Where(c => c.Quantity > 0).ToDictionary(c => c.Product.Id, c => c.Quantity);
         var result = await Api.QuoteAsync(new AppQuoteRequest(showtimeId, quantities, string.IsNullOrWhiteSpace(BenefitCode) ? null : BenefitCode.Trim(),
             PayByQr ? PaymentMethods.QR : PaymentMethods.Credit, null));
-        if (result.Value is { } quote) Apply(quote);
+        if (request != quoteRevision) return;
+        if ((result.Ok || result.Status == HttpStatusCode.Conflict) && result.Value is { Tickets: not null } quote)
+            Apply(result.Ok ? quote : quote with { QuoteToken = null });
         else { Error = result.Message ?? "Chưa lấy được báo giá."; CanConfirm = false; }
     }
 
@@ -233,20 +291,22 @@ public sealed partial class CheckoutViewModel : PageViewModel
         TicketNote = string.IsNullOrEmpty(quote.TicketNote) ? null : quote.TicketNote;
         Error = quote.Error ?? (quote.Tickets.Count == 0 ? "Bạn chưa giữ ghế nào cho suất này (hoặc ghế đã hết thời gian giữ)." : null);
         quoteToken = quote.QuoteToken;
-        CanConfirm = quoteToken is not null && quote.Tickets.Count > 0;
+        recoveryId = quote.RecoveryId;
+        CanConfirm = Error is null && !string.IsNullOrWhiteSpace(quoteToken) && quote.HoldExpiresUtc > Api.UtcNow;
+        NeedsQuote = !CanConfirm;
         applying = true;
-        if (quote.BenefitCode is { } code) BenefitCode = code;
+        BenefitCode = quote.BenefitCode ?? "";
         PayByQr = quote.Method != PaymentMethods.Credit;
         applying = false;
         holdExpires = quote.HoldExpiresUtc;
-        Tick();
         timer.Start();
+        Tick();
     }
 
     private void Tick()
     {
         if (holdExpires is not { } expires) { Countdown = null; return; }
-        var left = expires - DateTime.UtcNow;
+        var left = expires - Api.UtcNow;
         if (left <= TimeSpan.Zero) { Countdown = "Đã hết thời gian giữ ghế"; CanConfirm = false; timer.Stop(); return; }
         Countdown = $"Giữ ghế còn {(int)left.TotalMinutes:00}:{left.Seconds:00}";
     }
@@ -254,21 +314,58 @@ public sealed partial class CheckoutViewModel : PageViewModel
     [RelayCommand] private Task IncreaseAsync(ComboItem item) => Main.RunAsync(async () => { item.Quantity = Math.Min(item.Quantity + 1, Math.Min(item.Product.Available, 20)); await RequoteAsync(); });
     [RelayCommand] private Task DecreaseAsync(ComboItem item) => Main.RunAsync(async () => { item.Quantity = Math.Max(item.Quantity - 1, 0); await RequoteAsync(); });
     [RelayCommand] private Task ApplyCodeAsync() => Main.RunAsync(RequoteAsync);
-    partial void OnPayByQrChanged(bool value) { if (!applying && quoteToken is not null) _ = Main.RunAsync(RequoteAsync); }
+    partial void OnPayByQrChanged(bool value) { if (!applying && !PendingConfirmation) _ = Main.RunAsync(RequoteAsync); }
 
     [RelayCommand]
     private Task ConfirmAsync() => Main.RunAsync(async () =>
     {
-        if (quoteToken is null) return;
+        if (quoteToken is null || (!PendingConfirmation && (!CanConfirm || holdExpires <= Api.UtcNow))) return;
+        // Dùng lại đúng mã báo giá để máy chủ trả về vé đã phát hành nếu lần trước mất phản hồi.
+        var session = Main.SessionToken;
+        try { Api.MarkPendingPayment(recoveryId); }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            Error = "Không lưu được mã đối chiếu. Giao dịch chưa được gửi. Vui lòng liên hệ nhân viên.";
+            return;
+        }
         CanConfirm = false;
-        var result = await Api.ConfirmAsync(showtimeId, quoteToken);
-        if (result.Ok && result.Value is { } receipt) { timer.Stop(); await Main.OpenReceiptAsync(receipt); return; }
-        Error = result.Message ?? "Không hoàn tất được thanh toán.";
-        if (result.Status == HttpStatusCode.Conflict) await RequoteAsync();
+        PendingConfirmation = true;
+        Error = null;
+        const string uncertain = "Chưa xác nhận được kết quả. Kiểm tra lịch sử giao dịch trước khi thử lại cùng đơn.";
+        Services.ApiResult<AppReceiptDto> result;
+        try { result = await Api.ConfirmAsync(showtimeId, quoteToken); }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or OperationCanceledException or Services.CustomerApiException)
+        {
+            Error = uncertain;
+            return;
+        }
+        if (session.IsCancellationRequested) return;
+        if (result.Ok && result.Value is { BookingCode.Length: > 0 } receipt)
+        {
+            timer.Stop();
+            quoteToken = null;
+            PendingConfirmation = false;
+            // Giữ kết quả trên trang thanh toán nếu khách đã chuyển sang trang khác.
+            completedReceipt = receipt;
+            Api.ClearPendingPayment(recoveryId);
+            if (Main.Current == this) await Main.OpenReceiptAsync(receipt, push: false);
+            return;
+        }
+        if (result.Status is HttpStatusCode.Conflict or HttpStatusCode.BadRequest)
+        {
+            PendingConfirmation = false;
+            Api.ClearPendingPayment(recoveryId);
+            InvalidateQuote();
+            Error = result.Message;
+            if (Main.Current != this) return;
+            await RequoteAsync();
+            Error ??= result.Message;
+        }
+        else Error = uncertain;
     });
 
     [RelayCommand] private Task SeatsAsync() => Main.OpenSeatsAsync(showtimeId);
-    public override void Leave() => timer.Stop();
+    public override void Leave() { quoteRevision++; timer.Stop(); }
 }
 
 /// <summary>Biên nhận: mã nhận vé + QR để quét tại quầy POS (Ticket / Scan Online Ticket), vé và hóa đơn.</summary>

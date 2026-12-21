@@ -18,9 +18,9 @@
             <Border DockPanel.Dock="Top" Background="{StaticResource HeaderBrush}" Padding="14,10">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource NavButton}" FontSize="12.5" Content="Cuộc trò chuyện mới"
-                            Command="{Binding NewCommand}"/>
+                            IsEnabled="{Binding IsSending, Converter={x:Static local:InvertBool.Instance}}" Command="{Binding NewCommand}"/>
                     <StackPanel>
-                        <TextBlock Text="✨ Trợ lý CinemaHub" Foreground="White" FontWeight="Bold" FontSize="16"/>
+                        <TextBlock Text="Trợ lý đặt vé" Foreground="White" FontWeight="Bold" FontSize="16"/>
                         <TextBlock Text="Gợi ý phim · tìm suất · giữ ghế · lập đơn" Foreground="#B9D3EC" FontSize="12"/>
                     </StackPanel>
                 </DockPanel>
@@ -38,9 +38,11 @@
             <!-- Ô nhập -->
             <Border DockPanel.Dock="Bottom" Padding="10" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
                 <DockPanel>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Gửi" Margin="8,0,0,0"
+                    <Button DockPanel.Dock="Right" Style="{StaticResource WebButton}" Content="Dừng chờ" Margin="8,0,0,0"
+                            Visibility="{Binding IsSending, Converter={StaticResource BoolToVis}}" Command="{Binding StopCommand}"/>
+                    <Button DockPanel.Dock="Right" Visibility="{Binding IsSending, Converter={StaticResource InverseBoolToVis}}" Style="{StaticResource WebPrimary}" Content="Gửi" Margin="8,0,0,0"
                             Command="{Binding SendInputCommand}" IsDefault="False"/>
-                    <TextBox x:Name="InputBox" Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}" MaxLength="600"
+                    <TextBox x:Name="InputBox" IsUndoEnabled="False" Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}" MaxLength="600"
                              KeyDown="InputBox_KeyDown" VerticalContentAlignment="Center"
                              ToolTip="Gõ có dấu hoặc không dấu đều được, Enter để gửi"/>
                 </DockPanel>

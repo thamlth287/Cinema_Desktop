@@ -4,6 +4,8 @@
              xmlns:local="clr-namespace:CinemaPOS.Customer"
              x:Name="Root">
     <UserControl.Resources>
+        <SolidColorBrush x:Key="VipSeatBorder" Color="#F59E0B"/>
+        <SolidColorBrush x:Key="CoupleSeatBorder" Color="#DB2777"/>
         <!-- Ô chú thích màu ghế -->
         <DataTemplate x:Key="LegendItem">
             <StackPanel Orientation="Horizontal" Margin="10,0,10,6">
@@ -37,7 +39,7 @@
                                     <ContentControl.Content><local:LegendEntry Key="Available" Value="Ghế trống"/></ContentControl.Content>
                                 </ContentControl>
                                 <ContentControl ContentTemplate="{StaticResource LegendItem}">
-                                    <ContentControl.Content><local:LegendEntry Key="Sold" Value="Đã đặt / không khả dụng"/></ContentControl.Content>
+                                    <ContentControl.Content><local:LegendEntry Key="Sold" Value="Đã đặt"/></ContentControl.Content>
                                 </ContentControl>
                                 <ContentControl ContentTemplate="{StaticResource LegendItem}">
                                     <ContentControl.Content><local:LegendEntry Key="Held" Value="Đang giữ ghế (khách khác)"/></ContentControl.Content>
@@ -45,6 +47,17 @@
                                 <ContentControl ContentTemplate="{StaticResource LegendItem}">
                                     <ContentControl.Content><local:LegendEntry Key="HeldByMe" Value="Bạn đang chọn"/></ContentControl.Content>
                                 </ContentControl>
+                                <ContentControl ContentTemplate="{StaticResource LegendItem}">
+                                    <ContentControl.Content><local:LegendEntry Key="Blocked" Value="Ghế khóa"/></ContentControl.Content>
+                                </ContentControl>
+                                <StackPanel Orientation="Horizontal" Margin="10,0,10,6">
+                                    <Border Width="25" Height="22" CornerRadius="6,6,3,3" BorderThickness="2" BorderBrush="{StaticResource VipSeatBorder}"/>
+                                    <TextBlock Text="VIP" Margin="7,0,0,0" FontSize="13" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="10,0,10,6">
+                                    <Border Width="25" Height="22" CornerRadius="6,6,3,3" BorderThickness="2" BorderBrush="{StaticResource CoupleSeatBorder}"/>
+                                    <TextBlock Text="Ghế đôi" Margin="7,0,0,0" FontSize="13" VerticalAlignment="Center"/>
+                                </StackPanel>
                             </WrapPanel>
 
                             <!-- Màn hình cong -->
@@ -58,57 +71,68 @@
                                 <ItemsControl ItemsSource="{Binding Rows}" HorizontalAlignment="Center" Margin="4,0,4,10">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <ItemsControl ItemsSource="{Binding Seats}" HorizontalAlignment="Center" Margin="0,0,0,6">
-                                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Button Width="46" Height="44" Margin="3,0" Content="{Binding Label}" FontSize="12.5" FontWeight="SemiBold"
-                                                                Foreground="White" ToolTip="{Binding Tooltip}" IsEnabled="{Binding CanClick}"
-                                                                Command="{Binding DataContext.ToggleCommand, ElementName=Root}" CommandParameter="{Binding}">
-                                                            <Button.Template>
-                                                                <ControlTemplate TargetType="Button">
-                                                                    <Grid>
-                                                                        <Border x:Name="Ring" CornerRadius="12,12,7,7" BorderBrush="#244B75" BorderThickness="0" Margin="-4"/>
-                                                                        <Border x:Name="Bd" CornerRadius="10,10,5,5" BorderThickness="2">
-                                                                            <Border.Background>
-                                                                                <MultiBinding Converter="{StaticResource SeatBrush}">
-                                                                                    <Binding Path="Seat.Status"/>
-                                                                                </MultiBinding>
-                                                                            </Border.Background>
-                                                                            <Border.BorderBrush>
-                                                                                <MultiBinding Converter="{StaticResource SeatBrush}" ConverterParameter="border">
-                                                                                    <Binding Path="Seat.Status"/>
-                                                                                </MultiBinding>
-                                                                            </Border.BorderBrush>
-                                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                                        </Border>
-                                                                        <!-- Viền hồng bên trong ghế bạn đang chọn -->
-                                                                        <Border x:Name="Inner" CornerRadius="8,8,3,3" BorderBrush="#F2A1AA" BorderThickness="2" Margin="2"
-                                                                                Visibility="Collapsed"/>
-                                                                    </Grid>
-                                                                    <ControlTemplate.Triggers>
-                                                                        <DataTrigger Binding="{Binding Seat.Status}" Value="HeldByMe">
-                                                                            <Setter TargetName="Inner" Property="Visibility" Value="Visible"/>
-                                                                        </DataTrigger>
-                                                                        <Trigger Property="IsMouseOver" Value="True">
-                                                                            <Setter TargetName="Ring" Property="BorderThickness" Value="2"/>
-                                                                        </Trigger>
-                                                                        <Trigger Property="IsEnabled" Value="False">
-                                                                            <Setter Property="Cursor" Value="No"/>
-                                                                            <Setter TargetName="Ring" Property="BorderThickness" Value="0"/>
-                                                                        </Trigger>
-                                                                    </ControlTemplate.Triggers>
-                                                                </ControlTemplate>
-                                                            </Button.Template>
-                                                            <Button.Style>
-                                                                <Style TargetType="Button">
-                                                                    <Setter Property="Cursor" Value="Hand"/>
-                                                                </Style>
-                                                            </Button.Style>
-                                                        </Button>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
+                                            <DockPanel Margin="0,0,0,6">
+                                                <TextBlock DockPanel.Dock="Left" Text="{Binding Row}" Width="24" VerticalAlignment="Center"
+                                                           FontWeight="SemiBold" Foreground="{StaticResource WebHeading}"/>
+                                                <ItemsControl ItemsSource="{Binding Seats}">
+                                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Button Width="46" Height="44" Margin="3,0" Content="{Binding Label}" FontSize="12.5" FontWeight="SemiBold"
+                                                                    Foreground="White" ToolTip="{Binding Tooltip}" IsEnabled="{Binding CanClick}"
+                                                                    ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding Tooltip}"
+                                                                    Command="{Binding DataContext.ToggleCommand, ElementName=Root}" CommandParameter="{Binding}">
+                                                                <Button.Template>
+                                                                    <ControlTemplate TargetType="Button">
+                                                                        <Grid>
+                                                                            <Border x:Name="Ring" CornerRadius="12,12,7,7" BorderBrush="#244B75" BorderThickness="0" Margin="-4"/>
+                                                                            <Border x:Name="Bd" CornerRadius="10,10,5,5" BorderThickness="2">
+                                                                                <Border.Background>
+                                                                                    <MultiBinding Converter="{StaticResource SeatBrush}">
+                                                                                        <Binding Path="Seat.Status"/>
+                                                                                    </MultiBinding>
+                                                                                </Border.Background>
+                                                                                <Border.BorderBrush>
+                                                                                    <MultiBinding Converter="{StaticResource SeatBrush}" ConverterParameter="border">
+                                                                                        <Binding Path="Seat.Status"/>
+                                                                                    </MultiBinding>
+                                                                                </Border.BorderBrush>
+                                                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                            </Border>
+                                                                            <!-- Viền hồng bên trong ghế bạn đang chọn -->
+                                                                            <Border x:Name="Inner" CornerRadius="8,8,3,3" BorderBrush="#F2A1AA" BorderThickness="2" Margin="2"
+                                                                                    Visibility="Collapsed"/>
+                                                                        </Grid>
+                                                                        <ControlTemplate.Triggers>
+                                                                            <DataTrigger Binding="{Binding Seat.SeatType}" Value="VIP">
+                                                                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource VipSeatBorder}"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding IsCouple}" Value="True">
+                                                                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource CoupleSeatBorder}"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Seat.Status}" Value="HeldByMe">
+                                                                                <Setter TargetName="Inner" Property="Visibility" Value="Visible"/>
+                                                                            </DataTrigger>
+                                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                                <Setter TargetName="Ring" Property="BorderThickness" Value="2"/>
+                                                                            </Trigger>
+                                                                            <Trigger Property="IsEnabled" Value="False">
+                                                                                <Setter Property="Cursor" Value="No"/>
+                                                                                <Setter TargetName="Ring" Property="BorderThickness" Value="0"/>
+                                                                            </Trigger>
+                                                                        </ControlTemplate.Triggers>
+                                                                    </ControlTemplate>
+                                                                </Button.Template>
+                                                                <Button.Style>
+                                                                    <Style TargetType="Button">
+                                                                        <Setter Property="Cursor" Value="Hand"/>
+                                                                    </Style>
+                                                                </Button.Style>
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </DockPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
@@ -193,8 +217,10 @@
                                     </TextBlock.Style>
                                 </TextBlock>
                                 <Button Style="{StaticResource WebPrimary}" Content="Tiếp tục: combo và thanh toán ›" Margin="0,16,0,0" MinHeight="46" FontSize="15"
-                                        Command="{Binding ContinueCommand}" IsEnabled="{Binding CanCheckout}"/>
-                                <Button Style="{StaticResource GhostButton}" Content="✨ Nhờ trợ lý chọn ghế đẹp" Margin="0,8,0,0" Command="{Binding AskCommand}"/>
+                                        Command="{Binding ContinueCommand}"/>
+                                <Button Content="Cập nhật sơ đồ ghế" Command="{Binding RefreshSeatsCommand}" Margin="0,8,0,0"
+                                        Style="{StaticResource WebButton}"/>
+                                <Button Style="{StaticResource WebButton}" Content="Gợi ý chỗ ngồi" Margin="0,8,0,0" Command="{Binding AskCommand}"/>
                                 <TextBlock Text="Giá vé, loại vé và hạn giữ ghế do hệ thống rạp xác nhận lại khi thanh toán." Style="{StaticResource WebMutedText}"
                                            FontSize="12.5" Margin="0,14,0,0"/>
                             </StackPanel>

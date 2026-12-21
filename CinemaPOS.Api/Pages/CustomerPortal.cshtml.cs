@@ -33,6 +33,7 @@ public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, 
     public bool ShowLogin { get; private set; }
     public int? RevealedReviewId { get; private set; }   // đánh giá spoiler khách đã chủ động bấm xem
     public List<MovieReview> PublicReviews { get; private set; } = [];
+    public string? SummaryNote { get; private set; }
     public ReviewSummary? Summary { get; private set; }
     public bool CanReview { get; private set; }
     [TempData] public string? ReviewNotice { get; set; }
@@ -70,10 +71,20 @@ public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, 
         if (Movie is null) return NotFound();
         PublicReviews = await db.MovieReviews.AsNoTracking().Where(r => r.MovieId == Movie.Id && r.Status == "Approved")
             .OrderByDescending(r => r.Id).ToListAsync(HttpContext.RequestAborted);
-        Summary = ReviewSummary.From(await db.MovieReviewSummaries.AsNoTracking().SingleOrDefaultAsync(s => s.MovieId == Movie.Id));
-        if (customer?.HasClaim("customer_type", "member") == true && int.TryParse(customer.FindFirstValue(ClaimTypes.NameIdentifier), out var memberId))
-            CanReview = await reviews.WatchedAtAsync(Movie.Id, memberId) != null
-                && !await db.MovieReviews.AnyAsync(r => r.MovieId == Movie.Id && r.MemberId == memberId);
+        var cached = await db.MovieReviewSummaries.AsNoTracking().SingleOrDefaultAsync(s => s.MovieId == Movie.Id, HttpContext.RequestAborted);
+        Summary = ReviewSummary.From(cached);
+        if (cached != null && Summary != null)
+        {
+            var eligible = PublicReviews.Where(r => !r.IsSpoiler && !r.IsToxic).ToList();
+            var sample = cached.SampleSize is int size ? $"Tóm tắt từ {size}/{cached.ReviewedCountAtGen} bài, ưu tiên bài mới và bài 1–3 sao. " : "";
+            var updated = cached.LastGeneratedAt == default ? "" : $"Cập nhật {cached.LastGeneratedAt + SeedData.VnOffset:HH:mm dd/MM/yyyy}. ";
+            var ratings = eligible.Count == 0 ? "" :
+                $"{100.0 * eligible.Count(r => r.Rating >= 4) / eligible.Count:0.#}% trong {eligible.Count} bài hợp lệ hiện tại chấm 4 hoặc 5 sao.";
+            SummaryNote = (sample + updated + ratings).Trim();
+        }
+        if (await ChatConversationService.ReadCustomerAsync(HttpContext) is { } reviewer)
+            CanReview = await reviews.FindPurchaseAsync(Movie.Id, reviewer, HttpContext.RequestAborted) != null
+                && !await reviews.HasReviewAsync(Movie.Id, reviewer, HttpContext.RequestAborted);
 
         var availabilityNow = DateTime.UtcNow;
         var startUtc = SelectedDate.ToDateTime(TimeOnly.MinValue) - SeedData.VnOffset;
@@ -95,24 +106,30 @@ public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, 
 
     public async Task<IActionResult> OnPostReviewAsync(int movieId, int rating, string? content)
     {
-        var customer = (await HttpContext.AuthenticateAsync(Scheme)).Principal;
-        if (customer?.HasClaim("customer_type", "member") != true ||
-            !int.TryParse(customer.FindFirstValue(ClaimTypes.NameIdentifier), out var memberId)) return StatusCode(403);
-        var cinema = await reviews.WatchedAtAsync(movieId, memberId);
-        if (cinema is null) return StatusCode(403);
+        var ct = HttpContext.RequestAborted;
+        var customer = await ChatConversationService.ReadCustomerAsync(HttpContext);
+        if (customer is null || await reviews.FindPurchaseAsync(movieId, customer, ct) is not { } purchase)
+            return StatusCode(403);
         content = content?.Trim();
         if (!ModelState.IsValid || rating is < 1 or > 5 || content is not { Length: > 0 and <= 2000 }) return BadRequest();
-        var review = new MovieReview { MovieId = movieId, CinemaId = cinema.Value, MemberId = memberId, Rating = rating, Content = content };
-        db.MovieReviews.Add(review);
-        try { await db.SaveChangesAsync(); }
-        catch (DbUpdateException ex) when (ex.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 })
+        if (await reviews.HasReviewAsync(movieId, customer, ct))
         {
+            ReviewNotice = "Bạn đã gửi đánh giá cho phim này.";
+            return RedirectToPage(new { movieId });
+        }
+        var review = new MovieReview { MovieId = movieId, CinemaId = purchase.CinemaId, MemberId = customer.MemberId,
+            GuestCartId = purchase.GuestCartId, Rating = rating, Content = content };
+        db.MovieReviews.Add(review);
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException)
+        {
+            if (!await reviews.HasReviewAsync(movieId, customer, ct)) throw;
             ReviewNotice = "Bạn đã gửi đánh giá cho phim này.";
             return RedirectToPage(new { movieId });
         }
         // AI kiểm duyệt ở nền (AI-05): khách không phải chờ LLM; nếu AI gián đoạn đánh giá vẫn được lưu chờ duyệt (BR-17)
         moderation.Enqueue(review.Id);
-        ReviewNotice = "Đã nhận đánh giá của bạn. AI đang kiểm duyệt, đánh giá thường hiển thị sau vài giây.";
+        ReviewNotice = "Đã gửi đánh giá. Đánh giá sẽ hiển thị sau khi được duyệt.";
         return RedirectToPage(new { movieId });
     }
 

@@ -42,8 +42,13 @@ public class AnalystController(AppDbContext db, TextToSqlService analyst) : Cont
         catch (AnalystUnavailable ex) { log.Status = "Unavailable"; log.Reason = Trim(ex.Message); return StatusCode(503,new { message = ex.Message }); }
         catch (Exception ex) when (ex is SqlException or HttpRequestException or JsonException or OperationCanceledException or InvalidOperationException or KeyNotFoundException or IndexOutOfRangeException)
         {
-            log.Status = ex is OperationCanceledException ? "CancelledOrTimeout" : "Error";
+            if (ex is OperationCanceledException && ct.IsCancellationRequested) throw;
+            bool timeout = ex is OperationCanceledException or SqlException { Number: -2 };
+            log.Status = timeout ? "Timeout" : "Error";
             log.Reason = Trim(ex is SqlException sql ? $"SqlException {sql.Number}" : ex.GetType().Name);
+            if (timeout) return StatusCode(504, new { message = log.GeneratedSql is null
+                ? "Gemini phản hồi quá thời gian. Vui lòng thử lại."
+                : "Truy vấn dữ liệu quá thời gian. Hãy thu hẹp khoảng ngày hoặc chọn một rạp." });
             return StatusCode(503,new { message = "Không thể hoàn tất phân tích. Hãy kiểm tra kết nối Gemini, SQL chỉ đọc hoặc thu hẹp câu hỏi." });
         }
         finally

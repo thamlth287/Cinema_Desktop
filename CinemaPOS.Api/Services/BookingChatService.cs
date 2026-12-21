@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using System.Text.Json;
 using CinemaPOS.Api.Data;
 using CinemaPOS.Api.Entities;
@@ -110,7 +111,7 @@ public sealed partial class BookingChatService(AppDbContext db, SeatHoldService 
     // ===== Phim =====
 
     private sealed record MovieRow(int Id, string Title, string Genre, string AgeRating, int DurationMinutes, string Format,
-        string Description, string? TrailerFileName, MovieReviewSummary? Summary, List<int> Ratings, DateTime? NextShow, bool ShowsToday);
+        string Description, string? TrailerFileName, MovieReviewSummary? Summary, int RatingCount, double AverageRating, DateTime? NextShow, bool HasOpened);
 
     private List<MovieRow>? movieCache;
     private DateTime movieCacheAtUtc;
@@ -131,11 +132,14 @@ public sealed partial class BookingChatService(AppDbContext db, SeatHoldService 
     {
         var now = DateTime.UtcNow;
         var todayEnd = DateOnly.FromDateTime(now + SeedData.VnOffset).AddDays(1).ToDateTime(TimeOnly.MinValue) - SeedData.VnOffset;
+        // Chỉ lấy số lượng và điểm trung bình để tránh lặp mô tả và bản tóm tắt theo từng đánh giá.
+        var reviews = db.MovieReviews.Where(r => r.Status == "Approved" && !r.IsToxic);
         return await db.Movies.AsNoTracking().Select(m => new MovieRow(m.Id, m.Title, m.Genre, m.AgeRating, m.DurationMinutes, m.Format,
                 m.Description, m.TrailerFileName, m.ReviewSummary,
-                db.MovieReviews.Where(r => r.MovieId == m.Id && r.Status == "Approved" && !r.IsToxic).Select(r => r.Rating).ToList(),
+                reviews.Count(r => r.MovieId == m.Id),
+                reviews.Where(r => r.MovieId == m.Id).Average(r => (double?)r.Rating) ?? 0,
                 db.Showtimes.Where(s => s.MovieId == m.Id && s.StartAt > now && !s.Room.Cinema.IsDemo).Min(s => (DateTime?)s.StartAt),
-                db.Showtimes.Any(s => s.MovieId == m.Id && s.StartAt > now && s.StartAt < todayEnd && !s.Room.Cinema.IsDemo)))
+                db.Showtimes.Any(s => s.MovieId == m.Id && s.StartAt < todayEnd && !s.Room.Cinema.IsDemo)))
             .ToListAsync(ct);
     }
 
@@ -157,13 +161,13 @@ public sealed partial class BookingChatService(AppDbContext db, SeatHoldService 
         var status = a.Status?.Trim().ToLowerInvariant();
         var pool = status switch
         {
-            "upcoming" => all.Where(m => !m.ShowsToday).ToList(),
+            "upcoming" => all.Where(m => !m.HasOpened).ToList(),
             "all" => all,
-            _ => string.IsNullOrWhiteSpace(a.Title) ? all.Where(m => m.NextShow != null).ToList() : all,
+            _ => string.IsNullOrWhiteSpace(a.Title) ? all.Where(m => m.HasOpened && m.NextShow != null).ToList() : all,
         };
         var list = Filter(pool, a);
         if (string.IsNullOrWhiteSpace(a.Title))
-            list = list.OrderByDescending(m => m.Ratings.Count > 0 ? m.Ratings.Average() : 0).ThenByDescending(m => m.Ratings.Count)
+            list = list.OrderByDescending(m => m.AverageRating).ThenByDescending(m => m.RatingCount)
                 .ThenBy(m => m.NextShow ?? DateTime.MaxValue).ThenBy(m => m.Title).ToList();
         if (status == "upcoming") list = list.OrderBy(m => m.NextShow ?? DateTime.MaxValue).ThenBy(m => m.Title).ToList();
         list = list.Take(6).ToList();
@@ -176,13 +180,13 @@ public sealed partial class BookingChatService(AppDbContext db, SeatHoldService 
         return string.Join("\n\n", list.Select(m =>
         {
             var lines = new List<string> { $"{m.Title} · {(string.IsNullOrWhiteSpace(m.Genre) ? "chưa phân loại" : m.Genre)} · {m.AgeRating} · {m.DurationMinutes} phút · {m.Format}" };
-            if (m.Ratings.Count > 0) lines.Add($"Khán giả chấm {m.Ratings.Average():0.0}/5 ({m.Ratings.Count} đánh giá).");
-            lines.Add(m.NextShow is { } next ? $"{(m.ShowsToday ? "Suất gần nhất" : "Có lịch từ")} {Day(next + SeedData.VnOffset)}." : "Chưa có lịch chiếu.");
+            if (m.RatingCount > 0) lines.Add($"Khán giả chấm {m.AverageRating:0.0}/5 ({m.RatingCount} đánh giá).");
+            lines.Add(m.NextShow is { } next ? $"{(m.HasOpened ? "Suất gần nhất" : "Có lịch từ")} {Day(next + SeedData.VnOffset)}." : "Chưa có lịch chiếu.");
             if (!string.IsNullOrWhiteSpace(m.Description)) lines.Add(brief ? FirstSentence(m.Description, 140) : m.Description.Trim());
             var summary = ReviewSummary.From(m.Summary);
             if (summary is not null)
             {
-                lines.Add("AI tóm tắt đánh giá: " + summary.Overall);
+                lines.Add("Tóm tắt đánh giá: " + summary.Overall);
                 if (!brief && summary.Pros.Length > 0) lines.Add("Khen: " + string.Join("; ", summary.Pros));
                 if (!brief && summary.Cons.Length > 0) lines.Add("Chê: " + string.Join("; ", summary.Cons));
             }
@@ -196,8 +200,8 @@ public sealed partial class BookingChatService(AppDbContext db, SeatHoldService 
         if (m.TrailerFileName is not null) actions.Add(ChatAction.Link("Trailer", $"/api/movies/{m.Id}/trailer"));
         if (m.NextShow is not null) actions.Add(ChatAction.Ask("Đặt vé", $"Đặt vé phim {m.Title}"));
         var lines = new List<string>();
-        if (m.Ratings.Count > 0) lines.Add($"★ {m.Ratings.Average():0.0}/5 · {m.Ratings.Count} đánh giá");
-        lines.Add(m.NextShow is { } next ? $"{(m.ShowsToday ? "Suất gần nhất" : "Khởi chiếu")} {Day(next + SeedData.VnOffset)}" : "Chưa có lịch chiếu");
+        if (m.RatingCount > 0) lines.Add($"★ {m.AverageRating:0.0}/5 · {m.RatingCount} đánh giá");
+        lines.Add(m.NextShow is { } next ? $"{(m.HasOpened ? "Suất gần nhất" : "Khởi chiếu")} {Day(next + SeedData.VnOffset)}" : "Chưa có lịch chiếu");
         var meta = string.Join(" · ", new[] { m.Genre, $"{m.DurationMinutes} phút", m.AgeRating, m.Format }.Where(x => !string.IsNullOrWhiteSpace(x)));
         return new(m.Title, meta, Poster(m.TrailerFileName),
             string.IsNullOrWhiteSpace(m.Description) ? null : FirstSentence(m.Description, 140), lines, null, actions);
@@ -236,6 +240,9 @@ public sealed partial class BookingChatService(AppDbContext db, SeatHoldService 
             || (a.Until != null && !TimeOnly.TryParseExact(a.Until, "HH:mm", out until)) || from > until)
             return "Bạn vui lòng cho biết ngày và khoảng giờ chiếu hợp lệ.";
         if (a.DateTo != null) dateTo = DateOnly.ParseExact(a.DateTo, "yyyy-MM-dd");
+        if (a.Count is < 1 or > 10)
+            return "Mỗi lần đặt từ 1 đến 10 vé. Bạn muốn tìm suất cho bao nhiêu người trong giới hạn này?";
+        if (dateTo < date || dateTo?.Year > 9998) return "Bạn vui lòng chọn ngày kết thúc hợp lệ, từ ngày bắt đầu trở đi.";
         var lastDay = dateTo is { } to && to > date ? (to.DayNumber - date.DayNumber > MaxRangeDays ? date.AddDays(MaxRangeDays) : to) : date;
 
         var movies = await LoadMoviesAsync(ct);
@@ -255,18 +262,30 @@ public sealed partial class BookingChatService(AppDbContext db, SeatHoldService 
             if (cinemas.Count == 0) return $"Không tìm thấy rạp \"{a.Cinema}\". Bạn có thể hỏi danh sách rạp.";
             shows = shows.Where(s => cinemas.Contains(s.CinemaId));
         }
-        var count = Math.Clamp(a.Count ?? 1, 1, 10);
-        var found = await QueryShowsAsync(shows, date, lastDay, from, until, count, ct);
+        var count = a.Count ?? 1;
+        var range = lastDay == date ? $"ngày {date:dd/MM}" : $"từ {date:dd/MM} đến {lastDay:dd/MM}";
+        if (a.From != null) range += $" từ {a.From}";
+        if (a.Until != null) range += $" đến {a.Until}";
+        var next = dateTo > lastDay ? $" Để xem tiếp, hãy hỏi lịch từ {lastDay.AddDays(1):dd/MM/yyyy} đến {dateTo:dd/MM/yyyy}." : "";
+        if (a.AfterUtc is DateTime after && a.AfterId is int id)
+            shows = shows.Where(s => s.StartAt > after || (s.StartAt == after && s.Id > id));
+        var found = await QueryShowsAsync(shows, date, lastDay, from, until, count, ct, 9);
+        if (found.Count > 8)
+        {
+            found.RemoveAt(8);
+            message.NextPage = a with { Date = date.ToString("yyyy-MM-dd"), AfterUtc = found[^1].StartAt, AfterId = found[^1].Id };
+            next = " Còn suất khác trong khoảng này.";
+        }
+        if (a.AfterId != null && found.Count == 0) return $"Không còn suất phù hợp {range}.{next}";
         if (found.Count > 0)
         {
-            AddShowtimes(message, found, null);
-            message.Brief = found.Count == 1 ? "Có 1 suất phù hợp:" : $"Có {found.Count} suất phù hợp:";
-            return string.Join("\n", found.Select(Line)) + "\nBạn chọn suất nào để xem giá và sơ đồ ghế?";
+            AddShowtimes(message, found, $"Lịch chiếu {range}.{next}");
+            message.Brief = $"Hiển thị {found.Count} suất phù hợp {range}.{next}";
+            return string.Join("\n", found.Select(Line)) + "\n" + message.Brief + "\nBạn chọn suất nào để xem giá và sơ đồ ghế?";
         }
         // Không có suất đúng yêu cầu: gợi ý các suất gần nhất cùng bộ lọc phim trong 7 ngày tới
         var near = await QueryShowsAsync(shows, today, today.AddDays(MaxRangeDays), TimeOnly.MinValue, TimeOnly.MaxValue, count, ct, 4);
-        var range = lastDay == date ? $"ngày {date:dd/MM}" : $"từ {date:dd/MM} đến {lastDay:dd/MM}";
-        var none = $"Chưa tìm thấy suất còn đủ ghế {range} với bộ lọc này.";
+        var none = $"Chưa tìm thấy suất còn đủ ghế {range} với bộ lọc này.{next}";
         if (near.Count == 0) return none;
         AddShowtimes(message, near, "Suất gần nhất còn chỗ");
         message.Brief = none + " Đây là các suất gần nhất còn chỗ:";
@@ -276,19 +295,31 @@ public sealed partial class BookingChatService(AppDbContext db, SeatHoldService 
     private sealed record ShowRow(int Id, string Title, string AgeRating, DateTime StartAt, string Room, string Cinema, int Free);
 
     private async Task<List<ShowRow>> QueryShowsAsync(IQueryable<Showtime> shows, DateOnly date, DateOnly lastDay, TimeOnly from, TimeOnly until,
-        int count, CancellationToken ct, int take = 12)
+        int count, CancellationToken ct, int take = 8)
     {
         var start = date.ToDateTime(TimeOnly.MinValue) - SeedData.VnOffset;
         var end = lastDay.ToDateTime(TimeOnly.MaxValue) - SeedData.VnOffset;
         var now = DateTime.UtcNow;
-        var rows = (await shows.Where(s => s.StartAt >= start && s.StartAt <= end)
+        shows = shows.Where(s => s.StartAt >= start && s.StartAt <= end);
+        if (from != TimeOnly.MinValue || until != TimeOnly.MaxValue)
+        {
+            // Mỗi ngày có một khoảng UTC riêng để SQL lọc trước khi đếm ghế và giới hạn kết quả.
+            var windows = Enumerable.Range(0, lastDay.DayNumber - date.DayNumber + 1).Select(i =>
+            {
+                var day = date.AddDays(i);
+                var min = day.ToDateTime(from) - SeedData.VnOffset;
+                var max = day.ToDateTime(until) - SeedData.VnOffset;
+                return shows.Where(s => s.StartAt >= min && s.StartAt <= max);
+            });
+            shows = windows.Aggregate((left, right) => left.Concat(right));
+        }
+        return (await shows
             .Select(s => new { s.Id, s.Movie.Title, s.Movie.AgeRating, s.StartAt, Room = s.Room.Name, Cinema = s.Room.Cinema.Name,
                 Free = s.Room.Seats.Count(seat => !seat.IsBlocked
                     && !db.TicketSeats.Any(t => t.ShowtimeId == s.Id && t.SeatId == seat.Id && t.IsActive)
                     && !db.SeatHolds.Any(h => h.ShowtimeId == s.Id && h.SeatId == seat.Id && h.ExpiresAtUtc > now)) })
-            .Where(s => s.Free >= count).OrderBy(s => s.StartAt).ThenBy(s => s.Id).Take(200).ToListAsync(ct))
+            .Where(s => s.Free >= count).OrderBy(s => s.StartAt).ThenBy(s => s.Id).Take(take).ToListAsync(ct))
             .Select(s => new ShowRow(s.Id, s.Title, s.AgeRating, s.StartAt, s.Room, s.Cinema, s.Free)).ToList();
-        return rows.Where(s => TimeOnly.FromDateTime(s.StartAt + SeedData.VnOffset) is var t && t >= from && t <= until).Take(take).ToList();
     }
 
     private static string Line(ShowRow s) =>
@@ -396,10 +427,10 @@ public sealed partial class BookingChatService(AppDbContext db, SeatHoldService 
         if (type == OnlineTicketTypes.Child && !OnlineTicketTypes.ChildAllowed(context.AgeRating))
             return $"Phim này có nhãn {context.AgeRating} nên không bán vé trẻ em. Bạn chọn vé Adult hoặc U22 nhé.";
         bool couple = ticket.IsCouple;
-        // Khách đổi suất: ghế đang giữ ở suất khác không còn phù hợp → bỏ trước khi giữ suất mới
+        // Khách đổi suất: ghế đang giữ ở suất khác không còn phù hợp → chỉ bỏ khi giữ thành công suất mới
         var notes = new List<string>();
         var other = await db.SeatHolds.Where(h => h.CartId == cart && h.TerminalId == SeatHold.OnlineTerminalId
-            && h.ShowtimeId != map.ShowtimeId && h.ExpiresAtUtc > DateTime.UtcNow).ToListAsync();
+            && h.ShowtimeId != map.ShowtimeId && h.ExpiresAtUtc > DateTime.UtcNow).Select(h => h.Id).ToListAsync();
         // Khách đổi số vé/ghế trên cùng suất: ghế mình đang giữ được tính là trống khi chọn lại
         var seats = map.Seats.Select(s => s.Status == SeatStatus.HeldByMe ? s with { Status = SeatStatus.Available } : s).ToList();
         var picked = Suggest(seats, a.Count.Value, couple, a.Rows ?? [], a.Position);
@@ -429,28 +460,18 @@ public sealed partial class BookingChatService(AppDbContext db, SeatHoldService 
                 + Alternative(Suggest(seats, a.Count.Value, couple, [], a.Position));
         if (picked.Any(s => !prices!.Prices.Any(p => p.TicketTypeId == ticket.Id && p.SeatType == s.SeatType)))
             return $"Chưa có giá vé {ticket.Name} online cho cụm ghế này.";
-        if (mine.Count > 0 && mine.Select(s => s.Id).Order().SequenceEqual(picked.Select(s => s.Id).Order()))
-        {
-            // Cùng ghế, có thể khác loại vé: cập nhật loại vé trên ghế đang giữ
-            await holds.HoldOnlineAsync(cinemaId, new(map.ShowtimeId, cart, mine.Select(s => s.Id).ToList()), expiry, fromChat: true, ticketType: type);
-            return $"Bạn đang giữ đúng các ghế {string.Join(", ", mine.Select(Label))} (vé {ticket.Name}). Bạn muốn thêm combo hay lập đơn chỉ có vé?";
-        }
-        if (mine.Count > 0)
-            await holds.ReleaseAsync(cinemaId, new(map.ShowtimeId, cart, mine.Select(s => s.Id).ToList()), online: true);
-        var result = await holds.HoldOnlineAsync(cinemaId, new(map.ShowtimeId, cart, picked.Select(s => s.Id).ToList()), expiry, fromChat: true, ticketType: type);
+        var oldIds = mine.Select(s => s.Id).ToList();
+        var newIds = picked.Select(s => s.Id).ToList();
+        var result = await holds.HoldOnlineAsync(cinemaId, new(map.ShowtimeId, cart, newIds), expiry,
+            fromChat: true, ticketType: type, previousSeats: oldIds, previousHolds: other);
         if (!result.Success)
         {
-            if (mine.Count > 0)   // giữ lại ghế cũ nếu không đổi được
-                await holds.HoldOnlineAsync(cinemaId, new(map.ShowtimeId, cart, mine.Select(s => s.Id).ToList()), expiry, fromChat: true);
             var latest = await holds.GetSeatMapAsync(cinemaId, map.ShowtimeId, cart, online: true);
             return result.Message + " " + Alternative(Suggest(latest?.Seats ?? [], a.Count.Value, couple, [], a.Position));
         }
-        if (other.Count > 0)
-        {
-            db.SeatHolds.RemoveRange(other);
-            await db.SaveChangesAsync();
-            notes.Add($"Đã bỏ {other.Count} ghế đang giữ ở suất khác.");
-        }
+        if (oldIds.ToHashSet().SetEquals(newIds))
+            return $"Bạn đang giữ đúng các ghế {string.Join(", ", mine.Select(Label))} (vé {ticket.Name}). Bạn muốn thêm combo hay lập đơn chỉ có vé?";
+        if (other.Count > 0) notes.Add($"Đã bỏ {other.Count} ghế đang giữ ở suất khác.");
         if (mine.Count > 0) notes.Add($"Đã đổi từ ghế {string.Join(", ", mine.Select(Label))}.");
         var held = picked.Select(s => s with { Status = SeatStatus.HeldByMe }).ToList();
         var estimate = Estimate(held, prices!, held.ToDictionary(s => s.Id, _ => (string?)type), context.AgeRating);
@@ -726,13 +747,50 @@ public sealed partial class BookingChatService(AppDbContext db, SeatHoldService 
     /// </summary>
     public async Task<BookingChatMessage> FallbackSearchAsync(string question, Guid cart, CancellationToken ct)
     {
-        var text = " " + ChatText.Normalize(question) + " ";
+        var text = " " + ChatFastRoute.NormalizeTime(question) + " ";
         bool Has(string[] words) => words.Any(w => text.Contains(" " + w + " ") || text.Contains(" " + w));
         BookingToolCall call;
         var movies = await LoadMoviesAsync(ct);
         var named = movies.Where(m => ChatText.Score(m.Title, question) >= 0.75).ToList();
-        if (named.Count > 0) call = new("search_movies_and_showtimes", new(Title: named[0].Title,
-            DateTo: DateOnly.FromDateTime(DateTime.UtcNow + SeedData.VnOffset).AddDays(2).ToString("yyyy-MM-dd")));
+        string? filters = null;
+        if (named.Count > 0 || Has(["lich chieu", "con suat", "co phim gi", "tim suat"]))
+        {
+            BookingChatMessage Ask(string answer) => new() { Tool = "fallback_search", Answer = answer };
+            var today = DateOnly.FromDateTime(DateTime.UtcNow + SeedData.VnOffset);
+            var day = text.Contains(" ngay mot ") ? today.AddDays(2) : text.Contains(" mai ") ? today.AddDays(1) : today;
+            var explicitDay = day != today || text.Contains(" hom nay ") || text.Contains(" toi nay ");
+            if (Regex.IsMatch(text, @" (cuoi tuan|thu [2-7]|chu nhat|ngay \d+) ") || Regex.IsMatch(question, @"\d[/-]\d"))
+                return Ask("Bạn muốn xem hôm nay hay ngày mai?");
+            if (Regex.IsMatch(text, @" (truoc |den \d|tu \d+h\S* den |buoi sang |buoi chieu )"))
+                return Ask("Bạn cho biết một mốc bắt đầu cụ thể, ví dụ sau 18h30 nhé.");
+            var time = Regex.Match(text, @" (?:sau |tu |luc )?(?<hour>[01]?\d|2[0-3])h(?<minute>[0-5]\d)?(?<pm> toi)? ");
+            var from = time.Success ? ChatFastRoute.ParseHour(time)
+                : text.Contains(" toi nay ") || text.Contains(" toi mai ") ? "18:00" : null;
+            var evening = text.Contains(" toi mai ") || text.Contains(" toi nay ");
+            if (time.Success && (from == null || evening && string.CompareOrdinal(from, "18:00") < 0)
+                || !time.Success && Regex.IsMatch(text, @" (sau (?!nguoi |ve |ghe )|luc |[0-9]+h)"))
+                return Ask("Bạn muốn xem sau mấy giờ? Ví dụ sau 20h30.");
+            var group = Regex.Match(text, @" (\d{1,4}|mot|hai|ba|bon|tu|nam|sau|bay|tam|chin|muoi) (ve|nguoi|ghe) ");
+            string[] words = ["", "mot", "hai", "ba", "bon", "nam", "sau", "bay", "tam", "chin", "muoi"];
+            var amount = group.Groups[1].Value;
+            int? count = !group.Success ? null : int.TryParse(amount, out var n) ? n : Array.IndexOf(words, amount == "tu" ? "bon" : amount);
+            string? cinema = null;
+            var place = Regex.Match(text, @" (?:o |tai )?(?:rap |o |tai )(?<place>.+?)(?= (?:cho |sau |luc |toi |hom |ngay |mai |\d+ (?:ve|nguoi|ghe) |$))");
+            if (place.Success)
+            {
+                var names = await db.Cinemas.Where(c => !c.IsDemo).Select(c => new { c.Name, c.Address }).ToListAsync(ct);
+                var needle = " " + place.Groups["place"].Value + " ";
+                var matches = names.Where(c => (" " + ChatText.Normalize(c.Name + " " + c.Address) + " ").Contains(needle))
+                    .Select(c => c.Name).ToList();
+                if (matches.Count != 1) return Ask("Bạn cho mình tên đầy đủ của rạp để lọc lịch chiếu nhé.");
+                cinema = matches[0];
+            }
+            if (named.Count > 1) return Ask("Bạn muốn xem phim nào trong các phim này? " + string.Join(", ", named.Take(4).Select(m => m.Title)));
+            call = new("search_movies_and_showtimes", new(Title: named.FirstOrDefault()?.Title,
+                Date: day.ToString("yyyy-MM-dd"), DateTo: explicitDay ? null : today.AddDays(2).ToString("yyyy-MM-dd"),
+                Cinema: cinema, Count: count, From: from, Until: text.Contains(" luc ") ? from : null));
+            filters = string.Join(" · ", new[] { call.Args.Title, cinema, count == null ? null : $"{count} vé" }.Where(s => s != null));
+        }
         else if (Has(PromoWords)) call = new("get_promotions", new());
         else if (Has(PriceWords)) call = new("get_ticket_prices", new());
         else if (Has(ComboWords)) call = new("recommend_concessions", new());
@@ -741,7 +799,11 @@ public sealed partial class BookingChatService(AppDbContext db, SeatHoldService 
         else if (text.Contains(" ve cua toi") || text.Contains(" don cua toi") || text.Contains(" ma dat ve")) call = new("search_my_bookings", new());
         else call = new("get_movie_info", new());
         var result = await ExecuteAsync(call, cart, DateTime.UtcNow.AddMinutes(15), ct);
-        if (named.Count > 0 && result.Blocks.Count == 0) result = await ExecuteAsync(new("get_movie_info", new(Title: named[0].Title)), cart, DateTime.UtcNow, ct);
+        if (!string.IsNullOrEmpty(filters))
+        {
+            result.Answer = filters + "\n" + result.Answer;
+            if (result.Brief != null) result.Brief = filters + "\n" + result.Brief;
+        }
         result.Tool = "fallback_search";
         return result;
     }
@@ -779,14 +841,15 @@ public sealed partial class BookingChatService(AppDbContext db, SeatHoldService 
                              join ticket in db.Tickets on order.Id equals ticket.OrderId
                              join show in db.Showtimes on ticket.ShowtimeId equals show.Id
                              where order.MemberId == memberId && order.Status == OrderStatus.Paid && ticket.Status == TicketStatus.Valid
-                             select new { show.StartAt, show.Movie.Title, show.Movie.Genre })
+                                 && show.EndAt < DateTime.UtcNow
+                             select new { show.Id, show.StartAt, show.Movie.Title, show.Movie.Genre }).Distinct()
             .AsNoTracking().OrderByDescending(x => x.StartAt).Take(30).ToListAsync(ct);
         var recent = watched.DistinctBy(x => x.Title).Take(5).ToList();
         if (recent.Count == 0) return null;
         var genres = watched.SelectMany(x => (x.Genre ?? "").Split([',', '/'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             .GroupBy(g => g, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Take(2).Select(g => g.Key).ToList();
-        return "Thành viên này đã xem gần đây: " + string.Join(", ", recent.Select(x => string.IsNullOrWhiteSpace(x.Genre) ? x.Title : $"{x.Title} ({x.Genre})"))
-            + (genres.Count > 0 ? $"; hay xem thể loại {string.Join(", ", genres)}." : ".");
+        return "Thành viên này đã đặt vé cho các suất đã kết thúc: " + string.Join(", ", recent.Select(x => string.IsNullOrWhiteSpace(x.Genre) ? x.Title : $"{x.Title} ({x.Genre})"))
+            + (genres.Count > 0 ? $"; hay đặt thể loại {string.Join(", ", genres)}." : ".");
     }
 
     private async Task<string> DescribeHoldsAsync(Guid cart, CancellationToken ct)
@@ -880,17 +943,38 @@ public sealed partial class BookingChatService(AppDbContext db, SeatHoldService 
 
     private static readonly JsonSerializerOptions CallJson = new(JsonSerializerDefaults.Web);
 
+    internal static BookingArguments? LastSearch(IEnumerable<BookingChatMessage> history) =>
+        history.SelectMany(m => ReadCalls(m.ToolCallsJson))
+            .LastOrDefault(c => c.Tool == "search_movies_and_showtimes").Args;
+
+    internal static BookingToolCall? NextSchedule(string? json)
+    {
+        var last = StoredCalls(json).LastOrDefault();
+        if (last?.Next is { } page) return new("search_movies_and_showtimes", page);
+        var tool = last?.Tool;
+        var args = last?.Args ?? new();
+        if (tool != "search_movies_and_showtimes" || args.Count is < 1 or > 10 ||
+            !DateOnly.TryParseExact(args.DateTo, "yyyy-MM-dd", out var end) || end.Year > 9998) return null;
+        var start = DateOnly.FromDateTime(DateTime.UtcNow + SeedData.VnOffset);
+        if (args.Date != null && !DateOnly.TryParseExact(args.Date, "yyyy-MM-dd", out start)) return null;
+        if (start.Year < 2000 || end.DayNumber - start.DayNumber <= MaxRangeDays) return null;
+        return new(tool, args with { AfterUtc = null, AfterId = null, Date = start.AddDays(MaxRangeDays + 1).ToString("yyyy-MM-dd") });
+    }
+
     private static IEnumerable<(string Tool, BookingArguments Args)> ReadCalls(string? json)
     {
-        if (string.IsNullOrWhiteSpace(json)) yield break;
-        List<StoredCall>? calls;
-        try { calls = JsonSerializer.Deserialize<List<StoredCall>>(json, CallJson); }
-        catch (JsonException) { yield break; }
-        foreach (var c in calls ?? [])
+        foreach (var c in StoredCalls(json))
             if (c.Tool is not null) yield return (c.Tool, c.Args ?? new());
     }
 
-    private sealed record StoredCall(string? Tool, BookingArguments? Args);
+    private static List<StoredCall> StoredCalls(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return [];
+        try { return JsonSerializer.Deserialize<List<StoredCall>>(json, CallJson) ?? []; }
+        catch (JsonException) { return []; }
+    }
+
+    private sealed record StoredCall(string? Tool, BookingArguments? Args, BookingArguments? Next);
 }
 
 /// <summary>Trạng thái đặt vé hiện tại của hội thoại (Backend tính; gửi cho LLM và hiển thị trên widget).</summary>

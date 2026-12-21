@@ -26,12 +26,22 @@ public class ReviewService(AppDbContext db, LlmGateway llm, IConfiguration confi
     private static readonly object Flag = new { type = "BOOLEAN" };
     private static readonly object BulletList = new { type = "ARRAY", items = TextField };
 
-    public Task<int?> WatchedAtAsync(int movieId, int memberId) =>
-        (from order in db.Orders join ticket in db.Tickets on order.Id equals ticket.OrderId
-         join show in db.Showtimes on ticket.ShowtimeId equals show.Id
-         where order.MemberId == memberId && order.Status == OrderStatus.Paid && ticket.Status == TicketStatus.Valid
-            && show.MovieId == movieId && show.EndAt <= DateTime.UtcNow
-         orderby show.EndAt descending select (int?)show.CinemaId).FirstOrDefaultAsync();
+    public async Task<(int CinemaId, Guid? GuestCartId)?> FindPurchaseAsync(int movieId, ChatCustomer customer, CancellationToken ct)
+    {
+        var purchase = await (from order in db.CustomerOrders(customer.Cart, customer.MemberId)
+            from ticket in order.Tickets
+            join show in db.Showtimes on ticket.ShowtimeId equals show.Id
+            where (order.Status == OrderStatus.Paid || order.Status == OrderStatus.PartiallyRefunded)
+                && ticket.Status == TicketStatus.Valid && show.MovieId == movieId
+            // Dùng mã giỏ cho vé mua lúc vãng lai, kể cả khi khách đã đăng nhập sau khi mua.
+            orderby order.MemberId == null descending, order.CreatedAtUtc descending, ticket.Id descending
+            select new { show.CinemaId, IsGuestPurchase = order.MemberId == null }).FirstOrDefaultAsync(ct);
+        return purchase is null ? null : (purchase.CinemaId, purchase.IsGuestPurchase ? customer.Cart : null);
+    }
+
+    public Task<bool> HasReviewAsync(int movieId, ChatCustomer customer, CancellationToken ct) =>
+        db.MovieReviews.AnyAsync(r => r.MovieId == movieId &&
+            ((customer.MemberId != null && r.MemberId == customer.MemberId) || r.GuestCartId == customer.Cart), ct);
 
     /// <summary>Kiểm duyệt bằng AI. Trả về false khi AI chưa có kết quả hợp lệ: đánh giá giữ PendingModeration (BR-17).</summary>
     public async Task<bool> ModerateAsync(MovieReview review, CancellationToken ct)
@@ -65,18 +75,36 @@ public class ReviewService(AppDbContext db, LlmGateway llm, IConfiguration confi
     /// Duyệt lại các đánh giá còn PendingModeration do LLM gián đoạn lúc khách gửi (BR-17).
     /// Dừng sau 2 lỗi liên tiếp để không tốn lượt gọi khi nhà cung cấp vẫn chưa hồi phục.
     /// </summary>
-    public async Task<int> ModeratePendingAsync(int batch, TimeSpan minAge, CancellationToken ct)
+    public int LastAttemptedReviewId { get; private set; }
+
+    public async Task<int> ModeratePendingAsync(int batch, TimeSpan minAge, CancellationToken ct, int afterId = 0,
+        Dictionary<int, DateTime>? retryAt = null)
     {
+        var backlog = await db.MovieReviews.Where(r => r.Status == "PendingModeration")
+            .GroupBy(r => r.Status).Select(g => new { Count = g.Count(), Oldest = g.Min(r => r.CreatedAtUtc) })
+            .SingleOrDefaultAsync(ct);
+        if (backlog is null) return 0;
+        log.LogInformation("Còn {Count} đánh giá chờ duyệt, bài cũ nhất đã chờ {Minutes} phút. Gemini đã cấu hình: {Configured}",
+            backlog.Count, (int)(DateTime.UtcNow - backlog.Oldest).TotalMinutes, llm.IsConfigured);
         if (!llm.IsConfigured) return 0;
         var cutoff = DateTime.UtcNow - minAge;
+        var now = DateTime.UtcNow;
+        if (retryAt != null)
+            foreach (var id in retryAt.Where(p => p.Value <= now).Select(p => p.Key).ToArray()) retryAt.Remove(id);
+        var deferred = retryAt?.Keys.ToArray() ?? [];
         var pending = await db.MovieReviews.AsNoTracking()
-            .Where(r => r.Status == "PendingModeration" && r.CreatedAtUtc <= cutoff)
-            .OrderBy(r => r.Id).Take(Math.Clamp(batch, 1, 50)).ToListAsync(ct);
+            .Where(r => r.Status == "PendingModeration" && r.CreatedAtUtc <= cutoff && !deferred.Contains(r.Id))
+            .OrderBy(r => r.Id > afterId ? 0 : 1).ThenBy(r => r.Id).Take(Math.Clamp(batch, 1, 50)).ToListAsync(ct);
         int done = 0, failures = 0;
         foreach (var review in pending)
         {
+            LastAttemptedReviewId = review.Id;
             if (await ModerateAsync(review, ct)) { done++; failures = 0; }
-            else if (++failures >= 2) break;   // một đánh giá lỗi riêng lẻ không chặn cả hàng đợi
+            else
+            {
+                if (retryAt != null) retryAt[review.Id] = DateTime.UtcNow.AddMinutes(5);
+                if (++failures >= 2) break;
+            }
         }
         return done;
     }
@@ -105,24 +133,47 @@ public class ReviewService(AppDbContext db, LlmGateway llm, IConfiguration confi
         if (invalidate) await db.MovieReviewSummaries.Where(s => s.MovieId == movie).ExecuteDeleteAsync(ct);
     }
 
+    private IQueryable<MovieReview> SummarySources() =>
+        db.MovieReviews.Where(r => r.Status == "Approved" && !r.IsSpoiler && !r.IsToxic);
+
+    public async Task<int> RetryMissingSummariesAsync(int afterMovieId, int batch, CancellationToken ct)
+    {
+        if (!llm.IsConfigured) return 0;
+        var limit = Math.Clamp(batch, 1, 50);
+        var cutoff = DateTime.UtcNow.AddDays(-1);
+        var movies = await SummarySources().Where(r => r.MovieId > afterMovieId)
+            .Where(r => r.Movie.ReviewSummary == null || r.Movie.ReviewSummary.LastGeneratedAt <= cutoff)
+            .GroupBy(r => new { r.MovieId, Previous = (int?)r.Movie.ReviewSummary!.ReviewedCountAtGen })
+            .Where(g => g.Count() > (g.Key.Previous ?? 0))
+            .OrderBy(g => g.Key.MovieId).Select(g => g.Key.MovieId).Take(limit).ToListAsync(ct);
+        foreach (var movieId in movies)
+            await RefreshAsync(movieId, false, ct);
+
+        return movies.Count == limit ? movies[^1] : 0;
+    }
+
     public async Task<bool> RefreshAsync(int movieId, bool force, CancellationToken ct)
     {
         var version = await db.Movies.Where(m => m.Id == movieId).Select(m => m.ReviewVersion).SingleAsync(ct);
         var cached = await db.MovieReviewSummaries.AsNoTracking().SingleOrDefaultAsync(s => s.MovieId == movieId, ct);
-        var source = db.MovieReviews.Where(r => r.MovieId == movieId && r.Status == "Approved" && !r.IsSpoiler && !r.IsToxic);
+        var source = SummarySources().Where(r => r.MovieId == movieId);
         var count = await source.CountAsync(ct);
         if (count == 0) return false;
         // Bản tóm tắt cũ không có điểm chê trong khi có đánh giá thấp: tạo lại (tối đa 6 giờ một lần để không gọi LLM liên tục)
         bool missingCons = cached is { ConsJson: "[]" } && cached.LastGeneratedAt < DateTime.UtcNow.AddHours(-6)
             && await source.AnyAsync(r => r.Rating <= 2, ct);
-        if (!force && !missingCons && cached != null &&
+        bool stale = cached != null && count > cached.ReviewedCountAtGen && cached.LastGeneratedAt <= DateTime.UtcNow.AddDays(-1);
+        if (!force && !missingCons && !stale && cached != null &&
             count - cached.ReviewedCountAtGen < Math.Max(1, config.GetValue("Reviews:RefreshThreshold", 5))) return true;
         // Lấy đánh giá mới nhất kèm các đánh giá điểm thấp để điểm chê không bị lấn át bởi số đông khen
         var recent = await source.OrderByDescending(r => r.Id).Take(60).Select(r => new { r.Id, r.Rating, r.Content }).ToListAsync(ct);
         var low = await source.Where(r => r.Rating <= 3).OrderBy(r => r.Rating).ThenByDescending(r => r.Id).Take(20)
             .Select(r => new { r.Id, r.Rating, r.Content }).ToListAsync(ct);
         var entries = recent.Concat(low).DistinctBy(r => r.Id).Select(r => new { r.Rating, r.Content }).ToList();
+        var lowCount = await source.CountAsync(r => r.Rating <= 3, ct);
         var summary = await GenerateAsync<ReviewSummary>(
+            $"Có {lowCount}/{count} bài từ 1 đến 3 sao trong toàn bộ dữ liệu. Mẫu ưu tiên bài mới và điểm thấp. " +
+            "Không suy ra tỷ lệ, đa số hay xu hướng chung từ mẫu. " +
             "Tóm tắt ý kiến khán giả bằng tiếng Việt, tránh tiết lộ cốt truyện. Pros gồm tối đa 4 điểm khen. " +
             "Cons gồm tối đa 3 điểm chê mà ít nhất một đánh giá nêu ra (đặc biệt các đánh giá 1–3 sao); " +
             "chỉ để trống cons khi không đánh giá nào chê. Overall là một kết luận ngắn, cân bằng, về đối tượng phù hợp.",
@@ -138,6 +189,7 @@ public class ReviewService(AppDbContext db, LlmGateway llm, IConfiguration confi
         row.ProsJson = JsonSerializer.Serialize(summary.Pros);
         row.ConsJson = JsonSerializer.Serialize(summary.Cons);
         row.OverallSummary = summary.Overall.Length <= 1000 ? summary.Overall : summary.Overall[..1000];
+        row.SampleSize = entries.Count;
         row.ReviewedCountAtGen = count;
         row.LastGeneratedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);

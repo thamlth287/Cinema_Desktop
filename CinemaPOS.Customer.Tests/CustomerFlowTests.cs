@@ -1,0 +1,610 @@
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Json;
+using CinemaPOS.Customer.Services;
+using CinemaPOS.Customer.ViewModels;
+using CinemaPOS.Shared;
+using CinemaPOS.Shared.Dtos;
+using Xunit;
+
+namespace CinemaPOS.Customer.Tests;
+
+public class CustomerFlowTests
+{
+    private sealed class Responses : HttpMessageHandler
+    {
+        public Queue<Task<HttpResponseMessage>> Replies { get; } = new();
+        public List<string> Bodies { get; } = [];
+        public void Add(object body, HttpStatusCode status = HttpStatusCode.OK) =>
+            Replies.Enqueue(Task.FromResult(new HttpResponseMessage(status) { Content = JsonContent.Create(body) }));
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            if (request.Content != null) Bodies.Add(await request.Content.ReadAsStringAsync(ct));
+            return await Replies.Dequeue().WaitAsync(ct);
+        }
+    }
+
+    private readonly Responses responses = new();
+    private MainViewModel Main() => new(new CustomerApi("https://cinema.test/", responses, System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString())));
+    private static CustomerSessionDto Session(bool member) => new(member, member, member ? "A" : null, "test");
+    private static AppQuoteDto Quote(string token) => new(1, [new("A1", "Adult", 100)], [], [], 0, 100,
+        token, null, PaymentMethods.QR, null, DateTime.UtcNow.AddMinutes(5));
+
+    [Fact]
+    public async Task IdleSessionWarnsThenLogsOut()
+    {
+        var main = Main();
+        responses.Add(Session(true));
+        await main.Api.RefreshSessionAsync();
+        main.CheckIdle(TimeSpan.FromSeconds(270));
+        Assert.True(main.IdleWarning);
+        main.CheckIdle(TimeSpan.Zero);
+        Assert.False(main.IdleWarning);
+        responses.Add(new { });
+        responses.Add(Session(false));
+        responses.Add(Array.Empty<AppMovieDto>());
+        main.CheckIdle(TimeSpan.FromMinutes(5));
+        await main.RetryLogoutCommand.ExecutionTask!;
+        Assert.False(main.Api.Session!.SignedIn);
+    }
+
+    [Fact]
+    public async Task LoginReconcilesPaidOrderWithoutPostingAgain()
+    {
+        var dir = System.IO.Directory.CreateTempSubdirectory();
+        var id = new string('a', 64);
+        var previous = new CustomerApi("https://cinema.test/", responses, dir.FullName);
+        previous.MarkPendingPayment(id);
+        var main = new MainViewModel(new CustomerApi("https://cinema.test/", responses, dir.FullName));
+        responses.Add(Session(true));
+        await main.Api.RefreshSessionAsync();
+        responses.Add(new AppTransactionHistoryDto(null, [new(1, "A", null, default, 100, "Paid", "", "", null, null, id)]));
+        responses.Add(new AppReceiptDto(1, "ABC", true, null));
+        await main.SignedInAsync("OK");
+        Assert.IsType<ReceiptViewModel>(main.Current);
+        Assert.Empty(responses.Bodies);
+        Assert.False(previous.HasPendingPayments());
+        dir.Delete();
+    }
+
+    [Fact]
+    public async Task StopCancelsEvenBeforeGuestSessionStarts()
+    {
+        var main = Main();
+        responses.Replies.Enqueue(new TaskCompletionSource<HttpResponseMessage>().Task);
+        responses.Add(new { progress = (object?)null });
+        var waiting = main.Chat.SendAsync("hello");
+        main.Chat.StopCommand.Execute(null);
+        await waiting.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.False(main.Chat.IsSending);
+        Assert.Empty(responses.Bodies);
+    }
+
+    [Fact]
+    public async Task ReopenedChatUsesLiveHoldState()
+    {
+        var main = Main();
+        var old = new ChatMessageView(1, "hold", "A1", null, null, new(null, null, 1, "A1", null, "seats_held"));
+        responses.Add(new { signedIn = true, messages = new[] { old } });
+        responses.Add(new { progress = (object?)null });
+        Assert.True(await main.Chat.OpenAsync());
+        Assert.Null(main.Chat.Progress);
+    }
+
+    [Fact]
+    public async Task StoppingChatCancelsWaitWithoutRepeatingAction()
+    {
+        var main = Main();
+        responses.Add(Session(true));
+        await main.Api.RefreshSessionAsync();
+        responses.Replies.Enqueue(new TaskCompletionSource<HttpResponseMessage>().Task);
+        responses.Add(new { progress = (object?)null });
+        var waiting = main.Chat.SendAsync("hold");
+        Assert.True(main.Chat.IsSending);
+        main.Chat.StopCommand.Execute(null);
+        await waiting.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.False(main.Chat.IsSending);
+        Assert.Contains("Đã dừng", main.Chat.Turns.Single().Answer);
+        Assert.Single(responses.Bodies);
+    }
+
+    [Fact]
+    public async Task DisconnectedChatDoesNotReplayOrLeaveSendingLocked()
+    {
+        var main = Main();
+        responses.Add(Session(true));
+        await main.Api.RefreshSessionAsync();
+        responses.Replies.Enqueue(Task.FromException<HttpResponseMessage>(new System.IO.IOException()));
+        responses.Add(new { progress = (object?)null });
+        await main.Chat.SendAsync("hold");
+        Assert.True(main.Chat.Turns.Single().IsError);
+        Assert.False(main.Chat.IsSending);
+        Assert.Single(responses.Bodies);
+    }
+
+    [Fact]
+    public async Task BrokenChatDiscardsCardsAndInvalidatesOldActions()
+    {
+        var main = Main();
+        responses.Add(Session(true));
+        await main.Api.RefreshSessionAsync();
+        var old = new ChatTurn("old");
+        var action = new ChatActionView("A", "ask", "A");
+        old.Fill(new(1, "old", "", [new("film", [new("A", null, null, null, null, null, [action])], null)], [action], null));
+        main.Chat.Turns.Add(old);
+        responses.Replies.Enqueue(Task.FromResult(new HttpResponseMessage { Content = new StringContent(
+            "{\"type\":\"cards\",\"blocks\":[{\"type\":\"film\",\"cards\":[]}]}\n{\"type\":") }));
+        responses.Add(new { progress = new ChatProgressView(null, null, 1, "A1", null, "seats_held") });
+        await main.Chat.SendAsync("hold");
+        Assert.Equal("A1", main.Chat.Progress?.Seats);
+        Assert.Empty(old.Actions);
+        Assert.Null(old.Blocks.Single().Cards.Single().Actions);
+        Assert.True(main.Chat.Turns.Last().IsError);
+        Assert.Empty(main.Chat.Turns.Last().Blocks);
+        Assert.Single(responses.Bodies);
+    }
+
+    [Fact]
+    public async Task MovieCacheEvictsOldestAndClockUsesServerDate()
+    {
+        var api = Main().Api;
+        var date = DateTimeOffset.UtcNow.AddMinutes(-2);
+        for (int i = 0; i < 65; i++)
+        {
+            var response = new HttpResponseMessage { Content = JsonContent.Create(Array.Empty<AppMovieDto>()) };
+            response.Headers.Date = date;
+            responses.Replies.Enqueue(Task.FromResult(response));
+            await api.MoviesAsync("now", i.ToString());
+        }
+        Assert.InRange((api.UtcNow - date.UtcDateTime).TotalSeconds, -1, 5);
+        responses.Add(Array.Empty<AppMovieDto>());
+        await api.MoviesAsync("now", "0");
+        Assert.Empty(responses.Replies);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AccountCannotCloseWhileLoginIsPending(bool accepted)
+    {
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+            dispatcher.InvokeAsync(async () =>
+            {
+                try
+                {
+                    var main = Main();
+                    main.AccountCommand.Execute(null);
+                    var account = Assert.IsType<AccountViewModel>(main.Overlay);
+                    account.LoginCode = "A";
+                    var late = new TaskCompletionSource<HttpResponseMessage>();
+                    responses.Replies.Enqueue(late.Task);
+                    responses.Add(Session(accepted));
+                    var login = account.LoginAsync("test");
+                    main.CloseOverlayCommand.Execute(null);
+                    Assert.Same(account, main.Overlay);
+                    main.CloseOverlay();
+                    Assert.Same(account, main.Overlay);
+                    late.SetResult(new(accepted ? HttpStatusCode.OK : HttpStatusCode.Forbidden)
+                        { Content = JsonContent.Create(new { message = "result" }) });
+                    await login;
+                    Assert.Equal(accepted, main.IsMember);
+                    if (!accepted)
+                    {
+                        Assert.Same(account, main.Overlay);
+                        main.CloseOverlay();
+                    }
+                    Assert.Null(main.Overlay);
+                    done.SetResult();
+                }
+                catch (Exception ex) { done.SetException(ex); }
+                finally { dispatcher.InvokeShutdown(); }
+            });
+            System.Windows.Threading.Dispatcher.Run();
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        await done.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ChatDetectsExpiredSessionEvenWhenReopened(bool reopen)
+    {
+        var main = Main();
+        responses.Add(Session(true));
+        await main.Api.RefreshSessionAsync();
+        responses.Add(new AppTransactionHistoryDto(new AppMemberProfileDto("A", "Alice", "123", null), []));
+        await main.TicketsCommand.ExecuteAsync(null);
+        if (reopen)
+        {
+            responses.Add(new { signedIn = true, isMember = true });
+            await main.ToggleChatCommand.ExecuteAsync(null);
+            await main.ToggleChatCommand.ExecuteAsync(null);
+        }
+        main.Chat.Input = "private";
+        main.Chat.Turns.Add(new ChatTurn("private"));
+        responses.Add(new { signedIn = false, token = "fresh" });
+        responses.Add(Array.Empty<AppMovieDto>());
+        await main.ToggleChatCommand.ExecuteAsync(null);
+        Assert.False(main.IsMember);
+        Assert.False(main.IsChatOpen);
+        Assert.Empty(main.Chat.Input);
+        Assert.Empty(main.Chat.Turns);
+        Assert.False(main.CanGoBack);
+        Assert.IsType<HomeViewModel>(main.Current);
+    }
+
+    [Fact]
+    public async Task ChatStaysHiddenUntilHistoryIsVerified()
+    {
+        var main = Main();
+        responses.Add(Session(true));
+        await main.Api.RefreshSessionAsync();
+        main.Chat.Input = "private";
+        var late = new TaskCompletionSource<HttpResponseMessage>();
+        responses.Replies.Enqueue(late.Task);
+        var opening = main.ToggleChatCommand.ExecuteAsync(null);
+        Assert.False(main.IsChatOpen);
+        late.SetException(new HttpRequestException());
+        await opening;
+        Assert.False(main.IsChatOpen);
+        responses.Add(new { signedIn = true, isMember = true });
+        await main.ToggleChatCommand.ExecuteAsync(null);
+        Assert.True(main.IsChatOpen);
+        Assert.Equal("private", main.Chat.Input);
+    }
+
+    [Fact]
+    public async Task ResettingChatReloadsSeatsReleasedByServer()
+    {
+        var main = Main();
+        var page = new SeatsViewModel(main, 1);
+        var seat = new SeatDto(1, "A", 1, "Standard", null, SeatStatus.HeldByMe);
+        var map = new AppSeatMapDto(1, 1, "Movie", "2D", "1", DateTime.Now.AddHours(1), true,
+            DateTime.UtcNow.AddMinutes(5), [seat], [], 100, null, true, null);
+        responses.Add(Session(true));
+        responses.Add(map);
+        await main.NavigateAsync(page);
+        Assert.True(page.CanCheckout);
+        responses.Add(new { });
+        responses.Add(map with { Seats = [seat with { Status = SeatStatus.Available }], TicketTotal = 0,
+            CanCheckout = false, HoldExpiresUtc = null });
+        await main.Chat.NewCommand.ExecuteAsync(null);
+        Assert.False(page.CanCheckout);
+        Assert.Equal(0, page.Total);
+        Assert.Null(page.Countdown);
+        Assert.Single(responses.Bodies);
+        page.Leave();
+    }
+
+    [Fact]
+    public async Task ReturningDuringSeatReleaseRefreshesTheMap()
+    {
+        var main = Main();
+        var page = new SeatsViewModel(main, 1);
+        var seat = new SeatDto(1, "A", 1, "Standard", null, SeatStatus.HeldByMe);
+        var map = new AppSeatMapDto(1, 1, "Movie", "2D", "1", DateTime.Now.AddHours(1), true,
+            DateTime.UtcNow.AddMinutes(5), [seat], [], 100, null, true, null);
+        responses.Add(Session(true));
+        responses.Add(map);
+        await main.NavigateAsync(page);
+        var late = new TaskCompletionSource<HttpResponseMessage>();
+        responses.Replies.Enqueue(late.Task);
+        var releasing = page.ToggleCommand.ExecuteAsync(new SeatItem(seat));
+        responses.Add(Array.Empty<AppMovieDto>());
+        await main.HomeCommand.ExecuteAsync(null);
+        await main.BackCommand.ExecuteAsync(null);
+        var updated = map with { Seats = [seat with { Status = SeatStatus.Available }], TicketTotal = 0,
+            CanCheckout = false, HoldExpiresUtc = null };
+        responses.Add(updated);
+        late.SetResult(new(HttpStatusCode.OK) { Content = JsonContent.Create(updated) });
+        await releasing;
+        Assert.Same(page, main.Current);
+        Assert.Equal(0, page.Total);
+        Assert.Null(page.Countdown);
+        Assert.Equal(SeatStatus.Available, page.Map!.Seats.Single().Status);
+        Assert.False(page.CanCheckout);
+        page.Leave();
+    }
+
+    [Fact]
+    public async Task LogoutLocksUntilBothResponseAndSessionConfirmSuccess()
+    {
+        var main = Main();
+        responses.Add(Session(true));
+        await main.Api.RefreshSessionAsync();
+        main.Chat.Input = "private";
+        main.Chat.Turns.Add(new ChatTurn("private"));
+        responses.Add(new { }, HttpStatusCode.InternalServerError);
+        responses.Add(Session(true));
+        main.LogoutCommand.Execute(null);
+        await Assert.IsType<ConfirmViewModel>(main.Overlay).ConfirmCommand.ExecuteAsync(null);
+        Assert.True(main.LogoutLocked);
+        Assert.Empty(main.Chat.Input);
+        Assert.Empty(main.Chat.Turns);
+        responses.Add(new { });
+        responses.Add(Session(true));
+        await main.RetryLogoutCommand.ExecuteAsync(null);
+        Assert.True(main.LogoutLocked);
+        responses.Add(new { });
+        responses.Add(Session(false));
+        responses.Add(Array.Empty<AppMovieDto>());
+        await main.RetryLogoutCommand.ExecuteAsync(null);
+        Assert.False(main.LogoutLocked);
+        Assert.False(main.IsMember);
+    }
+
+    [Fact]
+    public async Task ExpiredSessionDiscardsLateChatHistory()
+    {
+        var main = Main();
+        responses.Add(Session(true));
+        await main.Api.RefreshSessionAsync();
+        var delayed = new TaskCompletionSource<HttpResponseMessage>();
+        responses.Replies.Enqueue(delayed.Task);
+        main.Chat.Input = "private";
+        var open = main.Chat.OpenAsync();
+        responses.Add(Session(false));
+        responses.Add(Array.Empty<AppMovieDto>());
+        await main.Api.RefreshSessionAsync();
+        delayed.SetResult(new(HttpStatusCode.OK) { Content = JsonContent.Create(new {
+            signedIn = true, starters = new[] { new ChatActionView("A", "ask", "private") } }) });
+        await open;
+        Assert.Empty(main.Chat.Starters);
+        Assert.Empty(main.Chat.Input);
+    }
+
+    [Fact]
+    public async Task LostQuoteDisablesConfirmationUntilRefreshed()
+    {
+        var main = Main();
+        var page = new CheckoutViewModel(main, 1, null);
+        responses.Add(Quote("old"));
+        await main.NavigateAsync(page);
+        Assert.True(page.CanConfirm);
+        responses.Replies.Enqueue(Task.FromException<HttpResponseMessage>(new HttpRequestException()));
+        await page.ApplyCodeCommand.ExecuteAsync(null);
+        Assert.False(page.CanConfirm);
+        Assert.True(page.NeedsQuote);
+        await page.ConfirmCommand.ExecuteAsync(null);
+        Assert.Equal(2, responses.Bodies.Count);
+        responses.Add(Quote("new"));
+        await page.ApplyCodeCommand.ExecuteAsync(null);
+        Assert.True(page.CanConfirm);
+        page.BenefitCode = "NEW";
+        Assert.False(page.CanConfirm);
+        page.Leave();
+    }
+
+    [Fact]
+    public async Task OldQuoteCannotOverwriteNewerSelection()
+    {
+        var main = Main();
+        var page = new CheckoutViewModel(main, 1, null);
+        var delayed = new TaskCompletionSource<HttpResponseMessage>();
+        responses.Replies.Enqueue(delayed.Task);
+        var first = main.NavigateAsync(page);
+        responses.Add(Quote("latest") with { Method = PaymentMethods.Credit, Total = 200 });
+        page.PayByQr = false;
+        Assert.True(main.IsBusy);
+        delayed.SetResult(new(HttpStatusCode.OK) { Content = JsonContent.Create(Quote("stale")) });
+        await first;
+        Assert.False(main.IsBusy);
+        Assert.False(page.PayByQr);
+        Assert.Equal(200, page.Total);
+        Assert.True(page.CanConfirm);
+        page.Leave();
+    }
+
+    [Fact]
+    public async Task CustomerViewsLoadWithApplicationResources()
+    {
+        var loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var app = new App();
+                app.InitializeComponent();
+                var window = new MainWindow { DataContext = Main() };
+                var root = Assert.IsType<System.Windows.Controls.Grid>(window.Content);
+                var content = Assert.IsType<System.Windows.Controls.Grid>(root.Children[1]);
+                var main = (MainViewModel)window.DataContext;
+                window.Content = null;
+                root.DataContext = main;
+                foreach (var (width, height, scale) in new[] { (1360, 860, 1d), (1366, 768, 1.25), (1920, 1080, 1.5), (900, 560, 1d) })
+                {
+                    var size = new System.Windows.Size(width / scale, height / scale);
+                    root.Measure(size);
+                    root.Arrange(new System.Windows.Rect(size));
+                    root.UpdateLayout();
+                    Assert.True(content.ActualHeight > 0);
+                    var bounds = content.TransformToAncestor(root).TransformBounds(new System.Windows.Rect(content.RenderSize));
+                    Assert.InRange(bounds.Width, 1, size.Width + 1);
+                    Assert.InRange(bounds.Height, 1, size.Height + 1);
+                }
+                main.LogoutLocked = true;
+                Assert.Equal(System.Windows.Visibility.Collapsed, content.Visibility);
+                main.LogoutLocked = false;
+                Assert.Equal(System.Windows.Visibility.Visible, content.Visibility);
+                _ = new Views.SeatsView { DataContext = new SeatsViewModel(main, 1) };
+                _ = new Views.CheckoutView { DataContext = new CheckoutViewModel(main, 1, null) };
+                window.Close();
+                loaded.SetResult();
+            }
+            catch (Exception ex) { loaded.SetException(ex); }
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        await loaded.Task.WaitAsync(TimeSpan.FromSeconds(15));
+    }
+
+    [Fact]
+    public void EndpointPrefersMachineSettingAndRejectsInvalidOverrides()
+    {
+        const string local = "http://localhost:5298/";
+        Assert.Equal(local, CustomerApi.ResolveEndpoint(local, null)?.AbsoluteUri);
+        Assert.Equal("https://cinema.test/", CustomerApi.ResolveEndpoint(local, "https://cinema.test")?.AbsoluteUri);
+        Assert.Null(CustomerApi.ResolveEndpoint(local, "invalid"));
+        Assert.Null(CustomerApi.ResolveEndpoint(local, "file:///C:/"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LateReceiptCannotReopenAfterLogout(bool fromChat)
+    {
+        var main = Main();
+        responses.Add(Session(true));
+        await main.Api.RefreshSessionAsync();
+        var page = new TicketsViewModel(main);
+        responses.Add(new AppTransactionHistoryDto(null, [new(42, "OLD", "OLD", DateTime.Now, 100, "Paid", "A", "Online", "M", null)]));
+        await main.NavigateAsync(page);
+        var late = new TaskCompletionSource<HttpResponseMessage>();
+        responses.Replies.Enqueue(late.Task);
+        var loading = fromChat ? main.HandleLinkAsync("/khach/gio/1?handler=Booking&orderId=42")
+            : page.OpenCommand.ExecuteAsync(page.Transactions.Single());
+        responses.Add(new { });
+        responses.Add(Session(false));
+        responses.Add(Array.Empty<AppMovieDto>());
+        await main.RetryLogoutCommand.ExecuteAsync(null);
+        Assert.False(main.IsMember);
+        late.SetResult(new(HttpStatusCode.OK) { Content = JsonContent.Create(new AppReceiptDto(1, "OLD", true, null)) });
+        await loading;
+        Assert.IsType<HomeViewModel>(main.Current);
+        Assert.False(main.CanGoBack);
+        Assert.False(main.NoticeIsError);
+    }
+
+    [Fact]
+    public async Task SuccessfulPaymentWhileAwayShowsReceiptOnReturn()
+    {
+        var main = Main();
+        var page = new CheckoutViewModel(main, 1, null);
+        responses.Add(Quote("original"));
+        await main.NavigateAsync(page);
+        var late = new TaskCompletionSource<HttpResponseMessage>();
+        responses.Replies.Enqueue(late.Task);
+        var paying = page.ConfirmCommand.ExecuteAsync(null);
+        responses.Add(Array.Empty<AppMovieDto>());
+        await main.HomeCommand.ExecuteAsync(null);
+        late.SetResult(new(HttpStatusCode.OK) { Content = JsonContent.Create(new AppReceiptDto(1, "ABC", true, null)) });
+        await paying;
+        Assert.IsType<HomeViewModel>(main.Current);
+        await main.BackCommand.ExecuteAsync(null);
+        Assert.False(page.PendingConfirmation);
+        Assert.Equal("ABC", Assert.IsType<ReceiptViewModel>(main.Current).Receipt.BookingCode);
+        Assert.False(main.CanGoBack);
+        Assert.Equal(2, responses.Bodies.Count);
+    }
+
+    [Fact]
+    public async Task LatePaymentDoesNotOpenReceiptAfterLogout()
+    {
+        var main = Main();
+        responses.Add(Session(true));
+        await main.Api.RefreshSessionAsync();
+        var page = new CheckoutViewModel(main, 1, null);
+        responses.Add(Quote("old"));
+        await main.NavigateAsync(page);
+        var late = new TaskCompletionSource<HttpResponseMessage>();
+        responses.Replies.Enqueue(late.Task);
+        var paying = page.ConfirmCommand.ExecuteAsync(null);
+        responses.Add(new { });
+        responses.Add(Session(false));
+        responses.Add(Array.Empty<AppMovieDto>());
+        await main.RetryLogoutCommand.ExecuteAsync(null);
+        late.SetResult(new(HttpStatusCode.OK) { Content = JsonContent.Create(new AppReceiptDto(1, "OLD", true, null)) });
+        await paying;
+        Assert.False(main.IsMember);
+        Assert.IsType<HomeViewModel>(main.Current);
+        Assert.False(main.CanGoBack);
+    }
+
+    [Fact]
+    public async Task DraftConflictRetriesSameDraftAndRecognizesExistingReceipt()
+    {
+        var main = Main();
+        var key = Guid.NewGuid();
+        var page = new CheckoutViewModel(main, 1, key);
+        responses.Add(Quote("invalid") with { Error = "Conflict", QuoteToken = null }, HttpStatusCode.Conflict);
+        await main.NavigateAsync(page);
+        Assert.Equal("Conflict", page.Error);
+        Assert.False(page.CanConfirm);
+        Assert.True(page.NeedsQuote);
+        responses.Add(new AppReceiptDto(1, "PAID", true, null));
+        await page.ApplyCodeCommand.ExecuteAsync(null);
+        Assert.Equal(responses.Bodies[0], responses.Bodies[1]);
+        Assert.Equal("PAID", Assert.IsType<ReceiptViewModel>(main.Current).Receipt.BookingCode);
+        Assert.False(main.CanGoBack);
+    }
+
+    [Fact]
+    public async Task DraftRetryPreservesKeyUntilQuoteArrives()
+    {
+        var main = Main();
+        var key = Guid.NewGuid();
+        var page = new CheckoutViewModel(main, 1, key);
+        responses.Replies.Enqueue(Task.FromException<HttpResponseMessage>(new HttpRequestException()));
+        await main.NavigateAsync(page);
+        Assert.True(page.NeedsQuote);
+        responses.Add(Quote("new"));
+        await page.ApplyCodeCommand.ExecuteAsync(null);
+        Assert.Contains(key.ToString(), responses.Bodies.Last());
+        Assert.True(page.CanConfirm);
+        responses.Add(Quote("updated"));
+        await page.ApplyCodeCommand.ExecuteAsync(null);
+        Assert.DoesNotContain(key.ToString(), responses.Bodies.Last());
+        page.Leave();
+    }
+
+    [Fact]
+    public async Task LostConfirmationRetriesWithOriginalToken()
+    {
+        var main = Main();
+        var page = new CheckoutViewModel(main, 1, null);
+        responses.Add(Quote("original"));
+        await main.NavigateAsync(page);
+        responses.Replies.Enqueue(Task.FromException<HttpResponseMessage>(new HttpRequestException()));
+        await page.ConfirmCommand.ExecuteAsync(null);
+        Assert.True(page.PendingConfirmation);
+        Assert.False(page.CanConfirm);
+        await page.LoadAsync();
+        responses.Add(new AppReceiptDto(1, "ABC", true, null));
+        await page.ConfirmCommand.ExecuteAsync(null);
+        Assert.IsType<ReceiptViewModel>(main.Current);
+        Assert.Equal(3, responses.Bodies.Count);
+        Assert.Equal(responses.Bodies[1], responses.Bodies[2]);
+        Assert.Contains("original", responses.Bodies[2]);
+    }
+
+    [Fact]
+    public async Task CannotContinueDuringSeatChangeOrAfterExpiry()
+    {
+        var main = Main();
+        var page = new SeatsViewModel(main, 1);
+        var seat = new SeatDto(1, "A", 1, "Standard", null, SeatStatus.HeldByMe);
+        var map = new AppSeatMapDto(1, 1, "Movie", "2D", "1", DateTime.Now.AddHours(1), true,
+            DateTime.UtcNow.AddMinutes(5), [seat], [], 100, null, true, null);
+        responses.Add(Session(true));
+        responses.Add(map);
+        await main.NavigateAsync(page);
+        Assert.True(page.ContinueCommand.CanExecute(null));
+        var delayed = new TaskCompletionSource<HttpResponseMessage>();
+        responses.Replies.Enqueue(delayed.Task);
+        var release = page.ToggleCommand.ExecuteAsync(new SeatItem(seat));
+        Assert.False(page.ContinueCommand.CanExecute(null));
+        await page.ContinueCommand.ExecuteAsync(null);
+        Assert.Same(page, main.Current);
+        delayed.SetResult(new(HttpStatusCode.OK) { Content = JsonContent.Create(map with { HoldExpiresUtc = DateTime.UtcNow.AddSeconds(-1) }) });
+        await release;
+        Assert.False(page.Busy);
+        Assert.False(page.ContinueCommand.CanExecute(null));
+        page.Leave();
+    }
+}

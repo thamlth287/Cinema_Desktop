@@ -45,10 +45,22 @@ public sealed class ChatConversationService(AppDbContext db, BookingChatAgent ag
     public async Task<ChatTurnResult> RunTurnAsync(ChatCustomer customer, string question, string clientKey,
         Func<BookingChatProgress, Task>? progress, CancellationToken ct)
     {
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        var changed = false;
+        string tool = "history";
+        Task Report(BookingChatProgress p)
+        {
+            if (p.Kind == "status")
+            {
+                tool = p.Tool;
+                changed |= tool is "hold_seats_for_chat" or "cancel_hold" or "create_online_booking_draft";
+            }
+            return progress?.Invoke(p) ?? Task.CompletedTask;
+        }
         try
         {
             var history = await RecentAsync(customer.Cart, BookingChatPlanner.HistoryTurns, ct);
-            var reply = await agent.RunAsync(customer.Cart, history, question, customer.ExpiresUtc, customer.MemberId, ct, clientKey, progress);
+            var reply = await agent.RunAsync(customer.Cart, history, question, customer.ExpiresUtc, customer.MemberId, ct, clientKey, Report);
             if (reply is null) return new(null, AiNotice, false);
             reply.Question = question;
             await SaveAsync(customer, reply, ct);
@@ -57,13 +69,17 @@ public sealed class ChatConversationService(AppDbContext db, BookingChatAgent ag
         catch (Exception ex) when (ex is DbException or DbUpdateException)
         {
             logger.LogError(ex, "Không hoàn tất tra cứu hoặc lưu tin nhắn đặt vé.");
-            return new(null, DbNotice, true);
+            return new(null, changed ? DbNotice : "Chưa tải được dữ liệu từ rạp. Bạn vui lòng thử lại sau.", true);
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException
             || (ex is OperationCanceledException && !ct.IsCancellationRequested))
         {
             logger.LogWarning("Không lấy được lệnh chatbot ({ErrorType}).", ex.GetType().Name);
-            return new(null, AiNotice, false);
+            return new(null, changed ? DbNotice : AiNotice, false);
+        }
+        finally
+        {
+            logger.LogInformation("Chat {Tool} hoàn tất sau {DurationMs} ms", tool, timer.ElapsedMilliseconds);
         }
     }
 
@@ -84,11 +100,13 @@ public sealed class ChatConversationService(AppDbContext db, BookingChatAgent ag
     {
         var now = DateTime.UtcNow;
         var session = await SessionAsync(customer, now, ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         session.HistoryClearedAtUtc = now;
         session.LastActivityAtUtc = now;
         await db.SaveChangesAsync(ct);
         await db.SeatHolds.Where(h => h.CartId == customer.Cart && h.TerminalId == SeatHold.OnlineTerminalId && h.Source == "CHATBOT")
             .ExecuteDeleteAsync(ct);
+        await tx.CommitAsync(ct);
     }
 
     private async Task<ChatSession> SessionAsync(ChatCustomer customer, DateTime now, CancellationToken ct)

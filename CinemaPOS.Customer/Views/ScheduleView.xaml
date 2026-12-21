@@ -5,23 +5,30 @@
              x:Name="Root">
     <ScrollViewer local:SmoothScroll.Enabled="True" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24,22,24,48" MaxWidth="1200">
-            <TextBlock Text="Lịch chiếu" Style="{StaticResource WebH1}" Margin="0,0,0,22"/>
+            <TextBlock Text="Lịch chiếu" Style="{StaticResource WebH1}" Margin="0,0,0,24"/>
 
-            <Border Background="#B8FFFFFF" BorderBrush="#B0FFFFFF" BorderThickness="1" CornerRadius="16" Padding="24,20,24,22">
+            <Border Style="{StaticResource WebFilterPanel}">
                 <WrapPanel>
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock x:Name="DateLabel" Text="Ngày chiếu" FontWeight="Bold" FontSize="18" Foreground="{StaticResource WebHeading}" Margin="0,0,0,12"/>
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock x:Name="DateLabel" Text="Ngày chiếu" Style="{StaticResource WebFieldLabel}"/>
                         <DatePicker AutomationProperties.LabeledBy="{Binding ElementName=DateLabel}" Style="{StaticResource WebDatePicker}" Language="vi-VN" local:DatePickerPast.Block="True"
+                                    Width="184" Height="44" FontSize="15"
                                     SelectedDate="{Binding PickedDate, Mode=TwoWay}" DisplayDate="{Binding Today, Mode=OneTime}"/>
                     </StackPanel>
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock x:Name="CinemaLabel" Text="Rạp" FontWeight="Bold" FontSize="18" Foreground="{StaticResource WebHeading}" Margin="0,0,0,12"/>
-                        <ComboBox AutomationProperties.LabeledBy="{Binding ElementName=CinemaLabel}" ItemsSource="{Binding Cinemas}"
-                                  SelectedItem="{Binding SelectedCinema, Mode=TwoWay}" DisplayMemberPath="Name" MinWidth="200" MinHeight="50"
-                                  FontSize="16.5" VerticalContentAlignment="Center" Padding="10,0"/>
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock x:Name="CinemaLabel" Text="Rạp" Style="{StaticResource WebFieldLabel}"/>
+                        <ComboBox Style="{StaticResource WebSelect}" AutomationProperties.LabeledBy="{Binding ElementName=CinemaLabel}"
+                                  ItemsSource="{Binding Cinemas}" SelectedItem="{Binding SelectedCinema, Mode=TwoWay}"
+                                  TextSearch.TextPath="Name" Width="288" Height="44" FontSize="15">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
                     </StackPanel>
-                    <Button Style="{StaticResource WebPrimary}" Content="Xem suất chiếu" VerticalAlignment="Bottom" MinHeight="50" Padding="24,0"
-                            FontSize="16.5" Command="{Binding ShowCommand}"/>
+                    <Button Style="{StaticResource WebPrimary}" Content="Xem suất chiếu" VerticalAlignment="Bottom" Height="44"
+                            Command="{Binding ShowCommand}"/>
                 </WrapPanel>
             </Border>
             <TextBlock Text="{Binding ShownDate.Label}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource WebHeading}" Margin="0,18,0,2"/>

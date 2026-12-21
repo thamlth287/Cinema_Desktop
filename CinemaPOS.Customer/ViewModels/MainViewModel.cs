@@ -29,8 +29,9 @@ public sealed partial class MainViewModel : ObservableObject
         Api = api;
         Chat = new ChatViewModel(this);
         noticeTimer.Tick += (_, _) => { noticeTimer.Stop(); Notice = null; };
-        api.SessionChanged += () => Application.Current.Dispatcher.Invoke(UpdateSession);
-        api.MemberSessionExpired += () => Application.Current.Dispatcher.Invoke(() => ShowError("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."));
+        var dispatcher = Dispatcher.CurrentDispatcher;
+        api.SessionChanged += () => dispatcher.Invoke(UpdateSession);
+        api.MemberSessionExpired += () => dispatcher.Invoke(() => ShowError("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."));
     }
 
     public CustomerApi Api { get; }
@@ -41,6 +42,8 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool noticeIsError;
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private bool isMember;
+    [ObservableProperty] private bool logoutLocked;
+    [ObservableProperty] private string logoutStatus = "";
     [ObservableProperty] private string customerLabel = "Khách";
     [ObservableProperty] private bool isChatOpen;
     [ObservableProperty] private bool canGoBack;
@@ -61,6 +64,12 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     public void CloseOverlay()
     {
+        if (Overlay is AccountViewModel { Working: true }) return;
+        DismissOverlay();
+    }
+
+    private void DismissOverlay()
+    {
         if (Overlay is AccountViewModel) afterSignIn = null;   // khách đóng khung đăng nhập: bỏ việc đặt vé đang chờ
         Overlay = null;
     }
@@ -71,6 +80,19 @@ public sealed partial class MainViewModel : ObservableObject
         await NavigateAsync(new HomeViewModel(this), push: false);
     }
 
+    private CancellationTokenSource session = new();
+    internal CancellationToken SessionToken => session.Token;
+
+    private void ResetSession()
+    {
+        reconnectAt = null;
+        var previous = session;
+        session = new();
+        previous.Cancel();
+        previous.Dispose();
+        Chat.Clear();
+    }
+
     private void UpdateSession()
     {
         var memberSessionEnded = IsMember && Api.Session?.IsMember != true;
@@ -78,12 +100,14 @@ public sealed partial class MainViewModel : ObservableObject
         CustomerLabel = IsMember ? Api.Session?.Name ?? "Thành viên" : "Khách vãng lai";
         if (memberSessionEnded)
         {
-            if (Overlay is MemberProfileViewModel) CloseOverlay();
+            IsChatOpen = false;
+            ResetSession();
+            DismissOverlay();
+            Notice = null;
             history.Clear();
             CanGoBack = false;
         }
-        if ((!IsMember && Current is SeatsViewModel or CheckoutViewModel)
-            || (memberSessionEnded && Current is TicketsViewModel or ReceiptViewModel))
+        if (!LogoutLocked && (memberSessionEnded || (!IsMember && Current is SeatsViewModel or CheckoutViewModel)))
         {
             history.Clear();
             _ = NavigateAsync(new HomeViewModel(this), push: false);
@@ -124,7 +148,22 @@ public sealed partial class MainViewModel : ObservableObject
     public Task OpenSeatsAsync(int showtimeId) => RequireMemberAsync(() => NavigateAsync(new SeatsViewModel(this, showtimeId)));
     public Task OpenCheckoutAsync(int showtimeId, Guid? draft = null) =>
         RequireMemberAsync(() => NavigateAsync(new CheckoutViewModel(this, showtimeId, draft)));
-    public Task OpenReceiptAsync(AppReceiptDto receipt) => NavigateAsync(new ReceiptViewModel(this, receipt));
+    public Task OpenReceiptAsync(AppReceiptDto receipt, bool push = true) =>
+        NavigateAsync(new ReceiptViewModel(this, receipt), push);
+
+    internal Task LoadReceiptAsync(int orderId, int? showtimeId = null) => RunAsync(async () =>
+    {
+        var ct = SessionToken;
+        var source = Current;
+        try
+        {
+            var receipt = showtimeId is int id ? await Api.BookingAsync(orderId, id, ct)
+                : await Api.TransactionAsync(orderId, ct);
+            if (!ct.IsCancellationRequested && Current == source && !LogoutLocked)
+                await OpenReceiptAsync(receipt);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+    });
 
     public void OpenTrailer(int movieId, string title) =>
         Overlay = new TrailerViewModel(this, Api.Absolute($"api/movies/{movieId}/trailer"), title);
@@ -141,7 +180,7 @@ public sealed partial class MainViewModel : ObservableObject
         else if ((m = Regex.Match(path, @"^/khach/gio/(\d+)\?draft=([0-9a-fA-F-]{36})")).Success)
             await OpenCheckoutAsync(int.Parse(m.Groups[1].Value), Guid.Parse(m.Groups[2].Value));
         else if ((m = Regex.Match(path, @"^/khach/gio/(\d+)\?handler=Booking&orderId=(\d+)")).Success)
-            await RunAsync(async () => await OpenReceiptAsync(await Api.BookingAsync(int.Parse(m.Groups[2].Value), int.Parse(m.Groups[1].Value))));
+            await LoadReceiptAsync(int.Parse(m.Groups[2].Value), int.Parse(m.Groups[1].Value));
         else if ((m = Regex.Match(path, @"^/khach/(\d+)")).Success) await OpenMovieAsync(int.Parse(m.Groups[1].Value));
         else if (path.StartsWith("/khach/xem/ve", StringComparison.Ordinal)) await TicketsAsync();
         else if (path is "/khach" or "/khach/") await HomeAsync();
@@ -158,8 +197,9 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private Task MemberProfileAsync() => RunAsync(async () =>
     {
+        var ct = SessionToken;
         var profile = await Api.MemberProfileAsync();
-        if (IsMember) Overlay = new MemberProfileViewModel(this, profile);
+        if (!ct.IsCancellationRequested && IsMember) Overlay = new MemberProfileViewModel(this, profile);
     });
 
     private Task RequireMemberAsync(Func<Task> next)
@@ -174,37 +214,92 @@ public sealed partial class MainViewModel : ObservableObject
     public async Task SignedInAsync(string message)
     {
         var next = afterSignIn;
-        CloseOverlay();
-        Chat.Clear();
+        DismissOverlay();
+        ResetSession();
+        var ct = SessionToken;
         if (IsChatOpen) await Chat.OpenAsync();
+        if (ct.IsCancellationRequested) return;
         ShowInfo(message);
+        if (IsMember && Api.HasPendingPayments())
+        {
+            var history = await Api.TransactionsAsync();
+            if (ct.IsCancellationRequested) return;
+            var paid = history.Transactions.FirstOrDefault(t => Api.HasPendingPayment(t.RecoveryId));
+            if (paid is not null)
+            {
+                var receipt = await Api.TransactionAsync(paid.OrderId, ct);
+                if (ct.IsCancellationRequested) return;
+                await OpenReceiptAsync(receipt);
+                Api.ClearPendingPayment(paid.RecoveryId);
+                ShowInfo("Đã tìm thấy giao dịch trước đó. Hãy kiểm tra biên nhận trước khi đặt thêm vé.");
+                return;
+            }
+        }
         if (next is not null) await next();
         else if (Current is not null) await RunAsync(Current.LoadAsync);
     }
 
+    [ObservableProperty] private bool idleWarning;
+
+    public void CheckIdle(TimeSpan elapsed)
+    {
+        var active = !LogoutLocked && (Api.Session?.SignedIn == true || Overlay is AccountViewModel
+            || IsChatOpen || Chat.Input.Length > 0 || Chat.Turns.Count > 0);
+        IdleWarning = active && elapsed >= TimeSpan.FromSeconds(270);
+        if (!active || elapsed < TimeSpan.FromMinutes(5)) return;
+        IdleWarning = false;
+        RetryLogoutCommand.Execute(null);
+    }
+
     [RelayCommand]
-    private void Logout() => Overlay = new ConfirmViewModel(this, "Đăng xuất? Ghế bạn đang giữ sẽ được giải phóng.", "Đăng xuất", () => RunAsync(async () =>
+    private void Logout() => Overlay = new ConfirmViewModel(this, "Đăng xuất? Ghế bạn đang giữ sẽ được giải phóng.", "Đăng xuất", () => RetryLogoutCommand.ExecuteAsync(null));
+
+    [RelayCommand]
+    private async Task RetryLogoutAsync()
+    {
+        LogoutLocked = true;
+        DismissOverlay();
+        afterSignIn = null;
+        LogoutStatus = "Đang đăng xuất…";
+        IsChatOpen = false;
+        ResetSession();
+        Current?.Leave();
+        Current = null;
+        history.Clear();
+        CanGoBack = false;
+        Notice = null;
+        try
         {
-            await Api.LogoutAsync();
-            Chat.Clear();
-            ShowInfo("Đã đăng xuất.");
-            history.Clear();
-            await NavigateAsync(new HomeViewModel(this), push: false);
-        }));
+            var result = await Api.LogoutAsync();
+            if (!result.Ok || Api.Session is not { SignedIn: false })
+            {
+                LogoutStatus = "Chưa xác nhận được đăng xuất. Vui lòng thử lại.";
+                return;
+            }
+        }
+        catch (Exception ex) when (ex is CustomerApiException or HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            LogoutStatus = "Chưa xác nhận được đăng xuất. Kiểm tra kết nối và thử lại.";
+            return;
+        }
+        LogoutLocked = false;
+        ShowInfo("Đã đăng xuất.");
+        await NavigateAsync(new HomeViewModel(this), push: false);
+    }
 
     // ===== Trợ lý AI =====
 
     [RelayCommand]
     private async Task ToggleChatAsync()
     {
-        IsChatOpen = !IsChatOpen;
-        if (IsChatOpen) await Chat.OpenAsync();
+        if (IsChatOpen) IsChatOpen = false;
+        else if (await Chat.OpenAsync()) IsChatOpen = true;
     }
 
     public async Task AskAssistantAsync(string question)
     {
+        if (!await Chat.OpenAsync()) return;
         IsChatOpen = true;
-        await Chat.OpenAsync();
         await Chat.SendAsync(question);
     }
 
@@ -227,12 +322,39 @@ public sealed partial class MainViewModel : ObservableObject
         _ => "Đã có lỗi ngoài dự kiến. Vui lòng thử lại.",
     };
 
+    private DateTime? reconnectAt;
+    public async Task ReconnectIfNeededAsync()
+    {
+        if (reconnectAt is not { } due || DateTime.UtcNow < due || LogoutLocked || IsBusy) return;
+        reconnectAt = null;
+        var page = Current;
+        var ct = SessionToken;
+        await RunAsync(async () =>
+        {
+            await Api.RefreshSessionAsync(ct);
+            if (ct.IsCancellationRequested || Current != page) return;
+            // Chỉ tự tải lại trang đọc dữ liệu, không gửi lại lệnh giữ ghế hay thanh toán.
+            if (page is HomeViewModel or ScheduleViewModel or MovieViewModel or SeatsViewModel or TicketsViewModel)
+                await page.LoadAsync();
+            if (!ct.IsCancellationRequested) ShowInfo("Đã kết nối lại với máy chủ.");
+        });
+    }
+
+    private int activeRequests;
+
     public async Task RunAsync(Func<Task> action)
     {
+        activeRequests++;
         IsBusy = true;
         try { await action(); }
-        catch (Exception ex) when (ex is CustomerApiException or HttpRequestException or TaskCanceledException) { ShowError(Describe(ex)); }
-        finally { IsBusy = false; }
+        catch (Exception ex) when (ex is CustomerApiException or HttpRequestException or OperationCanceledException
+            or System.IO.IOException or System.Text.Json.JsonException)
+        {
+            if (ex is HttpRequestException or TaskCanceledException or System.IO.IOException)
+                reconnectAt = DateTime.UtcNow.AddSeconds(10);
+            ShowError(Describe(ex));
+        }
+        finally { IsBusy = --activeRequests > 0; }
     }
 
     [RelayCommand] private void CloseNotice() => Notice = null;

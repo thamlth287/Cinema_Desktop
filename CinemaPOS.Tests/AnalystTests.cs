@@ -64,6 +64,9 @@ public class AnalystTests
     {
         var sql = AnalystSql.Compile("SELECT TOP 999 CinemaName, SUM(NetRevenue) FROM dbo.vw_AI_RevenueDaily GROUP BY CinemaName ORDER BY 2 DESC",regional);
         Assert.StartsWith("SELECT TOP (200)",sql);
+        const string query = "SELECT CinemaName FROM vw_AI_RevenueDaily";
+        Assert.StartsWith("SELECT TOP (201)", AnalystSql.CompileQuery(query, regional, detectOverflow: true).Sql);
+        Assert.StartsWith("SELECT TOP (10)", AnalystSql.CompileQuery(query.Replace("SELECT", "SELECT TOP 10"), regional, detectOverflow: true).Sql);
         Assert.Contains($"WHERE [{column}] = @scope",sql);
         Assert.EndsWith("GROUP BY [CinemaName] ORDER BY 2 DESC",sql);
     }
@@ -279,7 +282,7 @@ public class AnalystTests
         try
         {
             await SeedData.InitializeAsync(db);
-            var cinema = await db.Cinemas.FirstAsync(c => c.IsDemo);
+            var cinema = await db.Cinemas.SingleAsync(c => c.Code == "HN02");
             var ids = await db.Cinemas.Where(c => c.RegionId == cinema.RegionId).Select(c => c.Id).ToListAsync();
             var totals = await new ReportService(db).RevenueAsync(ids,DateOnly.MinValue,DateOnly.MaxValue);
             await db.Database.ExecuteSqlRawAsync("CREATE USER CinemaAiReader WITHOUT LOGIN; ALTER ROLE CinemaAnalystReader ADD MEMBER CinemaAiReader;");

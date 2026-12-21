@@ -56,7 +56,7 @@
                     <ColumnDefinition Width="365"/>
                 </Grid.ColumnDefinitions>
 
-                <StackPanel>
+                <StackPanel IsEnabled="{Binding PendingConfirmation, Converter={x:Static local:InvertBool.Instance}}">
                     <!-- ========== Thêm combo ========== -->
                     <Border Style="{StaticResource GlassPanel}" Background="#F0FAFDFF">
                         <StackPanel>
@@ -186,9 +186,16 @@
                         </DockPanel>
                         <TextBlock Text="{Binding Error}" Foreground="{StaticResource Danger}" Margin="0,10,0,0"
                                    Visibility="{Binding Error, Converter={StaticResource NullToVis}}"/>
-                        <Button Style="{StaticResource WebPrimary}" Content="Xác nhận thanh toán" Margin="0,16,0,0" MinHeight="48" FontSize="15.5"
+                        <Button Style="{StaticResource WebButton}" Content="Cập nhật báo giá" Margin="0,8,0,0"
+                                Visibility="{Binding NeedsQuote, Converter={StaticResource BoolToVis}}" Command="{Binding ApplyCodeCommand}"/>
+                        <StackPanel Visibility="{Binding PendingConfirmation, Converter={StaticResource BoolToVis}}">
+                            <Button Style="{StaticResource WebButton}" Content="Kiểm tra lịch sử giao dịch" Margin="0,8,0,0"
+                                    Command="{Binding DataContext.TicketsCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                            <Button Style="{StaticResource WebPrimary}" Content="Thử lại cùng đơn" Margin="0,8,0,0" Command="{Binding ConfirmCommand}"/>
+                        </StackPanel>
+                        <Button Visibility="{Binding PendingConfirmation, Converter={StaticResource InverseBoolToVis}}" Style="{StaticResource WebPrimary}" Content="Xác nhận thanh toán" Margin="0,16,0,0" MinHeight="48" FontSize="15.5"
                                 Command="{Binding ConfirmCommand}" IsEnabled="{Binding CanConfirm}"/>
-                        <Button Style="{StaticResource WebButton}" Content="‹ Đổi ghế / loại vé" Margin="0,8,0,0" Command="{Binding SeatsCommand}"/>
+                        <Button Style="{StaticResource WebButton}" Visibility="{Binding PendingConfirmation, Converter={StaticResource InverseBoolToVis}}" Content="‹ Đổi ghế / loại vé" Margin="0,8,0,0" Command="{Binding SeatsCommand}"/>
                         <TextBlock Text="Hệ thống kiểm tra lại ghế, giá và tồn kho khi bạn xác nhận." Style="{StaticResource WebMutedText}" FontSize="12.5" Margin="0,14,0,0"/>
                     </StackPanel>
                 </Border>

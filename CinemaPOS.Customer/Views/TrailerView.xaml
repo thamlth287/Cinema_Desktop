@@ -21,8 +21,8 @@
                        HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Margin="40"/>
             <Border Grid.Row="2" Background="{StaticResource Navy}" Padding="12,8">
                 <StackPanel Orientation="Horizontal">
-                    <Button x:Name="PlayButton" Style="{StaticResource PrimaryButton}" Content="⏸ Tạm dừng" Click="Play_Click"/>
-                    <Button Style="{StaticResource GhostButton}" Content="↺ Xem lại từ đầu" Margin="8,0,0,0" Click="Restart_Click"/>
+                    <Button x:Name="PlayButton" Style="{StaticResource WebPrimary}" Content="⏸ Tạm dừng" Click="Play_Click"/>
+                    <Button Style="{StaticResource WebButton}" Content="↺ Xem lại từ đầu" Margin="8,0,0,0" Click="Restart_Click"/>
                 </StackPanel>
             </Border>
         </Grid>

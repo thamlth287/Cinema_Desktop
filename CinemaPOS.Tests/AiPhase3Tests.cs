@@ -101,9 +101,16 @@ public class AiPhase3Tests
         var config = Config();
         var booking = new BookingChatService(db, new SeatHoldService(db, rules, config), new PricingService(db, rules), new ProductService(db));
 
+        show.StartAt = DateTime.UtcNow.AddDays(1);
+        show.EndAt = show.StartAt.AddHours(2);
+        await db.SaveChangesAsync();
+        Assert.Null(await booking.DescribeTasteAsync(me.Id, default));
+        show.StartAt = DateTime.UtcNow.AddDays(-1);
+        show.EndAt = show.StartAt.AddHours(2);
+        await db.SaveChangesAsync();
         var state = await booking.DescribeSessionAsync(Guid.NewGuid(), default, me.Id);
         Assert.Contains("Khách chưa giữ ghế nào.", state);
-        Assert.Contains("đã xem gần đây: " + show.Movie.Title, state);
+        Assert.Contains("đã đặt vé cho các suất đã kết thúc: " + show.Movie.Title, state);
         Assert.Null(await booking.DescribeTasteAsync(424242, default));
         Assert.DoesNotContain("đã xem", await booking.DescribeSessionAsync(Guid.NewGuid(), default));   // khách vãng lai
     }

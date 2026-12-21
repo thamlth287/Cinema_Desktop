@@ -163,7 +163,6 @@
 
     function botMessage() {
         const item = el('div', 'assistant-msg assistant-msg-bot');
-        item.append(el('span', 'assistant-msg-avatar', 'AI'));
         const bubble = el('div', 'assistant-bubble');
         item.append(bubble);
         log.append(item);
@@ -218,7 +217,6 @@
     function showTyping(text) {
         if (!typingNode) {
             typingNode = el('div', 'assistant-msg assistant-msg-bot assistant-typing');
-            typingNode.append(el('span', 'assistant-msg-avatar', 'AI'));
             const bubble = el('div', 'assistant-bubble');
             const dots = el('span', 'assistant-dots');
             dots.setAttribute('aria-hidden', 'true');

@@ -36,9 +36,10 @@
                                     <TextBlock Text="{Binding Order.OrderCode}" Style="{StaticResource WebH3}" FontSize="20" Foreground="{StaticResource WebHeading}"
                                                FontFamily="Consolas"/>
                                     <TextBlock Style="{StaticResource WebMutedText}" TextWrapping="Wrap">
-                                        <Run Text="{Binding Order.CinemaName, Mode=OneWay}"/> · <Run Text="{Binding Channel, Mode=OneWay}"/> ·
-                                        <Run Text="{Binding Order.CreatedLocal, Mode=OneWay, StringFormat=HH:mm dd/MM/yyyy}"/>
+                                        <Run Text="{Binding Order.CinemaName, Mode=OneWay}"/> · <Run Text="{Binding Channel, Mode=OneWay}"/>
                                     </TextBlock>
+                                    <TextBlock Style="{StaticResource WebMutedText}" TextWrapping="Wrap"
+                                               Text="{Binding Order.CreatedLocal, StringFormat='Thời gian giao dịch · {0:HH:mm dd/MM/yyyy}'}"/>
                                     <TextBlock TextWrapping="Wrap" Margin="0,4,0,0"
                                                Visibility="{Binding Order.Movie, Converter={StaticResource NullToVis}}">
                                         <Run Text="{Binding Order.Movie, Mode=OneWay}"/> · Suất <Run Text="{Binding Order.StartLocal, Mode=OneWay, StringFormat=HH:mm dd/MM/yyyy}"/>

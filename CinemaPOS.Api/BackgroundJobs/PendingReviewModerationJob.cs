@@ -35,6 +35,8 @@ public class PendingReviewModerationJob(IServiceScopeFactory scopes, ReviewModer
     {
         var every = TimeSpan.FromMinutes(Math.Clamp(config.GetValue("Ai:Review:RetryMinutes", 2), 1, 60));
         int batch = config.GetValue("Ai:Review:RetryBatch", 10);
+        int lastSummaryMovieId = 0, afterReview = 0;
+        var retryAt = new Dictionary<int, DateTime>();
         using var timer = new PeriodicTimer(every);
         // Chạy một lần ngay sau khi API khởi động (đợi seed xong), sau đó theo chu kỳ.
         await Task.Delay(TimeSpan.FromSeconds(10), ct);
@@ -45,12 +47,14 @@ public class PendingReviewModerationJob(IServiceScopeFactory scopes, ReviewModer
                 using var scope = scopes.CreateScope();
                 var reviews = scope.ServiceProvider.GetRequiredService<ReviewService>();
                 // Bỏ qua đánh giá vừa gửi dưới 1 phút: hàng đợi đang xử lý chúng.
-                var n = await reviews.ModeratePendingAsync(batch, TimeSpan.FromMinutes(1), ct);
+                var n = await reviews.ModeratePendingAsync(batch, TimeSpan.FromMinutes(1), ct, afterReview, retryAt);
+                afterReview = reviews.LastAttemptedReviewId;
                 if (n > 0) log.LogInformation("AI đã kiểm duyệt lại {Count} đánh giá đang chờ", n);
+                lastSummaryMovieId = await reviews.RetryMissingSummariesAsync(lastSummaryMovieId, batch, ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                log.LogError(ex, "Lỗi khi kiểm duyệt lại đánh giá đang chờ");
+                log.LogError(ex, "Lỗi khi kiểm duyệt lại đánh giá hoặc bổ sung tóm tắt AI");
             }
         } while (await timer.WaitForNextTickAsync(ct));
     }

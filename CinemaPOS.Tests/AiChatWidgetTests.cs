@@ -225,9 +225,14 @@ public class AiChatWidgetTests
         Assert.Contains("Ngày thường", prices.Answer);
         Assert.Contains("₫", prices.Answer);
 
+        f.Db.Cinemas.Add(new Cinema { Code = "DEMO", Name = "Rạp thử nghiệm", IsDemo = true,
+            RegionId = await f.Db.Regions.Select(r => r.Id).FirstAsync() });
+        await f.Db.SaveChangesAsync();
         var cinemas = await Run(f, "get_cinemas", new(), cart);
         Assert.Contains("Bỏng Ngô Hà Đông", cinemas.Answer);
-        Assert.DoesNotContain("Cầu Giấy", cinemas.Answer);   // rạp demo không hiển thị
+        Assert.Contains("Bỏng Ngô Cầu Giấy", cinemas.Answer);
+        Assert.Contains("Bỏng Ngô Long Biên", cinemas.Answer);
+        Assert.DoesNotContain("Rạp thử nghiệm", cinemas.Answer);
 
         var upcoming = await Run(f, "get_movie_info", new(Status: "upcoming"), cart);
         Assert.NotNull(upcoming.Answer);

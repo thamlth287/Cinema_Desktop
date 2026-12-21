@@ -111,10 +111,30 @@ public class BookingChatTests
         {
             if (db.Database.IsSqlite()) await db.Database.OpenConnectionAsync();
             await SeedData.InitializeAsync(db);
+            if (db.Database.IsSqlServer())
+            {
+                // Mỗi khách sử dụng một DbContext riêng, không gửi yêu cầu đến Gemini.
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                await Task.WhenAll(Enumerable.Range(0, 8).Select(async i =>
+                {
+                    await using var client = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+                        .UseSqlServer(db.Database.GetConnectionString()).Options);
+                    var config = new ConfigurationBuilder().Build();
+                    var options = Options.Create(new PosRules());
+                    var reader = new BookingChatService(client, new SeatHoldService(client, options, config),
+                        new PricingService(client, options), new ProductService(client));
+                    var tool = i % 2 == 0 ? "get_movie_info" : "search_movies_and_showtimes";
+                    var reply = await reader.ExecuteAsync(new(tool, new(Date: (DateTime.UtcNow + SeedData.VnOffset)
+                        .AddDays(1).ToString("yyyy-MM-dd"))), Guid.NewGuid(), DateTime.UtcNow.AddMinutes(10), default);
+                    Assert.NotEmpty(reply.Blocks);
+                }));
+                Console.WriteLine($"8 concurrent customer queries: {watch.ElapsedMilliseconds} ms");
+            }
             var start = DateTime.UtcNow.AddDays(30);
-            var room = await db.Rooms.Include(r => r.Cinema).Where(r => !r.Cinema.IsDemo).FirstAsync();
+            var room = await db.Rooms.Include(r => r.Cinema).FirstAsync(r => r.Cinema.Code == "HN01");
+            var movie = await db.Movies.OrderBy(m => m.Id).FirstAsync();
             var show = new Showtime { CinemaId = room.CinemaId, RoomId = room.Id,
-                MovieId = await db.Movies.Select(m => m.Id).FirstAsync(), StartAt = start, EndAt = start.AddHours(2) };
+                MovieId = movie.Id, StartAt = start, EndAt = start.AddHours(2) };
             db.Showtimes.Add(show);
             await db.SaveChangesAsync();
             var rules = Options.Create(new PosRules());
@@ -128,7 +148,8 @@ public class BookingChatTests
             var args = new BookingArguments(ShowtimeId: show.Id, Count: 2, TicketType: "ADULT");
             Task<BookingChatMessage> Run(string name, BookingArguments input) => service.ExecuteAsync(new(name, input), cart, expiry, default);
             var date = (start + SeedData.VnOffset).ToString("yyyy-MM-dd");
-            Assert.Contains($"#{show.Id} ·", (await Run("search_movies_and_showtimes", new(Date: date))).Answer);
+            Assert.Contains($"#{show.Id} ·", (await Run("search_movies_and_showtimes",
+                new(Title: movie.Title, Date: date, Cinema: room.Cinema.Name))).Answer);
             Assert.Contains("Adult", (await Run("get_seat_map_and_prices", args)).Answer);
 
             var seat = await db.Seats.FirstAsync(s => s.RoomId == room.Id && !s.IsBlocked && s.CoupleGroup == null);

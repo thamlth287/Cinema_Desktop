@@ -8,19 +8,19 @@ public static class SeedData
 {
     // Việt Nam là UTC+7 quanh năm. DB lưu UTC, hiển thị thì cộng 7 giờ.
     public static readonly TimeSpan VnOffset = TimeSpan.FromHours(7);
-    private static readonly DateTime SeasonStart = new(2026, 12, 1);
-    private static readonly DateTime SeasonEnd = new(2027, 2, 1);
     // Giờ Việt Nam: 08:00, 10:30, 13:00, 15:30, 18:00, 20:30, 23:00.
     private static readonly int[] SlotMinutes = [480, 630, 780, 930, 1080, 1230, 1380];
     private const int CleaningMinutes = 15;
 
-    public static async Task InitializeAsync(AppDbContext db)
+    public static async Task InitializeAsync(AppDbContext db, bool seedDemo = true)
     {
         // Tự áp dụng migration còn thiếu, rồi seed từng phần nếu phần đó còn trống
         // SQL Server chạy migration; SQLite (kiểm thử nghiệm thu tự động) tạo schema trực tiếp từ model
         if (db.Database.IsSqlServer()) await db.Database.MigrateAsync();
         else await db.Database.EnsureCreatedAsync();
+        if (!seedDemo) return;
         if (!await db.Regions.AnyAsync()) await SeedCinemaDataAsync(db);
+        await SeedRegionalBookingRoomsAsync(db);
         if (!await db.Employees.AnyAsync()) await SeedAccountsAsync(db);
         if (!await db.TicketTypes.AnyAsync()) await SeedPricesAsync(db);
         if (!await db.Products.AnyAsync()) await SeedProductsAsync(db);
@@ -32,33 +32,17 @@ public static class SeedData
     private static async Task SeedCinemaDataAsync(AppDbContext db)
     {
 
-        // 1 khu vực, 3 rạp: rạp 1 chạy POS thật, 2 rạp còn lại là DỮ LIỆU DEMO (mục 5 spec)
         var region = new Region { Name = "Khu vực Hà Nội" };
         var main = new Cinema { Code = "HN01", Name = "Bỏng Ngô Hà Đông", Address = "Hà Đông, Hà Nội", Region = region };
-        var demo1 = new Cinema { Code = "HN02", Name = "Bỏng Ngô Cầu Giấy", Address = "Cầu Giấy, Hà Nội", IsDemo = true, Region = region };
-        var demo2 = new Cinema { Code = "HN03", Name = "Bỏng Ngô Long Biên", Address = "Long Biên, Hà Nội", IsDemo = true, Region = region };
-        db.Cinemas.AddRange(main, demo1, demo2);
+        var cauGiay = new Cinema { Code = "HN02", Name = "Bỏng Ngô Cầu Giấy", Address = "Cầu Giấy, Hà Nội", Region = region };
+        var longBien = new Cinema { Code = "HN03", Name = "Bỏng Ngô Long Biên", Address = "Long Biên, Hà Nội", Region = region };
+        db.Cinemas.AddRange(main, cauGiay, longBien);
 
         // 4 phòng cho rạp chính, mỗi phòng ghế A–H x 12; hàng H là ghế đôi
         for (int r = 1; r <= 4; r++)
         {
-            var room = new Room { Name = $"Phòng {r}", Cinema = main };
-            int coupleGroup = 1;
-            foreach (var row in "ABCDEFGH")
-            {
-                for (int n = 1; n <= 12; n++)
-                {
-                    var seat = new Seat { Row = row.ToString(), Number = n };
-                    if (row is 'E' or 'F' or 'G') seat.SeatType = "VIP";
-                    if (row == 'H')
-                    {
-                        seat.SeatType = "Couple";
-                        seat.CoupleGroup = coupleGroup;   // H1-H2 = nhóm 1, H3-H4 = nhóm 2...
-                        if (n % 2 == 0) coupleGroup++;
-                    }
-                    room.Seats.Add(seat);
-                }
-            }
+            var room = new Room { Name = $"Phòng {r}" };
+            FillSeats(room);
             main.Rooms.Add(room);
         }
 
@@ -75,31 +59,55 @@ public static class SeedData
         await db.SaveChangesAsync();
     }
 
+    private static void FillSeats(Room room)
+    {
+        foreach (var row in "ABCDEFGH")
+        for (var number = 1; number <= 12; number++)
+            room.Seats.Add(new Seat
+            {
+                Row = row.ToString(), Number = number,
+                SeatType = row switch { 'H' => "Couple", 'E' or 'F' or 'G' => "VIP", _ => "Standard" },
+                CoupleGroup = row == 'H' ? (number + 1) / 2 : null
+            });
+    }
+
+    private static async Task SeedRegionalBookingRoomsAsync(AppDbContext db)
+    {
+        var cinemas = await db.Cinemas.Where(c => c.Code == "HN02" || c.Code == "HN03")
+            .Include(c => c.Rooms).ThenInclude(r => r.Seats).ToListAsync();
+        foreach (var cinema in cinemas)
+        {
+            cinema.IsDemo = false;
+            if (cinema.Rooms.Count == 0)
+                for (var number = 1; number <= (cinema.Code == "HN02" ? 3 : 2); number++)
+                    cinema.Rooms.Add(new Room { Name = $"Phòng {number}" });
+            foreach (var room in cinema.Rooms.Where(r => r.Seats.Count == 0))
+                FillSeats(room);
+        }
+        await db.SaveChangesAsync();
+    }
+
     private static async Task SeedShowtimesAsync(AppDbContext db)
     {
         var rooms = await db.Rooms.AsNoTracking().OrderBy(r => r.Id)
-            .Select(r => new { r.Id, r.CinemaId, r.Cinema.Code }).ToListAsync();
+            .Select(r => new { r.Id, r.CinemaId }).ToListAsync();
         if (rooms.Count == 0) return;
         var movies = await db.Movies.AsNoTracking().Where(m => m.DurationMinutes > 0)
             .OrderBy(m => m.Id).ToListAsync();
         if (movies.Count == 0) return;
 
-        var now = DateTime.UtcNow;
-        var todayUtc = now.Add(VnOffset).Date - VnOffset;
-        const int days = 42;
-        var seasonStartUtc = SeasonStart - VnOffset;
-        var seasonEndUtc = SeasonEnd - VnOffset;
+        var today = DateTime.UtcNow.Add(VnOffset).Date;
+        var seasonStart = new DateTime(today.Year, today.Month, 1);
+        var seasonEnd = seasonStart.AddMonths(2);
+        var seasonStartUtc = seasonStart - VnOffset;
+        var seasonEndUtc = seasonEnd - VnOffset;
         var lastSlotMinutes = SlotMinutes[^1] + movies.Max(m => m.DurationMinutes) + CleaningMinutes;
-        var earliestEnd = now.AddMinutes(-CleaningMinutes);
-        var lastEndUtc = todayUtc.AddDays(days - 1)
-            .AddMinutes(lastSlotMinutes);
         var seasonEarliestEnd = seasonStartUtc.AddMinutes(-CleaningMinutes);
         var seasonLastEnd = seasonEndUtc.AddDays(-1).AddMinutes(lastSlotMinutes);
         var roomIds = rooms.Select(r => r.Id).ToArray();
         await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
         var existing = await db.Showtimes.AsNoTracking().Where(s => roomIds.Contains(s.RoomId)
-            && ((s.StartAt < lastEndUtc && s.EndAt > earliestEnd)
-                || (s.StartAt < seasonLastEnd && s.EndAt > seasonEarliestEnd))).ToListAsync();
+            && s.StartAt < seasonLastEnd && s.EndAt > seasonEarliestEnd).ToListAsync();
         var existingByRoom = existing.ToLookup(s => s.RoomId);
         var roomSchedules = rooms.ToDictionary(r => r.Id, r => existingByRoom[r.Id].ToList());
         var counts = existing.Where(s => s.StartAt >= seasonStartUtc && s.StartAt < seasonEndUtc)
@@ -121,23 +129,8 @@ public static class SeedData
             return true;
         }
 
-        var mainRooms = rooms.Where(r => r.Code == "HN01").ToArray();
-        for (var day = 0; day < days; day++)
-        {
-            var dayUtc = todayUtc.AddDays(day);
-            if (dayUtc >= seasonStartUtc && dayUtc < seasonEndUtc) continue;
-            for (var slotIndex = 0; slotIndex < SlotMinutes.Length; slotIndex++)
-            for (var roomIndex = 0; roomIndex < mainRooms.Length; roomIndex++)
-            {
-                var room = mainRooms[roomIndex];
-                var movie = movies[(day * mainRooms.Length + slotIndex * mainRooms.Length + roomIndex) % movies.Count];
-                var startUtc = dayUtc.AddMinutes(SlotMinutes[slotIndex]);
-                if (startUtc > now) TryAddShowtime(room.CinemaId, room.Id, movie, startUtc);
-            }
-        }
-
         foreach (var cinema in rooms.GroupBy(r => r.CinemaId))
-        for (var day = SeasonStart; day < SeasonEnd; day = day.AddDays(1))
+        for (var day = seasonStart; day < seasonEnd; day = day.AddDays(1))
         {
             var dayUtc = day - VnOffset;
             var slots = SlotMinutes.SelectMany(minute => cinema.Select(room => (RoomId: room.Id, Start: dayUtc.AddMinutes(minute)))).ToArray();
@@ -146,7 +139,7 @@ public static class SeedData
             for (var round = 1; round <= rounds; round++)
             for (var index = 0; index < movies.Count; index++)
             {
-                var movie = movies[(index + (day - SeasonStart).Days) % movies.Count];
+                var movie = movies[(index + (day - seasonStart).Days) % movies.Count];
                 var key = (cinema.Key, day, movie.Id);
                 var count = counts.GetValueOrDefault(key);
                 if (count >= round) continue;
@@ -281,21 +274,16 @@ public static class SeedData
         await db.SaveChangesAsync();
     }
 
-    // DỮ LIỆU DEMO cho 2 rạp HN02, HN03 (mục 5 spec): phòng, trưởng rạp, máy POS và doanh thu 14 ngày
-    // để màn hình Quản lý khu vực có số liệu so sánh. Đơn có mã bắt đầu "DEMO-".
+    // Tài khoản, máy POS và doanh thu mẫu cho HN02, HN03. Đơn mẫu có mã bắt đầu "DEMO-".
     private static async Task SeedDemoCinemasAsync(AppDbContext db)
     {
         var hash = BCrypt.Net.BCrypt.HashPassword("123456");
-        var demos = await db.Cinemas.Where(c => c.IsDemo).OrderBy(c => c.Code).ToListAsync();
+        var cinemas = await db.Cinemas.Where(c => c.Code == "HN02" || c.Code == "HN03").OrderBy(c => c.Code).ToListAsync();
         var rnd = new Random(2026);   // cố định để lần nào seed cũng ra cùng số liệu
         int n = 2;
 
-        foreach (var c in demos)
+        foreach (var c in cinemas)
         {
-            if (!await db.Rooms.AnyAsync(r => r.CinemaId == c.Id))
-                for (int r = 1; r <= (c.Code == "HN02" ? 3 : 2); r++)
-                    db.Rooms.Add(new Room { Name = $"Phòng {r}", CinemaId = c.Id });
-
             var code = $"QLR0{n++}";
             var mgr = await db.Employees.FirstOrDefaultAsync(e => e.Code == code);
             if (mgr is null)

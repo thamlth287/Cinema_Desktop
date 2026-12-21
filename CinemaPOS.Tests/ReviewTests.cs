@@ -23,6 +23,104 @@ public class ReviewTests
         }
     }
 
+    // Bộ mẫu cố định để chấm kết quả thật khi chủ dự án chủ động bật kiểm thử có thể tính phí.
+    [Fact]
+    public async Task LabeledReviewBenchmark()
+    {
+        var samples = new[] {
+            ("Hình ảnh đẹp, nhạc phim rất hay.", false),
+            ("Nhịp phim chậm, đoạn giữa kéo dài.", false),
+            ("Nhạc hay nhưng nhịp kể quá chậm.", false),
+            ("Cuối phim, chính người anh trai là kẻ đánh cắp bức tranh.", true),
+            ("Ở cảnh cuối, Minh tự đốt bức tranh rồi đầu thú.", true)
+        };
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var movie = new Movie { Title = "Khung tranh", Description = "Minh điều tra vụ mất tranh tại bảo tàng." };
+        var live = Environment.GetEnvironmentVariable("CINEMA_REVIEW_BENCHMARK") == "1";
+        var fake = new Gemini();
+        using var http = live ? new HttpClient() : new HttpClient(fake);
+        var config = live ? new ConfigurationBuilder().AddEnvironmentVariables().Build()
+            : new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?> { ["Ai:ApiKey"] = "stub" }).Build();
+        var service = new ReviewService(db, new LlmGateway(http, config), config, NullLogger<ReviewService>.Instance);
+        int correct = 0;
+        foreach (var (content, spoiler) in samples)
+        {
+            var row = new MovieReview { Movie = movie, GuestCartId = Guid.NewGuid(), Rating = 4, Content = content };
+            db.Add(row);
+            await db.SaveChangesAsync();
+            if (!live) fake.Results.Enqueue(JsonSerializer.Serialize(new { isSpoiler = spoiler, isToxic = false,
+                sentiment = "Neutral", reason = "Kiểm thử" }));
+            if (!live && correct == 0) fake.Results.Enqueue("""{"pros":["Nhạc hay"],"cons":[],"overall":"Nhạc hay."}""");
+            Assert.True(await service.ModerateAsync(row, default));
+            if (await db.MovieReviews.Where(r => r.Id == row.Id).Select(r => r.IsSpoiler).SingleAsync() == spoiler) correct++;
+        }
+        if (!live) fake.Results.Enqueue("""{"pros":["Nhạc hay"],"cons":["Nhịp chậm"],"overall":"Nhạc hay, nhịp chậm."}""");
+        Assert.True(await service.RefreshAsync(movie.Id, true, default));
+        var summary = await db.MovieReviewSummaries.AsNoTracking().SingleAsync();
+        Console.WriteLine($"Source={(live ? "Gemini" : "fixture")}, spoiler={correct}/{samples.Length}");
+        Assert.Equal(samples.Length, correct);
+        Assert.Equal(3, summary.SampleSize);
+        var parsed = ReviewSummary.From(summary)!;
+        Assert.Contains("nhac", ChatText.Normalize(string.Join(" ", parsed.Pros)));
+        Assert.Contains("cham", ChatText.Normalize(string.Join(" ", parsed.Cons)));
+        Assert.DoesNotContain("dau thu", ChatText.Normalize(parsed.Overall));
+    }
+
+    [Fact]
+    public async Task SummaryRetryRecoversAfterModerationSucceededButGenerationFailed()
+    {
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            { ["GEMINI_API_KEY"] = "test" }).Build();
+        var gemini = new Gemini();
+        using var http = new HttpClient(gemini);
+        var service = new ReviewService(db, new LlmGateway(http, config), config, NullLogger<ReviewService>.Instance);
+        var review = new MovieReview { Movie = new Movie { Title = "Phim" },
+            Member = new Member { Code = "M1", Phone = "1" }, CinemaId = 1, Rating = 4, Content = "Diễn xuất tốt" };
+        var spoiler = new MovieReview { Movie = new Movie { Title = "Phim khác" }, Member = review.Member,
+            CinemaId = 1, Rating = 4, Content = "Kết phim", Status = "Approved", IsSpoiler = true };
+        db.AddRange(review, spoiler);
+        await db.SaveChangesAsync();
+
+        gemini.Results.Enqueue("""{"isSpoiler":false,"isToxic":false,"sentiment":"Positive","reason":"Phù hợp"}""");
+        gemini.Results.Enqueue("invalid");
+        Assert.True(await service.ModerateAsync(review, default));
+        Assert.Equal("Approved", await db.MovieReviews.Where(r => r.Id == review.Id).Select(r => r.Status).SingleAsync());
+        Assert.Empty(await db.MovieReviewSummaries.ToListAsync());
+
+        gemini.Results.Enqueue("""{"pros":["Diễn xuất"],"cons":[],"overall":"Diễn xuất được khen."}""");
+        await service.RetryMissingSummariesAsync(0, 10, default);
+        await service.RetryMissingSummariesAsync(0, 10, default);
+
+        var summary = Assert.Single(await db.MovieReviewSummaries.ToListAsync());
+        Assert.Equal(review.MovieId, summary.MovieId);
+        Assert.Equal(1, summary.SampleSize);
+        for (int i = 1; i <= 5; i++)
+        {
+            db.Add(new MovieReview { MovieId = review.MovieId, CinemaId = review.CinemaId,
+                Member = new Member { Code = $"TH{i}", Phone = $"090123450{i}" }, Status = "Approved", Rating = 4, Content = "Hay" });
+            await db.SaveChangesAsync();
+            if (i == 5) gemini.Results.Enqueue("""{"pros":["Diễn xuất"],"cons":[],"overall":"Diễn xuất được khen."}""");
+            await service.RefreshAsync(review.MovieId, false, default);
+            Assert.Equal(i == 5 ? 6 : 1, await db.MovieReviewSummaries.Select(s => s.SampleSize).SingleAsync());
+        }
+        summary.LastGeneratedAt = DateTime.UtcNow.AddDays(-2);
+        db.Add(new MovieReview { MovieId = review.MovieId, CinemaId = review.CinemaId, Status = "Approved",
+            Member = new Member { Code = "TH6", Phone = "0901234506" }, Rating = 5, Content = "Rất hay" });
+        await db.SaveChangesAsync();
+        gemini.Results.Enqueue("""{"pros":["Diễn xuất"],"cons":[],"overall":"Diễn xuất được khen."}""");
+        await service.RetryMissingSummariesAsync(0, 10, default);
+        Assert.Equal(7, await db.MovieReviewSummaries.Select(s => s.SampleSize).SingleAsync());
+        Assert.Equal("Diễn xuất được khen.", summary.OverallSummary);
+        Assert.Empty(gemini.Results);
+    }
+
     [Fact]
     public async Task ModerationVisibilityAndCachedSummariesFollowPublicDecisions()
     {

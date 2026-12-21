@@ -20,7 +20,7 @@ public sealed class BookingChatAgent(BookingChatPlanner planner, BookingChatServ
     ILogger<BookingChatAgent>? log = null, ChatLlmBudget? budget = null, BookingChatComposer? composer = null)
 {
     public const string BusyMessage = "Trợ lý đang nhận quá nhiều yêu cầu từ thiết bị này. Bạn thử lại sau ít phút hoặc đặt vé trực tiếp từ danh sách phim.";
-    public const string FallbackNotice = "Trợ lý AI đang tạm gián đoạn nên mình hiển thị kết quả tìm kiếm nhanh từ hệ thống. Bạn vẫn có thể bấm để xem lịch chiếu và đặt vé.";
+    public const string FallbackNotice = "Trợ lý đặt vé đang tạm gián đoạn. Bạn có thể xem lịch chiếu và đặt vé từ kết quả tìm kiếm bên dưới.";
 
     public static string StatusFor(string tool) => tool switch
     {
@@ -68,7 +68,10 @@ public sealed class BookingChatAgent(BookingChatPlanner planner, BookingChatServ
         string? finishReply = null;
         // Câu hỏi từ nút của hệ thống (mẫu cố định, mã thật): chạy thẳng công cụ, không chờ LLM
         bool fast = false;
-        if (ChatFastRoute.Match(question, chatState) is { } direct)
+        const string nextSchedule = "Xem tiếp lịch chiếu với cùng bộ lọc";
+        var direct = question == nextSchedule ? BookingChatService.NextSchedule(history.LastOrDefault()?.ToolCallsJson)
+            : ChatFastRoute.Match(question, chatState);
+        if (direct != null)
         {
             if (progress is not null) await progress(new("status", direct.Name, StatusFor(direct.Name)));
             var reply = await booking.ExecuteAsync(direct, cart, sessionExpiry, ct, memberId, history);
@@ -146,7 +149,7 @@ public sealed class BookingChatAgent(BookingChatPlanner planner, BookingChatServ
             else if (!finished) break;
         }
 
-        var toolCallsJson = JsonSerializer.Serialize(steps.Select(s => new { tool = s.Call.Name, args = s.Call.Args }), Json);
+        var toolCallsJson = JsonSerializer.Serialize(steps.Select((s, i) => new { tool = s.Call.Name, args = s.Call.Args, next = replies[i].NextPage }), Json);
         // Trạng thái sau lượt này (đổi phim/ngày/suất đã làm mất hiệu lực lựa chọn cũ; ghế giữ lấy từ DB)
         var after = steps.Count == 0 ? chatState : await booking.BuildStateAsync(cart, [.. history, Turn(steps, replies)], ct);
         // Câu trả lời: ưu tiên reply viết kèm finish (không tốn thêm lần gọi LLM); mọi con số phải có nguồn (BR-15)
@@ -173,6 +176,8 @@ public sealed class BookingChatAgent(BookingChatPlanner planner, BookingChatServ
 
         var blocks = replies.SelectMany(r => r.Blocks).ToList();
         var actions = ChatQuickReplies.Build(after, replies.Select(r => r.Tool).ToList(), blocks);
+        if (BookingChatService.NextSchedule(toolCallsJson) is { } next)
+            actions.Insert(0, ChatAction.Ask(next.Args.AfterId != null ? "Xem thêm suất" : $"Xem tiếp từ {next.Args.Date}", nextSchedule));
         if (replies.Count == 0)
         {
             var text = lead ?? "Bạn muốn xem phim nào, ngày nào và mấy vé? Mình có thể tra lịch chiếu, giá vé, khuyến mãi hoặc gợi ý phim.";
@@ -212,6 +217,11 @@ public sealed class BookingChatAgent(BookingChatPlanner planner, BookingChatServ
         var result = await booking.FallbackSearchAsync(question, cart, ct);
         var state = await booking.BuildStateAsync(cart, [], ct);
         var actions = ChatQuickReplies.Build(state, [result.Tool], result.Blocks);
+        if (result.NextPage is { } page)
+        {
+            result.ToolCallsJson = JsonSerializer.Serialize(new[] { new { tool = "search_movies_and_showtimes", args = page, next = page } }, Json);
+            actions.Insert(0, ChatAction.Ask("Xem thêm suất", "Xem tiếp lịch chiếu với cùng bộ lọc"));
+        }
         var text = FallbackNotice + (result.Blocks.Count > 0 && result.Brief is not null ? "\n\n" + result.Brief : "\n\n" + result.Answer);
         result.Question = question;
         result.Answer = FallbackNotice + "\n\n" + result.Answer;

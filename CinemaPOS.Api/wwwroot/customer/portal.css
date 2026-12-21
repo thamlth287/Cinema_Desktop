@@ -1035,7 +1035,7 @@ select {
     margin-top: 28px;
 }
 
-.ai-review-summary {
+.review-summary {
     background: #eef4fb;
     border: 1px solid var(--border);
     border-radius: 14px;
@@ -1044,7 +1044,7 @@ select {
     overflow-wrap: anywhere;
 }
 
-    .ai-review-summary h3 {
+    .review-summary h3 {
         margin-top: 0;
     }
 
@@ -1728,7 +1728,7 @@ body.customer-portal .topbar :focus-visible {
 
 /* Giữ phần phim và combo bên dưới nền sáng */
 body.customer-portal {
-    background: linear-gradient( 180deg, #dbeafe 0%, #e0f2fe 18%, #ecf8ff 42%, #f2fbff 70%, #f7fcff 100% );
+    background: #f4f8fd;
     color: #304353;
 }
 
@@ -1813,79 +1813,6 @@ body.customer-portal {
         transition: none;
     }
 }
-/* ==========================================
-   CINEMAHUB - PASTEL GALAXY BACKGROUND
-   ========================================== */
-
-html {
-    background: #c5dcf5;
-}
-
-body.customer-portal {
-    position: relative;
-    isolation: isolate;
-    min-height: 100vh;
-    background: radial-gradient( ellipse at 10% 20%, rgba(255, 255, 255, 0.65), transparent 35% ), radial-gradient( ellipse at 90% 40%, rgba(165, 160, 240, 0.32), transparent 40% ), radial-gradient( ellipse at 35% 80%, rgba(105, 200, 255, 0.28), transparent 40% ), linear-gradient( 135deg, #a9cbed 0%, #c5dcf5 35%, #d2e5fa 65%, #d9d9f5 100% );
-    background-attachment: fixed;
-    color: #304353;
-}
-
-    /* ============== LỚP SAO NHỎ ============== */
-
-    body.customer-portal::before {
-        content: "";
-        position: fixed;
-        inset: 0;
-        z-index: -1;
-        pointer-events: none;
-        background-image: radial-gradient(2px 2px at 25px 30px, #ffffff 95%, transparent), radial-gradient(1px 1px at 80px 110px, #ffffff 95%, transparent), radial-gradient(2px 2px at 130px 65px, #ffffff 95%, transparent), radial-gradient(1px 1px at 190px 160px, #ffffff 95%, transparent), radial-gradient(1.5px 1.5px at 240px 95px, #ffffff 95%, transparent), radial-gradient(1px 1px at 290px 220px, #ffffff 95%, transparent), radial-gradient(2px 2px at 330px 180px, #ffffff 95%, transparent);
-        background-size: 360px 260px;
-        animation: galaxy-twinkle 5s ease-in-out infinite alternate;
-    }
-
-    /* ============== LỚP SAO LẤP LÁNH ============== */
-
-    body.customer-portal::after {
-        content: "";
-        position: fixed;
-        inset: 0;
-        z-index: -1;
-        pointer-events: none;
-        background-image: radial-gradient(4px 4px at 60px 90px, #ffffff 10%, #ffffff90 35%, transparent 100%), radial-gradient(5px 5px at 320px 210px, #ffffff 10%, #ffffff80 40%, transparent 100%), radial-gradient(4px 4px at 480px 45px, #ffffff 10%, #ffffff90 35%, transparent 100%), radial-gradient(5px 5px at 180px 320px, #ffffff 10%, #ffffff90 35%, transparent 100%);
-        background-size: 550px 400px;
-        animation: galaxy-sparkle 4s ease-in-out infinite alternate;
-    }
-
-/* ============== HIỆU ỨNG NHẤP NHÁY ============== */
-
-@keyframes galaxy-twinkle {
-    0% {
-        opacity: 0.4;
-    }
-
-    50% {
-        opacity: 0.85;
-    }
-
-    100% {
-        opacity: 1;
-    }
-}
-
-@keyframes galaxy-sparkle {
-    0% {
-        opacity: 0.2;
-    }
-
-    50% {
-        opacity: 1;
-    }
-
-    100% {
-        opacity: 0.45;
-    }
-}
-
 /* ============== TIÊU ĐỀ ============== */
 
 body.customer-portal h2 {
@@ -1914,17 +1841,7 @@ body.customer-portal .portal-footer {
     border-top: 1px solid rgba(255, 255, 255, 0.7);
 }
 
-/* Tắt hiệu ứng nếu người dùng hạn chế chuyển động */
-
-@media (prefers-reduced-motion: reduce) {
-    body.customer-portal::before,
-    body.customer-portal::after {
-        animation: none;
-    }
-}
-
 /* CINEMAHUB-GALAXY-PAGES-V8 — append to the existing portal.css */
-/* The existing Galaxy header, pastel background and stars are retained. */
 body.customer-portal.customer-inner main.shell {
     width: min(1200px, calc(100% - 48px));
     margin-inline: auto;
@@ -2392,7 +2309,7 @@ body.customer-portal.customer-inner h1 {
     font-size: 1.15rem;
 }
 /* ==========================================
-   CINEMAHUB FLOATING AI ASSISTANT
+   TRỢ LÝ ĐẶT VÉ
    Widget trợ lý (Pages/_ChatWidget.cshtml + customer/assistant.js)
    ========================================== */
 
@@ -2414,23 +2331,21 @@ body.customer-portal.customer-inner h1 {
     align-items: center;
     justify-content: center;
     gap: 10px;
-    min-height: 54px;
-    padding: 12px 20px;
-    border: 1px solid #ffffff40;
-    border-radius: 30px;
-    background: linear-gradient(135deg, #254c73, #397fbd);
+    min-height: 44px;
+    padding: 7px 14px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: var(--blue);
     color: white;
     font: inherit;
     font-weight: 650;
     text-decoration: none;
-    box-shadow: 0 8px 28px #173b6550, inset 0 1px 0 #ffffff30;
+    box-shadow: 0 3px 12px #173b6530;
     cursor: pointer;
-    transition: transform .2s ease, box-shadow .2s ease;
 }
 
     .assistant-toggle:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 12px 32px #173b6560;
+        background: #315b7d;
     }
 
     .assistant-toggle:focus-visible,
@@ -2458,7 +2373,7 @@ body.customer-portal.customer-inner h1 {
     height: 52px;
     min-height: 0;
     padding: 0;
-    border-radius: 50%;
+    border-radius: 9px;
 }
 
     .assistant-root.compact .assistant-toggle-label {
@@ -2493,23 +2408,8 @@ body.customer-portal.customer-inner h1 {
     flex-shrink: 0;
     gap: 8px;
     padding: 12px 10px 12px 14px;
-    background: radial-gradient(circle at 85% 10%, #7399e045, transparent 50%), linear-gradient(135deg, #102744, #285c88);
+    background: #102744;
     color: #fff;
-}
-
-.assistant-avatar,
-.assistant-msg-avatar {
-    display: grid;
-    place-items: center;
-    flex-shrink: 0;
-    border-radius: 50%;
-}
-
-.assistant-avatar {
-    width: 40px;
-    height: 40px;
-    border: 1px solid #ffffff45;
-    background: #ffffff20;
 }
 
 .assistant-header-info {
@@ -2594,17 +2494,8 @@ body.customer-portal.customer-inner h1 {
     justify-content: flex-end;
 }
 
-.assistant-msg-avatar {
-    width: 28px;
-    height: 28px;
-    background: linear-gradient(135deg, #254c73, #397fbd);
-    color: #fff;
-    font-size: 11px;
-    font-weight: 700;
-}
-
 .assistant-bubble {
-    max-width: calc(100% - 40px);
+    max-width: 100%;
     padding: 9px 12px;
     border-radius: 4px 14px 14px 14px;
     background: #fff;
@@ -2648,7 +2539,6 @@ body.customer-portal.customer-inner h1 {
 /* Thẻ: phim (poster), suất chiếu, tóm tắt đơn, danh sách */
 .assistant-block {
     width: 100%;
-    padding-left: 36px;
 }
 
 .assistant-block-title {
@@ -2760,7 +2650,6 @@ body.customer-portal.customer-inner h1 {
 
 .assistant-actions {
     width: 100%;
-    padding-left: 36px;
 }
 
 .assistant-card-action,
@@ -2770,7 +2659,7 @@ body.customer-portal.customer-inner h1 {
     min-height: 30px;
     padding: 4px 11px;
     border: 1px solid #b9cfe5;
-    border-radius: 16px;
+    border-radius: 9px;
     background: #fff;
     color: var(--as-blue);
     font: inherit;
@@ -2866,7 +2755,7 @@ a.assistant-card-action[href*="draft="] {
     height: 40px;
     flex-shrink: 0;
     border: 0;
-    border-radius: 12px;
+    border-radius: 9px;
     background: var(--as-blue);
     color: #fff;
     cursor: pointer;
@@ -2978,7 +2867,4 @@ a.assistant-card-action[href*="draft="] {
         animation: none;
     }
 
-    .assistant-toggle {
-        transition: none;
-    }
 }

@@ -3,9 +3,16 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="clr-namespace:CinemaPOS.Customer.Views"
         Title="CinemaHub - Đặt vé xem phim" Width="1360" Height="860" MinWidth="900" MinHeight="560"
-        WindowStartupLocation="CenterScreen" Background="#C5DCF5" FontFamily="Segoe UI" FontSize="15"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource Page}" FontFamily="Segoe UI" FontSize="15"
         Foreground="{StaticResource WebText}">
     <Grid>
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Visibility="{Binding LogoutLocked, Converter={StaticResource BoolToVis}}">
+            <TextBlock Text="{Binding LogoutStatus}" FontSize="18" Margin="12"/>
+            <Button Content="Thử đăng xuất lại" Style="{StaticResource WebPrimary}"
+                    Command="{Binding RetryLogoutCommand}" HorizontalAlignment="Center"/>
+        </StackPanel>
+    <Grid Visibility="{Binding LogoutLocked, Converter={StaticResource InverseBoolToVis}}">
         <!-- Thu nhỏ toàn bộ giao diện cho vừa màn hình. Mặc định 0.88; MainWindow.xaml.cs giảm thêm trên màn hình nhỏ. -->
         <Grid.LayoutTransform>
             <ScaleTransform x:Name="UiScale" ScaleX="0.88" ScaleY="0.88"/>
@@ -15,37 +22,6 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-
-        <!-- Nền pastel galaxy + 2 lớp sao lấp lánh (giống cổng khách web) -->
-        <!-- Mỗi lớp được lưu thành ảnh (BitmapCache): hiệu ứng nhấp nháy chỉ đổi độ mờ của ảnh đã vẽ sẵn,
-             không vẽ lại gradient và hàng trăm ngôi sao ở mỗi khung hình, nên cuộn trang không bị giật. -->
-        <Grid Grid.RowSpan="3" IsHitTestVisible="False">
-            <Grid>
-                <Grid.CacheMode><BitmapCache/></Grid.CacheMode>
-                <Rectangle Fill="{StaticResource GalaxyBrush}"/>
-                <Rectangle Fill="{StaticResource GalaxyGlowWhite}"/>
-                <Rectangle Fill="{StaticResource GalaxyGlowViolet}"/>
-                <Rectangle Fill="{StaticResource GalaxyGlowCyan}"/>
-            </Grid>
-            <Rectangle x:Name="Stars" Fill="{StaticResource StarsBrush}" Opacity="0.6">
-                <Rectangle.CacheMode><BitmapCache/></Rectangle.CacheMode>
-            </Rectangle>
-            <Rectangle x:Name="Sparkles" Fill="{StaticResource SparkleBrush}" Opacity="0.5">
-                <Rectangle.CacheMode><BitmapCache/></Rectangle.CacheMode>
-            </Rectangle>
-            <Grid.Triggers>
-                <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                    <BeginStoryboard>
-                        <Storyboard Timeline.DesiredFrameRate="20">
-                            <DoubleAnimation Storyboard.TargetName="Stars" Storyboard.TargetProperty="Opacity"
-                                             From="0.4" To="1" Duration="0:0:5" AutoReverse="True" RepeatBehavior="Forever"/>
-                            <DoubleAnimation Storyboard.TargetName="Sparkles" Storyboard.TargetProperty="Opacity"
-                                             From="0.2" To="1" Duration="0:0:4" AutoReverse="True" RepeatBehavior="Forever"/>
-                        </Storyboard>
-                    </BeginStoryboard>
-                </EventTrigger>
-            </Grid.Triggers>
-        </Grid>
 
         <!-- Header tối, bên trong là khung menu kính bo tròn: logo · menu · tài khoản · trợ lý -->
         <Grid>
@@ -61,7 +37,7 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -143,9 +119,7 @@
                                 Visibility="{Binding IsMember, Converter={StaticResource BoolToVis}}"/>
                         <Button Style="{StaticResource GlassButton}" Content="Đăng xuất" Command="{Binding LogoutCommand}" Margin="0,0,10,0"
                                 Visibility="{Binding IsMember, Converter={StaticResource BoolToVis}}"/>
-                        <!-- Nút mở trợ lý AI: giữ như cũ -->
-                        <Button Style="{StaticResource BaseButton}" Background="{StaticResource Amber}" Foreground="#1F1300"
-                                Content="✨ Trợ lý AI" Command="{Binding ToggleChatCommand}" MinHeight="42"/>
+                        <Button Style="{StaticResource GlassButton}" Content="Trợ lý đặt vé" Command="{Binding ToggleChatCommand}"/>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -180,7 +154,7 @@
             </Grid.ColumnDefinitions>
             <ContentControl Content="{Binding Current}" Focusable="False"/>
 
-            <!-- Khung trợ lý AI bên phải (giữ nguyên) -->
+            <!-- Khung trợ lý đặt vé -->
             <v:ChatPanel Grid.Column="1" Width="420" DataContext="{Binding Chat}"
                          Visibility="{Binding DataContext.IsChatOpen, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"/>
 
@@ -201,5 +175,10 @@
               MouseLeftButtonDown="Overlay_MouseDown">
             <ContentControl Content="{Binding Overlay}" Focusable="False"/>
         </Grid>
+    </Grid>
+        <Border Visibility="{Binding IdleWarning, Converter={StaticResource BoolToVis}}" Background="#FFEDBF"
+                Padding="16" VerticalAlignment="Top" HorizontalAlignment="Center" IsHitTestVisible="False">
+            <TextBlock Text="Sắp tự đăng xuất. Chạm màn hình hoặc nhấn phím để tiếp tục." FontWeight="Bold"/>
+        </Border>
     </Grid>
 </Window>

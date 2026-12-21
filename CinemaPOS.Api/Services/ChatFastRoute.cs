@@ -6,7 +6,7 @@ namespace CinemaPOS.Api.Services;
 /// <summary>
 /// Đường tắt không cần LLM cho các câu hỏi do chính Backend tạo ra (nút gợi ý, nút trên thẻ, câu hỏi mở đầu).
 /// Những câu này có cấu trúc cố định và mang sẵn mã suất/combo thật, nên ánh xạ thẳng sang công cụ:
-/// trả lời gần như tức thì (chỉ truy vấn DB), không tốn lượt gọi LLM. Câu khách tự gõ vẫn đi qua LLM như cũ.
+/// trả lời trực tiếp từ DB. Khách cũng có thể gõ câu hỏi lịch chiếu ngắn, có hoặc không dấu.
 /// Mọi tham số vẫn được BookingChatService kiểm tra lại như khi LLM gọi.
 /// </summary>
 public static partial class ChatFastRoute
@@ -40,7 +40,24 @@ public static partial class ChatFastRoute
 
     private static BookingToolCall Call(string name, BookingArguments args) => new(name, args);
 
-    /// <summary>Câu hỏi khớp đúng mẫu nút của hệ thống thì trả về lệnh công cụ tương ứng, không khớp thì null (dùng LLM).</summary>
+    [GeneratedRegex(@"^(?:(?<day>hom nay|ngay mai|mai|toi nay|toi mai) )?(?:lich chieu|co phim (?:gi|nao)|con suat nao)(?: (?<end>hom nay|ngay mai|mai|toi nay|toi mai))?(?: sau (?<hour>[01]?[0-9]|2[0-3])h(?<minute>[0-5][0-9])?(?<pm> toi)?)?$")]
+    private static partial Regex Schedule();
+
+    internal static string NormalizeTime(string q) =>
+        Regex.Replace(ChatText.Normalize(Regex.Replace(q, @"(?<=\d):(?=\d{2}\b)", "h")),
+            @"(?<=\d) (gio|h)\b", "h");
+
+    internal static string? ParseHour(Match m)
+    {
+        var hour = int.Parse(m.Groups["hour"].Value);
+        if (m.Groups["pm"].Success)
+        {
+            if (hour is < 6 or > 11) return null;
+            hour += 12;
+        }
+        return $"{hour:00}:" + (m.Groups["minute"].Success ? m.Groups["minute"].Value : "00");
+    }
+
     public static BookingToolCall? Match(string question, ChatState state)
     {
         var q = Regex.Replace(question.Trim(), @"\s+", " ");
@@ -57,6 +74,20 @@ public static partial class ChatFastRoute
             case "Tối nay sau 18h còn suất nào?": return Call("search_movies_and_showtimes", new(Date: today.ToString("yyyy-MM-dd"), From: "18:00"));
         }
         Match m;
+        if (state.Step == "browsing" && (m = Schedule().Match(NormalizeTime(q))).Success
+            && m.Groups["day"].Success != m.Groups["end"].Success)
+        {
+            var when = m.Groups["day"].Success ? m.Groups["day"].Value : m.Groups["end"].Value;
+            var date = when.EndsWith("mai", StringComparison.Ordinal) ? today.AddDays(1) : today;
+            var evening = when.StartsWith("toi ", StringComparison.Ordinal);
+            string? from = evening ? "18:00" : null;
+            if (m.Groups["hour"].Success)
+            {
+                from = ParseHour(m);
+                if (from == null || evening && string.CompareOrdinal(from, "18:00") < 0) return null;
+            }
+            return Call("search_movies_and_showtimes", new(Date: date.ToString("yyyy-MM-dd"), From: from));
+        }
         if ((m = SeatMap().Match(q)).Success) return Call("get_seat_map_and_prices", new(ShowtimeId: Id(m)));
         if ((m = Combos().Match(q)).Success) return Call("recommend_concessions", new(ShowtimeId: Id(m)));
         if ((m = DraftOnlyTickets().Match(q)).Success) return Call("create_online_booking_draft", new(ShowtimeId: Id(m), Combos: []));

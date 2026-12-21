@@ -10,6 +10,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             || (memberId != null && b.Order.MemberId == memberId)
             || (b.CustomerCartId == null && ChatMessages.Any(m => m.CartId == cart && m.DraftKey == b.Order.IdempotencyKey)));
 
+    public IQueryable<Order> CustomerOrders(Guid cart, int? memberId)
+    {
+        var orders = Orders.AsNoTracking();
+        var cartOrderIds = OnlineBookings.Where(b => b.CustomerCartId == cart).Select(b => b.OrderId);
+        var legacyOrderIds = from message in ChatMessages
+                             join order in orders on message.DraftKey equals (Guid?)order.IdempotencyKey
+                             join booking in OnlineBookings on order.Id equals booking.OrderId
+                             where message.CartId == cart && booking.CustomerCartId == null
+                             select order.Id;
+        var guestOrderIds = cartOrderIds.Concat(legacyOrderIds);
+        var guestOrders = orders.Where(o => o.MemberId == null && guestOrderIds.Contains(o.Id));
+        if (memberId is not int id) return guestOrders;
+
+        var memberOrderIds = orders.Where(o => o.MemberId == id).Select(o => o.Id);
+        var customerOrderIds = memberOrderIds.Concat(guestOrders.Select(o => o.Id));
+        return orders.Where(o => customerOrderIds.Contains(o.Id));
+    }
+
     public DbSet<Region> Regions => Set<Region>();
     public DbSet<Cinema> Cinemas => Set<Cinema>();
     public IQueryable<Cinema> CustomerCinemas(bool includeDemo = false) =>
@@ -56,7 +74,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Refund>().Property(r => r.Reason).HasMaxLength(500);
         b.Entity<Refund>().HasIndex(r => r.OrderId).IsUnique().HasFilter("[Status] <> 'Rejected'");
         b.Entity<Refund>().HasOne(r => r.Order).WithMany().OnDelete(DeleteBehavior.Restrict);
-        b.Entity<MovieReview>().HasIndex(r => new { r.MovieId, r.MemberId }).IsUnique();
+        b.Entity<MovieReview>().HasIndex(r => new { r.MovieId, r.MemberId }).IsUnique().HasFilter("[MemberId] IS NOT NULL");
+        b.Entity<MovieReview>().HasIndex(r => new { r.MovieId, r.GuestCartId }).IsUnique().HasFilter("[GuestCartId] IS NOT NULL");
+        b.Entity<MovieReview>().HasOne(r => r.Member).WithMany().OnDelete(DeleteBehavior.Cascade);
         b.Entity<MovieReview>().HasIndex(r => new { r.MovieId, r.Status });
         b.Entity<BookingChatMessage>().HasIndex(m => new { m.CartId, m.Id });
         b.Entity<Order>().Property(o => o.Channel).HasMaxLength(16).HasDefaultValue("POS");
@@ -95,6 +115,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             .OnDelete(DeleteBehavior.Restrict);
 
         // BR-02: mỗi ghế trong 1 suất chỉ có tối đa 1 lượt giữ — database tự từ chối bản ghi trùng
+        b.Entity<SeatHold>().HasOne<Showtime>().WithMany().HasForeignKey(h => h.ShowtimeId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<SeatHold>().HasOne<Seat>().WithMany().HasForeignKey(h => h.SeatId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<TicketSeat>().HasOne<Showtime>().WithMany().HasForeignKey(t => t.ShowtimeId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<TicketSeat>().HasOne<Seat>().WithMany().HasForeignKey(t => t.SeatId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<SeatHold>().HasIndex(h => new { h.ShowtimeId, h.SeatId }).IsUnique();
         b.Entity<SeatHold>().HasIndex(h => h.CartId);
         b.Entity<SeatHold>().HasIndex(h => h.ExpiresAtUtc);

@@ -34,7 +34,7 @@ public sealed class CustomerChatController(ChatConversationService chats, IAntif
         var token = antiforgery.GetAndStoreTokens(HttpContext).RequestToken;
         llm.WarmUp();   // khách vừa mở khung chat: mở sẵn kết nối tới LLM cho tin nhắn đầu tiên
         if (customer is null) return Ok(new { signedIn = false, token, starters, messages = Array.Empty<ChatMessageView>() });
-        var messages = (await chats.RecentAsync(customer.Cart, 30, ct)).Select(View).ToList();
+        var messages = (await chats.RecentAsync(customer.Cart, BookingChatPlanner.HistoryTurns, ct)).Select(View).ToList();
         return Ok(new { signedIn = true, token, name = customer.Name, isMember = customer.MemberId is not null, starters, messages });
     }
 
@@ -44,6 +44,16 @@ public sealed class CustomerChatController(ChatConversationService chats, IAntif
     {
         await CustomerPortalModel.StartGuestAsync(HttpContext);
         return Ok(new { signedIn = true });
+    }
+
+    [HttpGet("tien-do")]
+    public async Task<IActionResult> Progress([FromServices] BookingChatService booking, CancellationToken ct)
+    {
+        var customer = await ChatConversationService.ReadCustomerAsync(HttpContext);
+        if (customer is null) return Unauthorized();
+        var history = await chats.RecentAsync(customer.Cart, BookingChatPlanner.HistoryTurns, ct);
+        var state = await booking.BuildStateAsync(customer.Cart, history, ct);
+        return Ok(new { progress = state.ToProgress() });
     }
 
     [HttpPost("moi"), ValidateAntiForgeryToken]

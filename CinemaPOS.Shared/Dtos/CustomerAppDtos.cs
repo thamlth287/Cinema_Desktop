@@ -16,7 +16,7 @@ public record AppScreeningDto(int Id, string Cinema, string Address, string Room
     int AvailableSeats, string Movie = "", int MovieId = 0, string Format = "", bool IsDemo = false);
 
 public record AppMovieDetailDto(AppMovieDto Movie, string? SummaryOverall, List<string> SummaryPros, List<string> SummaryCons,
-    List<AppReviewDto> Reviews, bool CanReview, DateOnly Date, List<AppScreeningDto> Screenings);
+    List<AppReviewDto> Reviews, bool CanReview, DateOnly Date, List<AppScreeningDto> Screenings, string? SummaryNote = null);
 
 /// <summary>Một loại vé có thể chọn cho ghế (cặp ghế đôi): Adult, U22, Children hoặc Couple, Couple U22, kèm giá thật.</summary>
 public record AppTicketChoiceDto(string Code, string Name, decimal Price, bool RequiresIdCheck);
@@ -38,7 +38,7 @@ public record AppQuoteRequest(int ShowtimeId, Dictionary<int, int>? Quantities, 
 
 public record AppQuoteDto(int ShowtimeId, List<AppBillLineDto> Tickets, List<AppComboLineDto> Combos, List<ProductDto> AvailableCombos,
     decimal Discount, decimal Total, string? QuoteToken, string? Error, string Method, string? BenefitCode, DateTime? HoldExpiresUtc,
-    string TicketNote = "");
+    string TicketNote = "", string? RecoveryId = null);
 
 public record AppConfirmRequest(int ShowtimeId, string QuoteToken);
 
@@ -47,7 +47,7 @@ public record AppReceiptDto(int ShowtimeId, string BookingCode, bool IsRefunded,
 public record AppMemberProfileDto(string Code, string FullName, string Phone, string? Email);
 
 public record AppTransactionDto(int OrderId, string OrderCode, string? BookingCode, DateTime CreatedLocal,
-    decimal Amount, string Status, string CinemaName, string Channel, string? Movie, DateTime? StartLocal);
+    decimal Amount, string Status, string CinemaName, string Channel, string? Movie, DateTime? StartLocal, string? RecoveryId = null);
 
 public record AppTransactionHistoryDto(AppMemberProfileDto? Profile, List<AppTransactionDto> Transactions);
 

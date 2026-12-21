@@ -31,7 +31,7 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
     private const string MoviesCacheKey = "customer-app:movies";
     private static readonly TimeSpan MoviesCacheTime = TimeSpan.FromSeconds(30);
 
-    private sealed record MovieRow(AppMovieDto Movie, bool HasShowToday);
+    private sealed record MovieRow(AppMovieDto Movie, bool HasOpened);
 
     /// <summary>Chỉ báo có trailer khi file MP4 đã nằm trong thư mục trailer (đồng bộ xong), để app không hiện nút phát cho file chưa có.</summary>
     private bool TrailerReady(string? name) => name is { Length: > 0 } && name == Path.GetFileName(name)
@@ -48,6 +48,9 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
     private static DateTime Local(DateTime utc) => utc + SeedData.VnOffset;
 
     // ===== Phiên khách =====
+
+    private static string RecoveryId(Guid key) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(key.ToByteArray()));
 
     [HttpGet("phien")]
     public async Task<CustomerSessionDto> Session()
@@ -134,7 +137,7 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
 
     // ===== Phim =====
 
-    /// <summary>Danh sách phim. status: now (có suất sắp tới), upcoming (chưa có suất hôm nay), all. q: tìm gần đúng theo tên (gõ không dấu được).</summary>
+    /// <summary>Danh sách phim. status: now (đã khởi chiếu và còn lịch), upcoming (chưa khởi chiếu), all. q: tìm gần đúng theo tên (gõ không dấu được).</summary>
     [HttpGet("phim")]
     public async Task<List<AppMovieDto>> Movies(string? status, string? q, CancellationToken ct)
     {
@@ -145,9 +148,9 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
         }) ?? [];
         IEnumerable<MovieRow> list = status switch
         {
-            "upcoming" => rows.Where(r => !r.HasShowToday),
+            "upcoming" => rows.Where(r => !r.HasOpened),
             "all" => rows,
-            _ => rows.Where(r => r.Movie.NextShowLocal != null),
+            _ => rows.Where(r => r.HasOpened && r.Movie.NextShowLocal != null),
         };
         if (!string.IsNullOrWhiteSpace(q)) list = ChatText.Best(list, q, r => r.Movie.Title);
         else list = status == "upcoming"
@@ -157,7 +160,7 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
     }
 
     /// <summary>
-    /// Một truy vấn cho cả danh sách: suất gần nhất, có suất hôm nay, điểm trung bình và số đánh giá đều tính trong SQL
+    /// Một truy vấn cho cả danh sách: suất gần nhất, đã khởi chiếu, điểm trung bình và số đánh giá đều tính trong SQL
     /// (trước đây kéo toàn bộ điểm đánh giá của mọi phim về rồi mới tính trung bình).
     /// </summary>
     private async Task<List<MovieRow>> LoadMoviesAsync(CancellationToken ct)
@@ -168,13 +171,13 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
         {
             m.Id, m.Title, m.Genre, m.AgeRating, m.DurationMinutes, m.Format, m.Description, m.TrailerFileName,
             Next = db.Showtimes.Where(s => s.MovieId == m.Id && s.StartAt > now && !s.Room.Cinema.IsDemo).Min(s => (DateTime?)s.StartAt),
-            Today = db.Showtimes.Any(s => s.MovieId == m.Id && s.StartAt > now && s.StartAt < todayEnd && !s.Room.Cinema.IsDemo),
+            Opened = db.Showtimes.Any(s => s.MovieId == m.Id && s.StartAt < todayEnd && !s.Room.Cinema.IsDemo),
             Rating = db.MovieReviews.Where(r => r.MovieId == m.Id && r.Status == "Approved" && !r.IsToxic).Average(r => (double?)r.Rating),
             RatingCount = db.MovieReviews.Count(r => r.MovieId == m.Id && r.Status == "Approved" && !r.IsToxic),
         }).ToListAsync(ct);
         return rows.Select(r => new MovieRow(new AppMovieDto(r.Id, r.Title, r.Genre, r.AgeRating, r.DurationMinutes, r.Format, r.Description,
             Poster(r.TrailerFileName), TrailerReady(r.TrailerFileName), r.Next is { } n ? Local(n) : null,
-            r.Rating is { } avg ? Math.Round(avg, 1) : null, r.RatingCount), r.Today)).ToList();
+            r.Rating is { } avg ? Math.Round(avg, 1) : null, r.RatingCount), r.Opened)).ToList();
     }
 
     /// <summary>Chi tiết phim, tóm tắt AI, đánh giá công khai (spoiler có cờ), suất chiếu theo ngày; dùng CustomerPortalModel.</summary>
@@ -198,10 +201,10 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
         return Ok(new AppMovieDetailDto(movie, page.Summary?.Overall, [.. page.Summary?.Pros ?? []], [.. page.Summary?.Cons ?? []],
             page.PublicReviews.Where(r => !r.IsToxic).Select(r => new AppReviewDto(r.Id, r.Rating, r.Content, r.IsSpoiler, Local(r.CreatedAtUtc))).ToList(),
             page.CanReview, page.SelectedDate,
-            page.Screenings.Select(s => new AppScreeningDto(s.Id, s.CinemaName, s.Address, s.Room, s.Start, s.End, s.AvailableSeats, m.Title, m.Id, m.Format)).ToList()));
+            page.Screenings.Select(s => new AppScreeningDto(s.Id, s.CinemaName, s.Address, s.Room, s.Start, s.End, s.AvailableSeats, m.Title, m.Id, m.Format)).ToList(), page.SummaryNote));
     }
 
-    /// <summary>Thành viên đã xem phim gửi đánh giá; AI kiểm duyệt ở nền như bản web.</summary>
+    /// <summary>Khách đã mua vé hợp lệ của phim có thể gửi đánh giá để kiểm duyệt.</summary>
     [HttpPost("phim/{id:int}/danh-gia"), ValidateAntiForgeryToken]
     public async Task<IActionResult> Review(int id, AppReviewRequest input)
     {
@@ -210,8 +213,8 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
         return result switch
         {
             RedirectToPageResult => Ok(new AppMessageDto(page.ReviewNotice ?? "Đã nhận đánh giá của bạn.")),
-            StatusCodeResult { StatusCode: 403 } => StatusCode(403, new AppMessageDto("Chỉ thành viên đã xem phim này mới đánh giá được.")),
-            _ => BadRequest(new AppMessageDto("Đánh giá cần từ 1 đến 5 sao và nội dung tối đa 2.000 ký tự.")),
+            StatusCodeResult { StatusCode: 403 } => StatusCode(403, new AppMessageDto("Bạn cần có vé hợp lệ của phim này để gửi đánh giá.")),
+            _ => BadRequest(new AppMessageDto("Hãy chọn từ 1 đến 5 sao và nhập nhận xét tối đa 2.000 ký tự.")),
         };
     }
 
@@ -307,7 +310,7 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
             page.Tickets.Select(t => new AppBillLineDto(t.Seats, t.Name, t.Price)).ToList(),
             page.SelectedCombos.Select(c => new AppComboLineDto(c.Product.Id, c.Product.Name, c.Product.Price, c.Quantity)).ToList(),
             page.Combos, page.Discount, page.Tickets.Count == 0 ? 0 : page.Total, page.QuoteToken, page.ErrorMessage,
-            page.Method, page.BenefitCode, page.Map?.MyHoldExpiresAtUtc, page.TicketNote);
+            page.Method, page.BenefitCode, page.Map?.MyHoldExpiresAtUtc, page.TicketNote, page.QuoteKey is Guid key ? RecoveryId(key) : null);
         return status == 409 ? Conflict(dto) : Ok(dto);
     }
 
@@ -365,12 +368,12 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
         var profile = customer.MemberId is int memberId
             ? await FindMemberProfileAsync(memberId, ct)
             : null;
-        var rows = await (from order in OwnedTransactions(customer)
+        var rows = await (from order in db.CustomerOrders(customer.Cart, customer.MemberId)
                           join cinema in db.Cinemas on order.CinemaId equals cinema.Id
                           orderby order.CreatedAtUtc descending, order.Id descending
                           select new
                           {
-                              order.Id, order.OrderCode, order.CreatedAtUtc, order.NetAmount, order.Status, order.Channel, CinemaName = cinema.Name,
+                              order.Id, order.IdempotencyKey, order.OrderCode, order.CreatedAtUtc, order.NetAmount, order.Status, order.Channel, CinemaName = cinema.Name,
                               BookingCode = db.OnlineBookings.Where(b => b.OrderId == order.Id).Select(b => b.BookingCode).FirstOrDefault(),
                               ShowtimeId = order.Tickets.OrderBy(t => t.Id).Select(t => t.ShowtimeId).FirstOrDefault(),
                           }).ToListAsync(ct);
@@ -381,7 +384,7 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
         {
             var show = shows.GetValueOrDefault(row.ShowtimeId);
             return new AppTransactionDto(row.Id, row.OrderCode, row.BookingCode, Local(row.CreatedAtUtc), row.NetAmount,
-                row.Status, row.CinemaName, row.Channel, show?.Title, show is null ? null : Local(show.StartAt));
+                row.Status, row.CinemaName, row.Channel, show?.Title, show is null ? null : Local(show.StartAt), RecoveryId(row.IdempotencyKey));
         }).ToList();
         return Ok(new AppTransactionHistoryDto(profile, history));
     }
@@ -392,7 +395,7 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
         var customer = await ChatConversationService.ReadCustomerAsync(HttpContext);
         if (customer is null) return Unauthorized(new AppMessageDto("Phiên đã hết hạn."));
 
-        var order = await OwnedTransactions(customer).Include(o => o.Items).Include(o => o.Payments)
+        var order = await db.CustomerOrders(customer.Cart, customer.MemberId).Include(o => o.Items).Include(o => o.Payments)
             .Include(o => o.Tickets).ThenInclude(t => t.Seats).AsSplitQuery().SingleOrDefaultAsync(o => o.Id == orderId, ct);
         if (order is null) return NotFound();
 
@@ -405,14 +408,6 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
                 EmployeeName = "",
                 Payments = receipt.Payments.Select(p => p with { Reference = null }).ToList(),
             }, order.Status));
-    }
-
-    private IQueryable<Order> OwnedTransactions(ChatCustomer customer)
-    {
-        var memberId = customer.MemberId;
-        var sessionBookings = db.CustomerBookings(customer.Cart, null);
-        return db.Orders.AsNoTracking().Where(o => (memberId != null && o.MemberId == memberId)
-            || (o.MemberId == null && sessionBookings.Any(b => b.OrderId == o.Id)));
     }
 
     /// <summary>Poster theo quy ước Cổng khách: wwwroot/customer/posters/&lt;tên trailer&gt;.jpg.</summary>

@@ -10,6 +10,7 @@ using CinemaPOS.Shared.Dtos;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -47,13 +48,47 @@ public class CustomerAppApiTests
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
+        await ExerciseCustomerAppAsync(options => options.UseSqlite(connection));
+    }
+
+    private sealed class SqlServerFactAttribute : FactAttribute
+    {
+        public SqlServerFactAttribute()
+        {
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("CINEMA_CHAT_TEST_SERVER")))
+                Skip = "Requires a local SQL Server test instance.";
+        }
+    }
+
+    [SqlServerFact]
+    public async Task DesktopCustomerCanLoadTransactionHistoryOnSqlServer()
+    {
+        var connection = new SqlConnectionStringBuilder
+        {
+            DataSource = Environment.GetEnvironmentVariable("CINEMA_CHAT_TEST_SERVER"),
+            InitialCatalog = "CinemaCustomerTest_" + Guid.NewGuid().ToString("N"),
+            IntegratedSecurity = true, TrustServerCertificate = true
+        }.ConnectionString;
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(connection).Options);
+        try
+        {
+            await ExerciseCustomerAppAsync(options => options.UseSqlServer(connection));
+        }
+        finally
+        {
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    private static async Task ExerciseCustomerAppAsync(Action<DbContextOptionsBuilder> configureDatabase)
+    {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ApplicationName = typeof(CustomerPortalModel).Assembly.GetName().Name });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
             { ["CustomerPortal:PasswordHashes:TV0001"] = BCrypt.Net.BCrypt.HashPassword("CinemaDemo26!") });
         builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
-        builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(connection));
+        builder.Services.AddDbContext<AppDbContext>(configureDatabase);
         builder.Services.AddAuthentication().AddCookie("CustomerPortal", o => { o.Cookie.Path = "/khach"; o.ExpireTimeSpan = TimeSpan.FromMinutes(15); });
         builder.Services.AddControllers();
         builder.Services.AddRazorPages();
@@ -64,13 +99,14 @@ public class CustomerAppApiTests
         builder.Services.AddMemoryCache().AddSingleton(new TrailerStorage(Path.Combine(Path.GetTempPath(), "cinemapos-test-trailers")));
         builder.Services.AddHttpClient<LlmGateway>();
         await using var app = builder.Build();
-        int showId, movieId, cinemaId, otherCinemaId, counterOrderId;
+        int showId, movieId, cinemaId, otherCinemaId, counterOrderId, demoShowId;
+        DateOnly showDate;
         List<int> seatIds;
         using (var scope = app.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             await SeedData.InitializeAsync(db);
-            var show = await db.Showtimes.Where(s => !s.Room.Cinema.IsDemo && s.StartAt > DateTime.UtcNow.AddHours(3)).OrderBy(s => s.StartAt).FirstAsync();
+            var show = await db.Showtimes.Where(s => s.Room.Cinema.Code == "HN01" && s.StartAt > DateTime.UtcNow.AddHours(3)).OrderBy(s => s.StartAt).FirstAsync();
             (showId, movieId) = (show.Id, show.MovieId);
             var cinema = await db.Cinemas.SingleAsync(c => c.Id == show.CinemaId);
             cinemaId = cinema.Id;
@@ -84,10 +120,18 @@ public class CustomerAppApiTests
                 MemberId = await db.Members.Where(m => m.Code == "TV0002").Select(m => m.Id).SingleAsync(),
                 Status = "Approved", Rating = 4, Content = "Audience review fixture" });
             db.MovieReviewSummaries.Add(new MovieReviewSummary { MovieId = movieId,
-                OverallSummary = "AI summary fixture", ReviewedCountAtGen = 1 });
+                OverallSummary = "AI summary fixture", ReviewedCountAtGen = 1, SampleSize = 1, LastGeneratedAt = DateTime.UtcNow });
             var otherCinema = new Cinema { Code = "FILTER", Name = "Cinema Filter Test", RegionId = cinema.RegionId };
-            db.Cinemas.AddRange(otherCinema, new Cinema { Code = "FILTERDEMO", Name = "Cinema Demo Filter Test", RegionId = cinema.RegionId, IsDemo = true });
+            showDate = DateOnly.FromDateTime(show.StartAt + SeedData.VnOffset);
+            var demoVenue = new Cinema { Code = "FILTERDEMO", Name = "Cinema Demo Filter Test", RegionId = cinema.RegionId, IsDemo = true,
+                Rooms = [new Room { Name = "Phòng demo" }] };
+            db.Cinemas.AddRange(otherCinema, demoVenue);
             await db.SaveChangesAsync();
+            var demoShow = new Showtime { CinemaId = demoVenue.Id, RoomId = demoVenue.Rooms[0].Id, MovieId = movieId,
+                StartAt = show.StartAt, EndAt = show.EndAt };
+            db.Showtimes.Add(demoShow);
+            await db.SaveChangesAsync();
+            demoShowId = demoShow.Id;
             counterOrderId = counterOrder.Id;
             otherCinemaId = otherCinema.Id;
             seatIds = await db.Seats.Where(s => s.RoomId == show.RoomId && s.CoupleGroup == null && !s.IsBlocked)
@@ -105,23 +149,29 @@ public class CustomerAppApiTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await alice.Http.GetAsync("/khach/api/app/giao-dich")).StatusCode);
         var movies = (await alice.Http.GetFromJsonAsync<List<AppMovieDto>>("/khach/api/app/phim", Json))!;
         Assert.Contains(movies, m => m.Id == movieId && m.NextShowLocal != null);
+        var upcoming = (await alice.Http.GetFromJsonAsync<List<AppMovieDto>>("/khach/api/app/phim?status=upcoming", Json))!;
+        Assert.Empty(upcoming.Select(m => m.Id).Intersect(movies.Select(m => m.Id)));
         var title = movies.First(m => m.Id == movieId).Title;
         Assert.Equal(movieId, (await alice.Http.GetFromJsonAsync<List<AppMovieDto>>("/khach/api/app/phim?q=" + Uri.EscapeDataString(ChatText.Normalize(title)), Json))![0].Id);
-        var showDate = DateOnly.FromDateTime((await alice.Http.GetFromJsonAsync<List<AppMovieDto>>("/khach/api/app/phim", Json))!.First(m => m.Id == movieId).NextShowLocal!.Value);
+        Assert.NotNull((await alice.Http.GetFromJsonAsync<List<AppMovieDto>>("/khach/api/app/phim", Json))!.First(m => m.Id == movieId).NextShowLocal);
         var detail = (await alice.Http.GetFromJsonAsync<AppMovieDetailDto>($"/khach/api/app/phim/{movieId}?date={showDate:yyyy-MM-dd}", Json))!;
         Assert.Equal(title, detail.Movie.Title);
         Assert.NotEmpty(detail.Screenings);
         Assert.Equal("AI summary fixture", detail.SummaryOverall);
+        Assert.Contains("1/1 bài", detail.SummaryNote);
+        Assert.Contains("Cập nhật", detail.SummaryNote);
+        Assert.Contains("4 hoặc 5 sao", detail.SummaryNote);
         Assert.Equal("Audience review fixture", Assert.Single(detail.Reviews).Content);
         var webDetail = await alice.Http.GetStringAsync($"/khach?movieId={movieId}&date={showDate:yyyy-MM-dd}");
         var summaryPosition = webDetail.IndexOf("id=\"ai-review-summary\"", StringComparison.Ordinal);
         var reviewsPosition = webDetail.IndexOf("id=\"audience-review-list\"", StringComparison.Ordinal);
         Assert.True(summaryPosition >= 0 && summaryPosition < reviewsPosition);
+        Assert.Contains("Tóm tắt đánh giá", System.Net.WebUtility.HtmlDecode(webDetail[summaryPosition..reviewsPosition]));
         Assert.Contains("AI summary fixture", webDetail[summaryPosition..reviewsPosition]);
         Assert.Contains("Audience review fixture", webDetail[reviewsPosition..]);
         var otherMovie = movies.First(m => m.Id != movieId);
         var withoutSummary = await alice.Http.GetStringAsync($"/khach?movieId={otherMovie.Id}");
-        Assert.Contains("Chưa có tóm tắt từ AI.", withoutSummary);
+        Assert.DoesNotContain("id=\"ai-review-summary\"", withoutSummary);
         Assert.NotEmpty((await alice.Http.GetFromJsonAsync<List<AppScreeningDto>>($"/khach/api/app/lich?date={showDate:yyyy-MM-dd}", Json))!);
         var cinemas = (await alice.Http.GetFromJsonAsync<List<AppCinemaDto>>("/khach/api/app/rap", Json))!;
         Assert.Contains(cinemas, c => c.Id == cinemaId);
@@ -134,8 +184,8 @@ public class CustomerAppApiTests
         Assert.Contains("<select id=\"cinema\" name=\"cinemaId\">", webSchedule);
         Assert.Contains($"<option value=\"{otherCinemaId}\" selected=\"selected\">Cinema Filter Test</option>", webSchedule);
         Assert.DoesNotContain("schedule-movie", webSchedule);
-        var demoCinema = Assert.Single(cinemas, c => c.Name == "Bỏng Ngô Cầu Giấy (demo)");
-        var demoFilter = $"date=2026-12-01&cinemaId={demoCinema.Id}";
+        var demoCinema = Assert.Single(cinemas, c => c.Name == "Cinema Demo Filter Test (demo)");
+        var demoFilter = $"date={showDate:yyyy-MM-dd}&cinemaId={demoCinema.Id}";
         var demoSchedule = (await alice.Http.GetFromJsonAsync<List<AppScreeningDto>>($"/khach/api/app/lich?{demoFilter}", Json))!;
         Assert.NotEmpty(demoSchedule);
         Assert.All(demoSchedule, show => Assert.True(show.IsDemo && show.AvailableSeats == 0));
@@ -149,7 +199,38 @@ public class CustomerAppApiTests
         Assert.Equal(HttpStatusCode.BadRequest, (await alice.PostAsync("/khach/api/app/phien/khach", token: false)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await alice.PostAsync("/khach/api/app/phien/khach")).StatusCode);
         Assert.True((await alice.SessionAsync()).SignedIn);
-        Assert.Equal(HttpStatusCode.NotFound, (await alice.Http.GetAsync($"/khach/api/app/suat/{demoSchedule[0].Id}/ghe")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await alice.Http.GetAsync($"/khach/api/app/suat/{demoShowId}/ghe")).StatusCode);
+
+        foreach (var name in new[] { "Bỏng Ngô Cầu Giấy", "Bỏng Ngô Long Biên" })
+        {
+            var branch = Assert.Single(cinemas, c => c.Name == name);
+            var shows = (await alice.Http.GetFromJsonAsync<List<AppScreeningDto>>(
+                $"/khach/api/app/lich?date={showDate.AddDays(1):yyyy-MM-dd}&cinemaId={branch.Id}", Json))!;
+            var screening = shows.First(s => s.StartLocal > DateTime.UtcNow + SeedData.VnOffset + TimeSpan.FromHours(1));
+            Assert.False(screening.IsDemo);
+            Assert.True(screening.AvailableSeats > 0);
+            var branchMap = (await alice.Http.GetFromJsonAsync<AppSeatMapDto>($"/khach/api/app/suat/{screening.Id}/ghe", Json))!;
+            Assert.True(branchMap.CanHold);
+            Assert.Contains(branchMap.Seats, s => s.SeatType == "VIP");
+            var pair = branchMap.Seats.Where(s => s.CoupleGroup == 1).ToArray();
+            Assert.Equal(new[] { "H1", "H2" }, pair.Select(s => $"{s.Row}{s.Number}"));
+            using var buyer = NewClient();
+            await buyer.SessionAsync();
+            Assert.Equal(HttpStatusCode.OK, (await buyer.PostAsync("/khach/api/app/phien/khach")).StatusCode);
+            await buyer.SessionAsync();
+            var heldPair = (await (await buyer.PostAsync($"/khach/api/app/suat/{screening.Id}/giu", new AppSeatsRequest([pair[0].Id])))
+                .Content.ReadFromJsonAsync<AppSeatMapDto>(Json))!;
+            Assert.True(heldPair.CanCheckout);
+            Assert.Equal(2, heldPair.Seats.Count(s => s.Status == SeatStatus.HeldByMe));
+            var branchQuote = (await (await buyer.PostAsync("/khach/api/app/thanh-toan/bao-gia",
+                new AppQuoteRequest(screening.Id, [], null, PaymentMethods.QR, null))).Content.ReadFromJsonAsync<AppQuoteDto>(Json))!;
+            Assert.Null(branchQuote.Error);
+            Assert.NotNull(branchQuote.QuoteToken);
+            var branchReceipt = await buyer.PostAsync("/khach/api/app/thanh-toan/xac-nhan",
+                new AppConfirmRequest(screening.Id, branchQuote.QuoteToken));
+            Assert.Equal(HttpStatusCode.OK, branchReceipt.StatusCode);
+            Assert.False(string.IsNullOrEmpty((await branchReceipt.Content.ReadFromJsonAsync<AppReceiptDto>(Json))!.BookingCode));
+        }
 
         var map = (await alice.Http.GetFromJsonAsync<AppSeatMapDto>($"/khach/api/app/suat/{showId}/ghe", Json))!;
         Assert.True(map.CanHold);
@@ -186,6 +267,33 @@ public class CustomerAppApiTests
         Assert.False(string.IsNullOrEmpty(receipt.BookingCode));
         Assert.Equal(quote.Total, receipt.Receipt!.NetAmount);
 
+        var moviePath = $"/khach/api/app/phim/{movieId}";
+        var reviewPath = moviePath + "/danh-gia";
+        var review = new AppReviewRequest(5, "Diễn xuất rất tự nhiên.");
+        Assert.True((await alice.Http.GetFromJsonAsync<AppMovieDetailDto>(moviePath, Json))!.CanReview);
+        Assert.Contains("Gửi đánh giá", await alice.Http.GetStringAsync($"/khach?movieId={movieId}"));
+        Assert.False((await bob.Http.GetFromJsonAsync<AppMovieDetailDto>(moviePath, Json))!.CanReview);
+        Assert.Equal(HttpStatusCode.Forbidden, (await bob.PostAsync(reviewPath, review)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await alice.PostAsync($"/khach/api/app/phim/{otherMovie.Id}/danh-gia", review)).StatusCode);
+        using var formResponse = await alice.Http.PostAsync($"/khach/{movieId}?handler=Review", new FormUrlEncodedContent(
+            new Dictionary<string, string> { ["__RequestVerificationToken"] = alice.Token, ["rating"] = "5", ["content"] = review.Content! }));
+        Assert.Equal(HttpStatusCode.Redirect, formResponse.StatusCode);
+        using var duplicate = await alice.PostAsync(reviewPath, review);
+        Assert.Equal(HttpStatusCode.OK, duplicate.StatusCode);
+        Assert.Equal("Bạn đã gửi đánh giá cho phim này.", (await duplicate.Content.ReadFromJsonAsync<AppMessageDto>(Json))!.Message);
+        var afterReview = (await alice.Http.GetFromJsonAsync<AppMovieDetailDto>(moviePath, Json))!;
+        Assert.False(afterReview.CanReview);
+        Assert.DoesNotContain(afterReview.Reviews, r => r.Content == review.Content);
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var saved = await db.MovieReviews.SingleAsync(r => r.MovieId == movieId && r.Content == review.Content);
+            Assert.Equal(cinemaId, saved.CinemaId);
+            Assert.Equal("PendingModeration", saved.Status);
+            await scope.ServiceProvider.GetRequiredService<ReviewService>().DecideAsync(saved, true, false, default);
+        }
+        Assert.Contains((await alice.Http.GetFromJsonAsync<AppMovieDetailDto>(moviePath, Json))!.Reviews, r => r.Content == review.Content);
+
         // Vé của tôi và mở lại vé; khách khác không xem được
         var mine = (await alice.Http.GetFromJsonAsync<List<AppBookingDto>>("/khach/api/app/ve", Json))!;
         var booking = Assert.Single(mine);
@@ -198,12 +306,33 @@ public class CustomerAppApiTests
         Assert.Equal(HttpStatusCode.NotFound, (await bob.Http.GetAsync($"/khach/api/app/giao-dich/{booking.OrderId}")).StatusCode);
         var onlineHistory = (await alice.Http.GetFromJsonAsync<AppTransactionHistoryDto>("/khach/api/app/giao-dich", Json))!;
         Assert.Null(onlineHistory.Profile);
+        Assert.NotNull(quote.RecoveryId);
+        Assert.Equal(quote.RecoveryId, Assert.Single(onlineHistory.Transactions).RecoveryId);
         Assert.Equal(HttpStatusCode.Unauthorized, (await alice.Http.GetAsync("/khach/api/app/phien/ho-so")).StatusCode);
         Assert.Equal(booking.Code, Assert.Single(onlineHistory.Transactions).BookingCode);
         var onlineDetail = (await alice.Http.GetFromJsonAsync<AppReceiptDto>($"/khach/api/app/giao-dich/{booking.OrderId}", Json))!;
         Assert.Equal(booking.Code, onlineDetail.BookingCode);
         Assert.Equal("Paid", onlineDetail.OrderStatus);
         Assert.Null(Assert.Single(onlineDetail.Receipt!.Payments).Reference);
+
+        // Các đơn chat cũ dùng khóa nháp để tìm giỏ thay vì lưu CustomerCartId.
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var legacy = await db.OnlineBookings.Include(b => b.Order).SingleAsync(b => b.OrderId == booking.OrderId);
+            var cartId = legacy.CustomerCartId!.Value;
+            db.ChatSessions.Add(new ChatSession
+            {
+                Id = cartId,
+                Messages = [new BookingChatMessage { DraftKey = legacy.Order.IdempotencyKey }]
+            });
+            legacy.CustomerCartId = null;
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(HttpStatusCode.OK, (await alice.PostAsync("/khach/api/app/phien/dang-nhap", new AppLoginRequest("TV0001", "CinemaDemo26!"))).StatusCode);
+        var combinedHistory = (await alice.Http.GetFromJsonAsync<AppTransactionHistoryDto>("/khach/api/app/giao-dich", Json))!;
+        Assert.Equal(new[] { booking.OrderId, counterOrderId }, combinedHistory.Transactions.Select(t => t.OrderId));
+        Assert.Equal(booking.Code, (await alice.Http.GetFromJsonAsync<AppReceiptDto>($"/khach/api/app/giao-dich/{booking.OrderId}", Json))!.BookingCode);
 
         // Tài khoản thành viên
         var wrong = await bob.PostAsync("/khach/api/app/phien/dang-nhap", new AppLoginRequest("TV0001", "sai"));
@@ -228,6 +357,22 @@ public class CustomerAppApiTests
         Assert.Equal("Bắp tại quầy", Assert.Single(counterDetail.Receipt!.Lines).Description);
         Assert.Equal(PaymentMethods.Cash, Assert.Single(counterDetail.Receipt.Payments).Method);
         Assert.Equal(HttpStatusCode.Forbidden, (await bob.PostAsync($"/khach/api/app/phim/{movieId}/danh-gia", new AppReviewRequest(5, "Hay"))).StatusCode);
+
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var order = await db.Orders.SingleAsync(o => o.Id == counterOrderId);
+            var line = new OrderItem { OrderId = order.Id, Kind = OrderItemKind.Ticket, ShowtimeId = showId, Quantity = 1 };
+            order.Tickets.Add(new Ticket { TicketCode = "TEST-COUNTER-TICKET", ShowtimeId = showId, OrderItem = line, Status = TicketStatus.Refunded });
+            order.Status = OrderStatus.PartiallyRefunded;
+            await db.SaveChangesAsync();
+            Assert.Equal(HttpStatusCode.Forbidden, (await bob.PostAsync(reviewPath, review)).StatusCode);
+            order.Tickets.Single().Status = TicketStatus.Valid;
+            await db.SaveChangesAsync();
+        }
+        Assert.True((await bob.Http.GetFromJsonAsync<AppMovieDetailDto>(moviePath, Json))!.CanReview);
+        Assert.Equal(HttpStatusCode.OK, (await bob.PostAsync(reviewPath, new AppReviewRequest(4, "Nhạc phim hay."))).StatusCode);
+        Assert.False((await bob.Http.GetFromJsonAsync<AppMovieDetailDto>(moviePath, Json))!.CanReview);
         Assert.Equal(HttpStatusCode.OK, (await bob.PostAsync("/khach/api/app/phien/dang-xuat")).StatusCode);
         Assert.False((await bob.SessionAsync()).SignedIn);
         Assert.Equal(HttpStatusCode.Unauthorized, (await bob.Http.GetAsync("/khach/api/app/phien/ho-so")).StatusCode);

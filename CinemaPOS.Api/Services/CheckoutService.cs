@@ -219,6 +219,10 @@ public class CheckoutService(AppDbContext db, PricingService pricing, BenefitSer
                     .Where(b => b.Id == benefit.Id && (b.MaxUses == null || b.UsedCount < b.MaxUses))
                     .ExecuteUpdateAsync(b => b.SetProperty(x => x.UsedCount, x => x.UsedCount + 1));
                 if (rows == 0) throw new CheckoutException($"Mã {benefit.Code} vừa được dùng hết lượt.");
+                // UPDATE ở trên giữ khóa trên mã đến khi ghi xong BenefitUses.
+                if (benefit.MaxUsesPerDay is int limit && await db.BenefitUses.CountAsync(u =>
+                    u.BenefitCodeId == benefit.Id && u.BusinessDate == order.BusinessDate) >= limit)
+                    throw new CheckoutException($"Mã {benefit.Code} đã hết lượt hôm nay.");
             }
 
             foreach (var (productId, qty) in need.OrderBy(n => n.Key))

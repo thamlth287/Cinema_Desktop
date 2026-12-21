@@ -1,7 +1,38 @@
-# Kết quả build — không đưa lên Git
+# Desktop Customer dùng CinemaPOS.Api, CinemaPOS.Shared và các trailer MP4.
+# Ứng dụng nhân viên và cấu hình chạy riêng của nhân viên
+/CinemaPOS.Desktop/
+/.run/CinemaEmployee.run.xml
+
+# Dữ liệu ngoài luồng chạy của khách. Giữ CinemaPOS.Data/Trailer/*.mp4.
+/CinemaPOS.Data/Report/
+/CinemaPOS.Data/Revenue/
+/CinemaPOS.Data/Reviews/
+/CinemaPOS.Data/Script/
+
+# Kết quả build, đóng gói và kiểm thử
 bin/
 obj/
 publish/
+TestResults/
+artifacts/
+*.trx
+*.coverage
+*.coveragexml
+*.nupkg
+*.snupkg
+
+# Cấu hình cục bộ, chứng chỉ và bản sao SQL Server
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+appsettings.*.local.json
+*.pfx
+*.p12
+*.mdf
+*.ndf
+*.ldf
+*.bak
 
 # File riêng của IDE
 .vs/
@@ -13,6 +44,7 @@ publish/
 # Skill cá nhân
 /.agents/
 /.claude/
+/.codex/
 /skills-lock.json
 
 # Thư mục cất tạm phần đang làm dở
@@ -20,5 +52,7 @@ _wip_mvp_mo_rong/
 
 # Linh tinh
 *.log
+*.tmp
+~$*
 Thumbs.db
 .DS_Store

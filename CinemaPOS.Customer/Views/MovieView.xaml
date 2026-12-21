@@ -92,14 +92,14 @@
                 </Border>
                 <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
                     <Button Style="{StaticResource WebPrimary}" Content="Đặt vé" MinWidth="150" MinHeight="44" Click="Book_Click"/>
-                    <Button Style="{StaticResource GhostButton}" Content="✨ Hỏi trợ lý về phim này" Margin="10,0,0,0" MinHeight="44"
+                    <Button Style="{StaticResource WebButton}" Content="Hỏi về phim này" Margin="10,0,0,0" MinHeight="44"
                             Command="{Binding DataContext.AskCommand, ElementName=Root}"/>
                 </StackPanel>
             </StackPanel>
 
             <!-- ========== Lịch chiếu ========== -->
             <TextBlock x:Name="ScheduleAnchor" Text="Lịch chiếu" Style="{StaticResource WebH2}" Margin="0,38,0,12"/>
-            <Border Background="#B8FFFFFF" BorderBrush="#B0FFFFFF" BorderThickness="1" CornerRadius="16" Padding="24,20,24,22">
+            <Border Style="{StaticResource WebFilterPanel}" Padding="24,20,24,22">
                 <!-- Chọn ngày giống Cổng khách web: ô ngày dd/MM/yyyy (bấm biểu tượng để mở lịch) + nút Xem suất chiếu -->
                 <StackPanel>
                     <TextBlock Text="Ngày chiếu" FontWeight="Bold" FontSize="18" Foreground="{StaticResource WebHeading}" Margin="0,0,0,12"/>
@@ -137,14 +137,13 @@
                 <StackPanel>
                     <TextBlock Text="Đánh giá của khán giả" Style="{StaticResource WebH2}" Margin="0,0,0,10"/>
 
-                    <Border Background="#EEF4FB" CornerRadius="14" Padding="16,12" Margin="0,0,0,14">
+                    <Border Background="#EEF4FB" CornerRadius="14" Padding="16,12" Margin="0,0,0,14"
+                            Visibility="{Binding Detail.SummaryOverall, Converter={StaticResource NullToVis}}">
                         <StackPanel>
-                            <TextBlock Text="Tóm tắt đánh giá bởi AI" Style="{StaticResource WebH3}"/>
-                            <TextBlock Text="Chưa có tóm tắt từ AI." Style="{StaticResource WebMutedText}" Margin="0,6,0,0"
-                                       Visibility="{Binding Detail.SummaryOverall, Converter={StaticResource NullToVis}, ConverterParameter=invert}"/>
-                            <TextBlock Text="{Binding Detail.SummaryOverall}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                       Visibility="{Binding Detail.SummaryOverall, Converter={StaticResource NullToVis}}"/>
-                            <UniformGrid Rows="1" Visibility="{Binding Detail.SummaryOverall, Converter={StaticResource NullToVis}}">
+                            <TextBlock Text="Tóm tắt đánh giá" Style="{StaticResource WebH3}"/>
+                            <TextBlock Text="{Binding Detail.SummaryOverall}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                            <TextBlock Text="{Binding Detail.SummaryNote}" TextWrapping="Wrap" Margin="0,4,0,0" FontSize="13"/>
+                            <UniformGrid Rows="1">
                                 <StackPanel Margin="0,8,12,0" Visibility="{Binding Detail.SummaryPros, Converter={StaticResource NullToVis}}">
                                     <TextBlock Text="Điểm khen" FontWeight="SemiBold" Foreground="#15803D"/>
                                     <ItemsControl ItemsSource="{Binding Detail.SummaryPros}">
@@ -192,7 +191,7 @@
                                             </TextBlock.Style>
                                         </TextBlock>
                                         <Button Style="{StaticResource WebButton}" HorizontalAlignment="Left" Margin="0,8,0,0"
-                                                Content="Cảnh báo tiết lộ nội dung phim (AI phát hiện) · Xem nội dung"
+                                                Content="Xem đánh giá có tiết lộ nội dung"
                                                 Command="{Binding RevealCommand}" Visibility="{Binding IsHidden, Converter={StaticResource BoolToVis}}"/>
                                     </StackPanel>
                                 </Border>
@@ -232,18 +231,25 @@
                             </StackPanel>
                         </Border>
                     </StackPanel>
-                    <StackPanel Margin="0,18,0,0" Visibility="{Binding Detail.CanReview, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="Điểm đánh giá" FontWeight="SemiBold" FontSize="13.5"/>
-                        <ComboBox ItemsSource="{Binding RatingChoices}" SelectedItem="{Binding NewRating}" Width="120" HorizontalAlignment="Left" Margin="0,6,0,10"
-                                  Padding="8,6">
-                            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat='{}{0} sao'}"/></DataTemplate></ComboBox.ItemTemplate>
-                        </ComboBox>
-                        <TextBlock Text="Cảm nhận của bạn" FontWeight="SemiBold" FontSize="13.5"/>
-                        <TextBox Text="{Binding NewContent, UpdateSourceTrigger=PropertyChanged}" Height="90" TextWrapping="Wrap" AcceptsReturn="True"
-                                 VerticalContentAlignment="Top" Margin="0,6,0,12" MaxLength="1000" BorderBrush="#D1DDE5" Padding="8"/>
-                        <Button Style="{StaticResource WebPrimary}" Content="Gửi đánh giá" HorizontalAlignment="Left" Command="{Binding SubmitReviewCommand}"/>
-                    </StackPanel>
-                    <TextBlock Text="Thành viên có vé của phim có thể đánh giá một lần sau khi suất chiếu kết thúc." Style="{StaticResource WebMutedText}"
+                    <Border Style="{StaticResource WebFilterPanel}" Margin="0,18,0,0"
+                            Visibility="{Binding Detail.CanReview, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <TextBlock x:Name="RatingLabel" Text="Điểm đánh giá" Style="{StaticResource WebFieldLabel}"/>
+                            <ComboBox Style="{StaticResource WebSelect}" AutomationProperties.LabeledBy="{Binding ElementName=RatingLabel}"
+                                      ItemsSource="{Binding RatingChoices}" SelectedItem="{Binding NewRating, Mode=TwoWay}"
+                                      Width="144" Height="44" FontSize="15" HorizontalAlignment="Left" Margin="0,0,0,14">
+                                <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat='{}{0} sao'}"/></DataTemplate></ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock x:Name="ReviewContentLabel" Text="Cảm nhận của bạn" Style="{StaticResource WebFieldLabel}"/>
+                            <TextBox Style="{StaticResource WebInput}" AutomationProperties.LabeledBy="{Binding ElementName=ReviewContentLabel}"
+                                     Text="{Binding NewContent, UpdateSourceTrigger=PropertyChanged}" Height="110" FontSize="15" Padding="12,9"
+                                     TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
+                                     VerticalContentAlignment="Stretch" MaxLength="2000" Margin="0,0,0,12"/>
+                            <Button Style="{StaticResource WebPrimary}" Content="Gửi đánh giá" Height="44"
+                                    HorizontalAlignment="Left" Command="{Binding SubmitReviewCommand}"/>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="Bạn có thể gửi một đánh giá cho mỗi phim đã mua vé." Style="{StaticResource WebMutedText}"
                                TextWrapping="Wrap" Margin="0,18,0,0" Visibility="{Binding Detail.CanReview, Converter={StaticResource InverseBoolToVis}}"/>
                 </StackPanel>
             </Border>

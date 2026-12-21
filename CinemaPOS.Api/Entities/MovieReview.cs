@@ -6,8 +6,9 @@ public class MovieReview
     public int CinemaId { get; set; }
     public int MovieId { get; set; }
     public Movie Movie { get; set; } = null!;
-    public int MemberId { get; set; }
-    public Member Member { get; set; } = null!;
+    public int? MemberId { get; set; }
+    public Member? Member { get; set; }
+    public Guid? GuestCartId { get; set; }
     public int Rating { get; set; }
     public string Content { get; set; } = "";
     public bool IsSpoiler { get; set; }
@@ -26,6 +27,7 @@ public class MovieReviewSummary
     public string ProsJson { get; set; } = "[]";
     public string ConsJson { get; set; } = "[]";
     public string OverallSummary { get; set; } = "";
+    public int? SampleSize { get; set; }
     public int ReviewedCountAtGen { get; set; }      // số đánh giá hợp lệ lúc tạo, để biết khi nào đủ N đánh giá mới
     public DateTime LastGeneratedAt { get; set; }
 }

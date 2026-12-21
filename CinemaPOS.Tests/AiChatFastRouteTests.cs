@@ -152,6 +152,69 @@ public class AiChatFastRouteTests
         return (connection, db, booking, show);
     }
 
+    [Fact]
+    public async Task FailedSwapPreservesOriginalSeatTypeAndExpiry()
+    {
+        var (connection, db, _, show) = await SeedAsync();
+        await using var dbScope = db; await using var connScope = connection;
+        var holds = new SeatHoldService(db, Options.Create(new PosRules()), new ConfigurationBuilder().Build());
+        var seats = await db.Seats.Where(s => s.RoomId == show.RoomId && !s.IsBlocked && s.CoupleGroup == null)
+            .Select(s => s.Id).Take(3).ToArrayAsync();
+        var cart = Guid.NewGuid();
+        var expiry = DateTime.UtcNow.AddMinutes(10);
+        var original = await holds.HoldOnlineAsync(show.CinemaId, new(show.Id, cart, [seats[0]]), expiry, true, "U22");
+        Assert.True(original.Success);
+        Assert.True((await holds.HoldOnlineAsync(show.CinemaId, new(show.Id, Guid.NewGuid(), [seats[1]]), expiry)).Success);
+        var failed = await holds.HoldOnlineAsync(show.CinemaId, new(show.Id, cart, [seats[1]]), expiry, true, "ADULT", [seats[0]]);
+        Assert.False(failed.Success);
+        var row = await db.SeatHolds.AsNoTracking().SingleAsync(h => h.CartId == cart);
+        Assert.Equal(seats[0], row.SeatId);
+        Assert.Equal("U22", row.TicketTypeCode);
+        Assert.Equal(original.ExpiresAtUtc, row.ExpiresAtUtc);
+        Assert.True((await holds.HoldOnlineAsync(show.CinemaId, new(show.Id, cart, [seats[2]]), expiry, true, "ADULT", [seats[0]])).Success);
+        Assert.Equal(seats[2], (await db.SeatHolds.AsNoTracking().SingleAsync(h => h.CartId == cart)).SeatId);
+    }
+
+    [Fact]
+    public async Task MovieSuggestionsRespectGenreAndAgeBeforeRanking()
+    {
+        var (connection, db, booking, show) = await SeedAsync();
+        await using var dbScope = db; await using var connScope = connection;
+        var samples = new[] { ("Mây hồng", "Hoạt hình", "P"), ("Bến vắng", "Tâm lý", "T16"),
+            ("Chuyến tàu", "Hài", "P"), ("Mùa hè", "Hài", "T16") };
+        foreach (var (title, genre, age) in samples)
+        {
+            var movie = new Movie { Title = title, Genre = genre, AgeRating = age, DurationMinutes = 90 };
+            db.Showtimes.Add(new Showtime { Movie = movie, RoomId = show.RoomId, CinemaId = show.CinemaId,
+                StartAt = show.StartAt, EndAt = show.EndAt });
+        }
+        await db.SaveChangesAsync();
+        foreach (var (title, genre, age) in samples)
+        {
+            var result = await booking.ExecuteAsync(new("get_movie_info", new(Status: "all", Genre: genre, AgeRating: age)),
+                Guid.NewGuid(), DateTime.UtcNow.AddMinutes(10), default);
+            Assert.Contains(title, result.Answer);
+            foreach (var other in samples.Where(x => x.Item1 != title)) Assert.DoesNotContain(other.Item1, result.Answer);
+        }
+    }
+
+    [Fact]
+    public async Task MovieCardsOnlyAggregateApprovedNonToxicRatings()
+    {
+        var (connection, db, booking, show) = await SeedAsync();
+        await using var dbScope = db; await using var connScope = connection;
+        var title = await db.Movies.Where(m => m.Id == show.MovieId).Select(m => m.Title).SingleAsync();
+        await db.MovieReviews.Where(r => r.MovieId == show.MovieId).ExecuteDeleteAsync();
+        foreach (var (rating, status, toxic) in new[] { (4, "Approved", false), (5, "Approved", false),
+            (1, "PendingModeration", false), (1, "Approved", true) })
+            db.MovieReviews.Add(new MovieReview { MovieId = show.MovieId, CinemaId = show.CinemaId,
+                GuestCartId = Guid.NewGuid(), Rating = rating, Status = status, IsToxic = toxic });
+        await db.SaveChangesAsync();
+        var reply = await booking.ExecuteAsync(new("get_movie_info", new(Title: title)), Guid.NewGuid(), DateTime.UtcNow.AddMinutes(5), default);
+        Assert.Contains($"{4.5:0.0}/5 (2 đánh giá)", reply.Answer);
+        Assert.Contains(reply.Blocks.Single().Cards.First().Lines!, line => line.Contains($"{4.5:0.0}/5 · 2 đánh giá"));
+    }
+
     private static (BookingChatAgent, CountingLlm) Agent(BookingChatService booking)
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Ai:ApiKey"] = "stub", ["Ai:RetryDelayMs"] = "0" }).Build();
@@ -178,6 +241,26 @@ public class AiChatFastRouteTests
     public void SystemButtonsMapToTools(string question, string tool) => Assert.Equal(tool, ChatFastRoute.Match(question, Browsing)?.Name);
 
     [Theory]
+    [InlineData("Tối mai có phim gì?", 1, "18:00")]
+    [InlineData("LICH CHIEU toi nay", 0, "18:00")]
+    [InlineData("Còn suất nào ngày mai?", 1, null)]
+    [InlineData("hom nay co phim nao", 0, null)]
+    [InlineData("Tối mai có phim gì sau 20h?", 1, "20:00")]
+    [InlineData("Ngày mai có phim gì sau 8h tối?", 1, "20:00")]
+    [InlineData("Hôm nay có phim gì sau 20:30?", 0, "20:30")]
+    public void ScheduleUsesVietnamTime(string question, int offset, string? from)
+    {
+        var date = DateOnly.FromDateTime(DateTime.UtcNow + SeedData.VnOffset).AddDays(offset);
+        var call = ChatFastRoute.Match(question, Browsing)!;
+        Assert.Equal("search_movies_and_showtimes", call.Name);
+        Assert.Equal(date.ToString("yyyy-MM-dd"), call.Args.Date);
+        Assert.Equal(from, call.Args.From);
+        Assert.Null(ChatFastRoute.Match(question, Browsing with { Step = "seats_held" }));
+    }
+
+    [Theory]
+    [InlineData("Hôm nay có phim gì tối mai?")]
+    [InlineData("Tối mai có phim gì sau 8h?")]
     [InlineData("Gợi ý cho mình một phim hay để xem")]   // cần tư vấn: để LLM xử lý
     [InlineData("Mình muốn đặt vé xem phim")]
     [InlineData("chon suat 12 cho minh 2 ve")]          // khách tự gõ
@@ -195,6 +278,59 @@ public class AiChatFastRouteTests
         Assert.Equal(("COUPLE", 1, 7), (hold.Args.TicketType, hold.Args.Count, hold.Args.ShowtimeId));
         var tomorrow = DateOnly.FromDateTime(DateTime.UtcNow + SeedData.VnOffset).AddDays(1).ToString("yyyy-MM-dd");
         Assert.Equal(tomorrow, ChatFastRoute.Match("Phim Biệt Đội Ngân Hà ngày mai còn suất nào?", Browsing)!.Args.Date);
+    }
+
+    [Fact]
+    public async Task ScheduleFiltersBeforeLimitAndRejectsOversizedGroups()
+    {
+        var (connection, db, booking, show) = await SeedAsync();
+        await using var dbScope = db; await using var connScope = connection;
+        var day = (show.StartAt + SeedData.VnOffset).Date;
+        for (int i = 0; i < 200; i++)
+        {
+            var start = show.StartAt.AddHours(-10).AddMinutes(i);
+            db.Showtimes.Add(new Showtime { RoomId = show.RoomId, CinemaId = show.CinemaId,
+                MovieId = show.MovieId, StartAt = start, EndAt = start.AddHours(2) });
+        }
+        await db.SaveChangesAsync();
+        Task<BookingChatMessage> Find(int count) => booking.ExecuteAsync(new("search_movies_and_showtimes",
+            new(Date: day.ToString("yyyy-MM-dd"), DateTo: day.AddDays(10).ToString("yyyy-MM-dd"),
+                From: "19:59", Until: "20:01", Count: count)), Guid.NewGuid(), DateTime.UtcNow.AddMinutes(10), default);
+        var cinema = await db.Cinemas.SingleAsync(c => c.Id == show.CinemaId);
+        var title = (await db.Movies.SingleAsync(m => m.Id == show.MovieId)).Title;
+        var fallback = await booking.FallbackSearchAsync($"{title} tối mai sau 20 giờ ở {cinema.Name} cho 4 người", Guid.NewGuid(), default);
+        Assert.Contains("4 vé", fallback.Answer);
+        var spoken = await booking.FallbackSearchAsync($"{title} ngày mai lúc 20:00 cho bốn người", Guid.NewGuid(), default);
+        Assert.Contains("4 vé", spoken.Answer);
+        Assert.Contains($"#{show.Id} ·", spoken.Answer);
+        Assert.Contains("20:00", fallback.Answer);
+        Assert.Contains(cinema.Name, fallback.Answer);
+        Assert.Contains($"#{show.Id} ·", fallback.Answer);
+        var first = await booking.ExecuteAsync(new("search_movies_and_showtimes", new(Date: day.ToString("yyyy-MM-dd"))),
+            Guid.NewGuid(), DateTime.UtcNow.AddMinutes(10), default);
+        Assert.NotNull(first.NextPage);
+        var second = await booking.ExecuteAsync(new("search_movies_and_showtimes", first.NextPage),
+            Guid.NewGuid(), DateTime.UtcNow.AddMinutes(10), default);
+        Assert.True(second.NextPage!.AfterUtc > first.NextPage.AfterUtc);
+        var (agent, llm) = Agent(booking);
+        var history = new BookingChatMessage { ToolCallsJson = JsonSerializer.Serialize(new[] { new {
+            tool = "search_movies_and_showtimes", args = new { date = day.AddDays(-8).ToString("yyyy-MM-dd"),
+                dateTo = day.ToString("yyyy-MM-dd"), from = "19:59", until = "20:01", count = 10 } } }) };
+        var page = await agent.RunAsync(Guid.NewGuid(), [history], "Xem tiếp lịch chiếu với cùng bộ lọc",
+            DateTime.UtcNow.AddMinutes(10), null, default);
+        Assert.Contains($"#{show.Id} ·", page!.Answer);
+        Assert.Contains("19:59", page.Answer);
+        Assert.Equal(0, llm.Calls);
+        var result = await Find(10);
+        Assert.Contains($"#{show.Id} ·", result.Answer);
+        Assert.Contains(day.AddDays(8).ToString("dd/MM/yyyy"), result.Answer);
+        Assert.Contains("19:59", result.Brief);
+        foreach (int count in new[] { 0, 11, 12 })
+        {
+            var invalid = await Find(count);
+            Assert.Empty(invalid.Blocks);
+            Assert.Contains("1 đến 10", invalid.Answer);
+        }
     }
 
     [Fact]

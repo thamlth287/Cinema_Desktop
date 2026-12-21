@@ -236,10 +236,9 @@
                 </DockPanel>
             </Border>
 
-            <!-- Hỏi nhanh trợ lý AI (giữ như cũ) -->
             <Border Style="{StaticResource Card}" Background="{StaticResource Soft}" Margin="0,14,0,0">
                 <StackPanel>
-                    <TextBlock Text="Chưa biết xem gì? Hỏi trợ lý AI:" FontWeight="SemiBold" Foreground="{StaticResource Deep}" Margin="0,0,0,8"/>
+                    <TextBlock Text="Câu hỏi thường gặp" FontWeight="SemiBold" Foreground="{StaticResource Deep}" Margin="0,0,0,8"/>
                     <ItemsControl ItemsSource="{Binding Questions}">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>

@@ -4,20 +4,21 @@
              xmlns:local="clr-namespace:CinemaPOS.Customer">
     <Border Background="White" CornerRadius="16" Padding="26" Width="460" HorizontalAlignment="Center" VerticalAlignment="Center"
             BorderBrush="{StaticResource Line}" BorderThickness="1">
-        <StackPanel>
+        <StackPanel IsEnabled="{Binding Working, Converter={x:Static local:InvertBool.Instance}}">
+            <TextBlock Text="Đang xử lý yêu cầu tài khoản…" Margin="0,0,0,8"
+                       Visibility="{Binding Working, Converter={StaticResource BoolToVis}}"/>
             <DockPanel>
-                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="✕" Padding="10,2" MinHeight="30" Command="{Binding CloseCommand}"/>
+                <Button DockPanel.Dock="Right" Style="{StaticResource WebButton}" Content="✕" Padding="10,2" MinHeight="30" Command="{Binding CloseCommand}"/>
                 <TextBlock Text="Tài khoản thành viên" Style="{StaticResource H2}" Margin="0" VerticalAlignment="Center"/>
             </DockPanel>
             <!-- Chọn đăng nhập / đăng ký -->
             <UniformGrid Columns="2" Margin="0,14,0,14">
                 <Button Content="Đăng nhập" Command="{Binding ShowLoginCommand}" Margin="0,0,4,0">
                     <Button.Style>
-                        <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                        <Style TargetType="Button" BasedOn="{StaticResource WebToggle}">
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsRegister}" Value="True">
-                                    <Setter Property="Background" Value="White"/>
-                                    <Setter Property="Foreground" Value="#345F81"/>
+                                <DataTrigger Binding="{Binding IsRegister}" Value="False">
+                                    <Setter Property="Tag" Value="active"/>
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -25,11 +26,10 @@
                 </Button>
                 <Button Content="Đăng ký" Command="{Binding ShowRegisterCommand}" Margin="4,0,0,0">
                     <Button.Style>
-                        <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                        <Style TargetType="Button" BasedOn="{StaticResource WebToggle}">
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsRegister}" Value="False">
-                                    <Setter Property="Background" Value="White"/>
-                                    <Setter Property="Foreground" Value="#345F81"/>
+                                <DataTrigger Binding="{Binding IsRegister}" Value="True">
+                                    <Setter Property="Tag" Value="active"/>
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -42,7 +42,7 @@
                 <TextBox x:Name="LoginCode" Text="{Binding LoginCode, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10"/>
                 <TextBlock Text="Mật khẩu"/>
                 <PasswordBox x:Name="LoginPassword" Margin="0,4,0,14" KeyDown="LoginPassword_KeyDown"/>
-                <Button Style="{StaticResource PrimaryButton}" Content="Đăng nhập" Click="Login_Click" MinHeight="42" IsEnabled="{Binding Working, Converter={x:Static local:InvertBool.Instance}}"/>
+                <Button Style="{StaticResource WebPrimary}" Content="Đăng nhập" Click="Login_Click" MinHeight="42" IsEnabled="{Binding Working, Converter={x:Static local:InvertBool.Instance}}"/>
                 <Button Content="Quên mật khẩu?" Command="{Binding ShowForgotCommand}" HorizontalAlignment="Right" Margin="0,10,0,0"
                         Cursor="Hand" Foreground="#345F81" FontWeight="SemiBold">
                     <Button.Template><ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate></Button.Template>
@@ -54,7 +54,7 @@
                 <TextBlock Text="Quên mật khẩu" FontWeight="SemiBold" FontSize="15" Foreground="#23496B" Margin="0,0,0,8"/>
                 <TextBlock Text="Số điện thoại đã đăng ký thành viên"/>
                 <DockPanel Margin="0,4,0,10">
-                    <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="{Binding ResendLabel}" Margin="8,0,0,0"
+                    <Button DockPanel.Dock="Right" Style="{StaticResource WebButton}" Content="{Binding ResendLabel}" Margin="8,0,0,0"
                             Command="{Binding SendOtpCommand}" IsEnabled="{Binding CanResend}"/>
                     <TextBox Text="{Binding ResetPhone, UpdateSourceTrigger=PropertyChanged}" MaxLength="15" VerticalContentAlignment="Center"/>
                 </DockPanel>
@@ -66,7 +66,7 @@
                     <PasswordBox x:Name="ResetPassword" Margin="0,4,0,8"/>
                     <TextBlock Text="Nhập lại mật khẩu mới"/>
                     <PasswordBox x:Name="ResetConfirm" Margin="0,4,0,14"/>
-                    <Button Style="{StaticResource PrimaryButton}" Content="Đặt lại mật khẩu" Click="Reset_Click" MinHeight="42"
+                    <Button Style="{StaticResource WebPrimary}" Content="Đặt lại mật khẩu" Click="Reset_Click" MinHeight="42"
                             IsEnabled="{Binding Working, Converter={x:Static local:InvertBool.Instance}}"/>
                 </StackPanel>
                 <Button Content="← Quay lại đăng nhập" Command="{Binding ShowLoginCommand}" HorizontalAlignment="Left" Margin="0,12,0,0"
@@ -86,7 +86,7 @@
                 <PasswordBox x:Name="RegConfirm" Margin="0,4,0,8"/>
                 <TextBlock Text="Mã thẻ thành viên đã có tại quầy (không bắt buộc)"/>
                 <TextBox Text="{Binding CardCode, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,14" MaxLength="30"/>
-                <Button Style="{StaticResource PrimaryButton}" Content="Tạo tài khoản" Click="Register_Click" MinHeight="42"
+                <Button Style="{StaticResource WebPrimary}" Content="Tạo tài khoản" Click="Register_Click" MinHeight="42"
                         IsEnabled="{Binding Working, Converter={x:Static local:InvertBool.Instance}}"/>
             </StackPanel>
 

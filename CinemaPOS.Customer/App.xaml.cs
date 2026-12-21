@@ -18,15 +18,32 @@ public partial class App : Application
         string baseUrl = "http://localhost:5298/";
         bool fullScreen = false;
         var path = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
-        if (File.Exists(path))
+        var overrideUrl = Environment.GetEnvironmentVariable("CINEMAPOS_CUSTOMER_API_URL");
+        try
         {
-            using var doc = JsonDocument.Parse(File.ReadAllText(path));
-            if (doc.RootElement.TryGetProperty("Api", out var api) && api.TryGetProperty("BaseUrl", out var url) && url.GetString() is { Length: > 0 } u)
-                baseUrl = u;
-            if (doc.RootElement.TryGetProperty("Kiosk", out var kiosk) && kiosk.TryGetProperty("FullScreen", out var full))
-                fullScreen = full.ValueKind == JsonValueKind.True;
+            if (File.Exists(path))
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(path));
+                if (doc.RootElement.TryGetProperty("Api", out var api) && api.TryGetProperty("BaseUrl", out var url) && url.GetString() is { Length: > 0 } u)
+                    baseUrl = u;
+                if (doc.RootElement.TryGetProperty("Kiosk", out var kiosk) && kiosk.TryGetProperty("FullScreen", out var full))
+                    fullScreen = full.GetBoolean();
+            }
         }
-        Api = new CustomerApi(baseUrl);
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+        {
+            MessageBox.Show($"Không đọc được cấu hình. Vui lòng kiểm tra tệp {path}.");
+            if (string.IsNullOrWhiteSpace(overrideUrl)) { Shutdown(1); return; }
+        }
+        var endpoint = CustomerApi.ResolveEndpoint(baseUrl, overrideUrl);
+        if (endpoint is null)
+        {
+            MessageBox.Show("Địa chỉ API không hợp lệ. Kiểm tra CINEMAPOS_CUSTOMER_API_URL hoặc Api.BaseUrl trong appsettings.json.",
+                "CinemaHub", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+            return;
+        }
+        Api = new CustomerApi(endpoint.AbsoluteUri);
         var main = new MainViewModel(Api);
         var window = new MainWindow { DataContext = main };
         if (fullScreen) window.SetFullScreen(true);

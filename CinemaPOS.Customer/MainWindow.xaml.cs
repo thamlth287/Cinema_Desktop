@@ -11,6 +11,20 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         FitToScreen();
+        var idle = System.Diagnostics.Stopwatch.StartNew();
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        PreviewKeyDown += (_, _) => idle.Restart();
+        PreviewMouseDown += (_, _) => idle.Restart();
+        PreviewTouchDown += (_, _) => idle.Restart();
+        PreviewMouseWheel += (_, _) => idle.Restart();
+        timer.Tick += async (_, _) =>
+        {
+            if (Main is not { } main) return;
+            main.CheckIdle(idle.Elapsed);
+            await main.ReconnectIfNeededAsync();
+        };
+        Loaded += (_, _) => timer.Start();
+        Closed += (_, _) => timer.Stop();
         // F11: bật/tắt toàn màn hình (chế độ kiosk tại rạp)
         InputBindings.Add(new KeyBinding(new RelayKey(() => SetFullScreen(WindowStyle != WindowStyle.None)), Key.F11, ModifierKeys.None));
         // Esc: đóng lớp phủ đang mở (trailer, tài khoản, xác nhận)
