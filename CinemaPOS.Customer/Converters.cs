@@ -93,7 +93,7 @@ public sealed class ImageUrlConverter : IValueConverter
 public sealed class MoneyConverter : IValueConverter
 {
     private static readonly CultureInfo Vi = CultureInfo.GetCultureInfo("vi-VN");
-    public static string Format(decimal value) => value.ToString("N0", Vi) + " ₫";
+    public static string Format(decimal value) => value.ToString("N0", Vi) + " đ";
     public object Convert(object value, Type t, object p, CultureInfo c) => value is decimal d ? Format(d) : "";
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
 }
@@ -107,19 +107,22 @@ public sealed class SeatBrushConverter : IMultiValueConverter
     private static SolidColorBrush B(string hex) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)); b.Freeze(); return b; }
     private static Color C(string hex) => (Color)ColorConverter.ConvertFromString(hex);
 
-    private static readonly Brush Free = Freeze(new LinearGradientBrush(C("#6850A8"), C("#38276C"), 90)), Sold = B("#252931"), Blocked = B("#636B78");
-    private static readonly Brush Mine = Freeze(new LinearGradientBrush(C("#007D8C"), C("#005367"), 50));
+    public static readonly Brush Vip = B(GalaxyTokens.Vip), Couple = B(GalaxyTokens.Couple);
+    private static readonly Brush Free = Freeze(new LinearGradientBrush(C(GalaxyTokens.Available), C(GalaxyTokens.AvailableBase), 90)), Sold = B(GalaxyTokens.Sold), Blocked = B(GalaxyTokens.Blocked);
+    private static readonly Brush Mine = Freeze(new LinearGradientBrush(C(GalaxyTokens.Selected), C(GalaxyTokens.SelectedBase), 50));
     private static readonly Brush Held = Freeze(new LinearGradientBrush(new GradientStopCollection
     {
-        new(C("#53647B"), 0), new(C("#53647B"), 0.5), new(C("#697D95"), 0.5), new(C("#697D95"), 1),
+        new(C(GalaxyTokens.Reserved), 0), new(C(GalaxyTokens.Reserved), 0.5), new(C(GalaxyTokens.ReservedStripe), 0.5), new(C(GalaxyTokens.ReservedStripe), 1),
     }) { MappingMode = BrushMappingMode.Absolute, StartPoint = new Point(0, 0), EndPoint = new Point(8.5, 8.5), SpreadMethod = GradientSpreadMethod.Repeat });
-    private static readonly Brush FreeBorder = B("#A488FA"), MineBorder = B("#85FFF1"), HeldBorder = B("#2E4056");
+    private static readonly Brush FreeBorder = B(GalaxyTokens.AvailableEdge), MineBorder = B(GalaxyTokens.SelectedEdge), HeldBorder = B(GalaxyTokens.ReservedEdge);
 
     private static Brush Freeze(Brush b) { b.Freeze(); return b; }
 
     /// <summary>Màu dùng cho ô chú thích (legend) theo cùng bảng màu.</summary>
-    public static Brush For(SeatStatus status) => status switch
+    public static Brush For(SeatStatus status, string? type = null, bool couple = false) => status switch
     {
+        SeatStatus.Available when couple => Couple,
+        SeatStatus.Available when string.Equals(type, "VIP", StringComparison.OrdinalIgnoreCase) => Vip,
         SeatStatus.Available => Free,
         SeatStatus.HeldByMe => Mine,
         SeatStatus.Held => Held,
@@ -139,7 +142,7 @@ public sealed class SeatBrushConverter : IMultiValueConverter
                 SeatStatus.Blocked => Blocked,
                 _ => Sold,
             };
-        return For(status);
+        return For(status, values.ElementAtOrDefault(1) as string, values.ElementAtOrDefault(2) is true);
     }
     public object[] ConvertBack(object value, Type[] t, object p, CultureInfo c) => throw new NotSupportedException();
 }
@@ -169,7 +172,7 @@ public sealed class ComboArtConverter : IValueConverter
         b.Freeze();
         return b;
     }
-    private static readonly Brush Solo = R("#FFDE96", "#F6B969"), Couple = R("#FFD5C1", "#D68D84"), Family = R("#E9E8B2", "#A4BE92"), Other = R("#E8F1FB", "#B9D0EA");
+    private static readonly Brush Solo = R(GalaxyTokens.Corn, GalaxyTokens.Caramel), Couple = R(GalaxyTokens.Peach, GalaxyTokens.Copper), Family = R(GalaxyTokens.Lime, GalaxyTokens.Olive), Other = R(GalaxyTokens.Ice, GalaxyTokens.Mist);
 
     public object Convert(object value, Type t, object p, CultureInfo c) => (value as string ?? "").ToUpperInvariant() switch
     {

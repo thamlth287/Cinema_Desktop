@@ -10,6 +10,8 @@ public partial class HomeView : UserControl
     public HomeView()
     {
         InitializeComponent();
+        var motion = new CinemaMotion(Wall, PosterStage);
+        PauseSlides.TargetUpdated += (_, _) => motion.Pause(DataContext is HomeViewModel { HeroPaused: true });
         Loaded += (_, _) =>
         {
             bool flat = (RenderCapability.Tier >> 16) == 0 || SystemParameters.HighContrast;
@@ -20,6 +22,18 @@ public partial class HomeView : UserControl
         };
     }
 
+    private void ResizeSearch(object sender, SizeChangedEventArgs e)
+    {
+        bool compact = e.NewSize.Width < 640;
+        DockPanel.SetDock(Tabs, compact ? Dock.Top : Dock.Left);
+        Tabs.Margin = compact ? new Thickness(0, 0, 0, 10) : new Thickness(0, 0, 16, 0);
+    }
+
+    private void ArrangeCards(object sender, SizeChangedEventArgs e)
+    {
+        if (e.WidthChanged) Shortcuts.Columns = e.NewSize.Width < 850 ? 1 : 3;
+    }
+
     private void ArrangeFeature(object sender, SizeChangedEventArgs e)
     {
         if (!e.WidthChanged) return;
@@ -27,7 +41,7 @@ public partial class HomeView : UserControl
         CopyColumn.Width = compact ? new GridLength(0) : new GridLength(2, GridUnitType.Star);
         Grid.SetColumn(FeatureCopy, compact ? 1 : 0);
         Grid.SetRow(FeatureCopy, compact ? 1 : 0);
-        FeatureCopy.Background = compact ? new SolidColorBrush(Color.FromArgb(230, 12, 9, 33)) : null;
+        FeatureCopy.Background = compact ? (Brush)FindResource("ControlBar") : null;
         FeatureCopy.Margin = compact ? new Thickness(0,16,0,0) : new Thickness(12,0,28,0);
     }
 

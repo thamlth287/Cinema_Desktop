@@ -4,8 +4,6 @@
              xmlns:local="clr-namespace:CinemaPOS.Customer"
              x:Name="Root">
     <UserControl.Resources>
-        <SolidColorBrush x:Key="VipSeatBorder" Color="#F59E0B"/>
-        <SolidColorBrush x:Key="CoupleSeatBorder" Color="#DB2777"/>
         <!-- Ô chú thích màu ghế -->
         <DataTemplate x:Key="LegendItem">
             <StackPanel Orientation="Horizontal" Margin="10,0,10,6">
@@ -22,7 +20,7 @@
             <Border Style="{StaticResource GalaxyBanner}">
                 <StackPanel HorizontalAlignment="Left">
                     <TextBlock Text="Chọn ghế" Style="{StaticResource WebH1}" Foreground="White"/>
-                    <TextBlock Text="Đối chiếu sơ đồ với góc nhìn trong rạp." Foreground="#DAD5FC" Margin="0,4,0,0"/>
+                    <TextBlock Text="Đối chiếu sơ đồ với góc nhìn trong rạp." Foreground="{StaticResource FeatureCopy}" Margin="0,4,0,0"/>
                 </StackPanel>
             </Border>
             <TextBlock Margin="0,6,0,0" FontSize="15">
@@ -62,35 +60,36 @@
                                     <ContentControl.Content><local:LegendEntry Key="Available" Value="Ghế trống"/></ContentControl.Content>
                                 </ContentControl>
                                 <ContentControl ContentTemplate="{StaticResource LegendItem}">
-                                    <ContentControl.Content><local:LegendEntry Key="Sold" Value="Đã đặt"/></ContentControl.Content>
+                                    <ContentControl.Content><local:LegendEntry Key="Sold" Value="×  Đã đặt"/></ContentControl.Content>
                                 </ContentControl>
                                 <ContentControl ContentTemplate="{StaticResource LegendItem}">
-                                    <ContentControl.Content><local:LegendEntry Key="Held" Value="Đang giữ ghế (khách khác)"/></ContentControl.Content>
+                                    <ContentControl.Content><local:LegendEntry Key="Held" Value="Ⅱ  Khách khác giữ"/></ContentControl.Content>
                                 </ContentControl>
                                 <ContentControl ContentTemplate="{StaticResource LegendItem}">
-                                    <ContentControl.Content><local:LegendEntry Key="HeldByMe" Value="Bạn đang chọn"/></ContentControl.Content>
+                                    <ContentControl.Content><local:LegendEntry Key="HeldByMe" Value="✓  Bạn đang chọn"/></ContentControl.Content>
                                 </ContentControl>
                                 <ContentControl ContentTemplate="{StaticResource LegendItem}">
-                                    <ContentControl.Content><local:LegendEntry Key="Blocked" Value="Ghế khóa"/></ContentControl.Content>
+                                    <ContentControl.Content><local:LegendEntry Key="Blocked" Value="–  Ghế khóa"/></ContentControl.Content>
                                 </ContentControl>
                                 <StackPanel Orientation="Horizontal" Margin="10,0,10,6">
-                                    <Border Width="25" Height="22" CornerRadius="6,6,3,3" BorderThickness="2" BorderBrush="{StaticResource VipSeatBorder}"/>
-                                    <TextBlock Text="VIP" Margin="7,0,0,0" FontSize="13" VerticalAlignment="Center"/>
+                                    <Border Width="25" Height="22" CornerRadius="6,6,3,3" BorderThickness="2" Background="{x:Static local:SeatBrushConverter.Vip}" BorderBrush="{StaticResource VipSeatBorder}"/>
+                                    <TextBlock Text="★  VIP" Margin="7,0,0,0" FontSize="13" VerticalAlignment="Center"/>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="10,0,10,6">
-                                    <Border Width="25" Height="22" CornerRadius="6,6,3,3" BorderThickness="2" BorderBrush="{StaticResource CoupleSeatBorder}"/>
-                                    <TextBlock Text="Ghế đôi" Margin="7,0,0,0" FontSize="13" VerticalAlignment="Center"/>
+                                    <Border Width="25" Height="22" CornerRadius="6,6,3,3" BorderThickness="2" Background="{x:Static local:SeatBrushConverter.Couple}" BorderBrush="{StaticResource CoupleSeatBorder}"/>
+                                    <TextBlock Text="♥  Ghế đôi" Margin="7,0,0,0" FontSize="13" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </WrapPanel>
 
-                            <Grid Margin="0,10,0,0">
+                            <Grid x:Name="Plans" Margin="0,10,0,0" SizeChanged="Reflow">
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition x:Name="RoomColumn" Width="9*"/>
                                     <ColumnDefinition Width="11*"/>
                                 </Grid.ColumnDefinitions>
                                 <StackPanel x:Name="RoomView" Margin="0,0,16,0">
                                     <TextBlock Text="Phòng chiếu 3D" Style="{StaticResource WebH3}"/>
-                                    <Border Background="#050A15" CornerRadius="12" Padding="6" Margin="0,8">
+                                    <Border Background="{StaticResource Screen}" CornerRadius="12" Padding="6" Margin="0,8">
                                         <local:AuditoriumPreview x:Name="Preview" Map="{Binding Map}" Height="418"
                                             AutomationProperties.Name="Mô phỏng phòng chiếu 3D"/>
                                     </Border>
@@ -99,15 +98,25 @@
                                                Visibility="{Binding FocusSeat, ElementName=Preview, Converter={StaticResource NullToVis}}"/>
                                 </StackPanel>
                                 <StackPanel KeyboardNavigation.DirectionalNavigation="Contained" x:Name="NumberedPlan" Grid.Column="1">
-                                    <TextBlock Text="Sơ đồ chọn ghế" Style="{StaticResource WebH3}"/>
+                                    <WrapPanel>
+                                        <TextBlock Text="Sơ đồ chọn ghế" Style="{StaticResource WebH3}" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                                        <Button Content="−" AutomationProperties.Name="Thu nhỏ" Style="{StaticResource WebButton}" Click="ZoomOut"/>
+                                        <Button x:Name="ZoomReset" Content="100%" AutomationProperties.Name="Đặt lại thu phóng"
+                                                Margin="4,0" Style="{StaticResource WebButton}" Click="ResetZoom"/>
+                                        <Button Content="+" AutomationProperties.Name="Phóng to" Style="{StaticResource WebButton}" Click="ZoomIn"/>
+                                    </WrapPanel>
                                     <Grid Margin="0,10,0,12" MaxWidth="460">
                                         <Path Stretch="Fill" Height="18" VerticalAlignment="Top" Stroke="{DynamicResource WebBlue}" StrokeThickness="3"
                                               Data="M 0,18 Q 50,0 100,18"/>
                                         <TextBlock Text="Màn hình" Foreground="{DynamicResource WebBlue}" HorizontalAlignment="Center" Margin="0,16,0,0"/>
                                     </Grid>
 
-                                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" MaxHeight="380">
-                                        <ItemsControl ItemsSource="{Binding Rows}" HorizontalAlignment="Center" Margin="4,0,4,10">
+                                    <ScrollViewer x:Name="SeatScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" MaxHeight="380"
+                                                  IsManipulationEnabled="True" ManipulationStarting="BeginGesture" ManipulationDelta="MoveGesture"
+                                                  ManipulationCompleted="EndGesture">
+                                        <ItemsControl x:Name="Plan" ItemsSource="{Binding Rows}" HorizontalAlignment="Center" Margin="4,0,4,10">
+                                            <ItemsControl.LayoutTransform><ScaleTransform x:Name="Zoom"/></ItemsControl.LayoutTransform>
+                                            <ItemsControl.RenderTransform><ScaleTransform x:Name="Pinch"/></ItemsControl.RenderTransform>
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
                                                     <DockPanel Margin="0,0,0,6">
@@ -117,7 +126,7 @@
                                                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                                             <ItemsControl.ItemTemplate>
                                                                 <DataTemplate>
-                                                                    <Button Width="40" Height="40" Margin="2,0" Content="{Binding Label}" FontSize="12.5" FontWeight="SemiBold"
+                                                                    <Button Width="44" Height="48" Margin="2,0" Content="{Binding Label}" FontSize="12.5" FontWeight="SemiBold"
                                                                             Foreground="White" ToolTip="{Binding Tooltip}" IsEnabled="{Binding CanClick}"
                                                                             ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding Tooltip}"
                                                                             MouseEnter="HighlightNumber" MouseLeave="ClearHighlight"
@@ -130,6 +139,8 @@
                                                                                         <Border.Background>
                                                                                             <MultiBinding Converter="{StaticResource SeatBrush}">
                                                                                                 <Binding Path="Seat.Status"/>
+                                                                                                <Binding Path="Seat.SeatType"/>
+                                                                                                <Binding Path="IsCouple"/>
                                                                                             </MultiBinding>
                                                                                         </Border.Background>
                                                                                         <Border.BorderBrush>
@@ -137,12 +148,17 @@
                                                                                                 <Binding Path="Seat.Status"/>
                                                                                             </MultiBinding>
                                                                                         </Border.BorderBrush>
-                                                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                                                            <ContentPresenter HorizontalAlignment="Center"/>
+                                                                                            <TextBlock FontSize="11" LineHeight="13" TextAlignment="Center" Foreground="White">
+                                                                                                <Run Text="{Binding KindMark, Mode=OneWay}"/><Run Text="{Binding StatusMark, Mode=OneWay}"/>
+                                                                                            </TextBlock>
+                                                                                        </StackPanel>
                                                                                     </Border>
-                                                                                    <Path Stroke="#65000000" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round"
-                                                                                          StrokeEndLineCap="Round" Data="M5 24 V32 H35 V24" IsHitTestVisible="False"/>
+                                                                                    <Path Stroke="{StaticResource SeatTrim}" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round"
+                                                                                          StrokeEndLineCap="Round" Data="M3 25 V39 Q3 44 8 44 H36 Q41 44 41 39 V25" IsHitTestVisible="False"/>
                                                                                     <!-- Viền sáng bên trong ghế bạn đang chọn -->
-                                                                                    <Border x:Name="Inner" CornerRadius="8,8,3,3" BorderBrush="#B0F9FF" BorderThickness="2" Margin="2"
+                                                                                    <Border x:Name="Inner" CornerRadius="8,8,3,3" BorderBrush="{StaticResource FocusSeat}" BorderThickness="2" Margin="2"
                                                                                             Visibility="Collapsed"/>
                                                                                 </Grid>
                                                                                 <ControlTemplate.Triggers>
@@ -181,6 +197,8 @@
                                     </ScrollViewer>
                                 </StackPanel>
                             </Grid>
+                            <TextBlock Foreground="{DynamicResource WebWarn}" Text="{Binding SpacingWarning}" AutomationProperties.LiveSetting="Polite"
+                                       Visibility="{Binding SpacingWarning, Converter={StaticResource NullToVis}}" Margin="0,8,0,0"/>
                             <TextBlock x:Name="Hint" Text="Chọn ghế trên sơ đồ. Bấm lại để bỏ chọn." Style="{StaticResource WebMutedText}" HorizontalAlignment="Center" Margin="0,8"/>
                             <Border Background="{DynamicResource SurfaceRaised}" Padding="16,12" CornerRadius="12">
                                 <DockPanel>
@@ -206,10 +224,11 @@
                             <Run Text="{Binding Map.Format, Mode=OneWay}"/> · <Run Text="{Binding Map.Room, Mode=OneWay}"/><LineBreak/>
                             <Run Text="{Binding Map.StartLocal, Mode=OneWay, StringFormat=HH:mm dd/MM/yyyy}"/>
                         </TextBlock>
-                        <Grid Margin="0,14,0,0">
+                        <Grid x:Name="Payment" Margin="0,14,0,0" SizeChanged="Reflow">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="360"/>
+                                <ColumnDefinition x:Name="TotalColumn" Width="360"/>
                             </Grid.ColumnDefinitions>
                             <!-- Ghế đang giữ + loại vé -->
                             <StackPanel>
@@ -232,7 +251,7 @@
                                                     <!-- Loại vé: Adult / U22 / Children (ghế thường) hoặc Couple / Couple U22 (ghế đôi) -->
                                                     <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}" Margin="0,5,0,0" Padding="6,4"
                                                               Visibility="{Binding CanChange, Converter={StaticResource BoolToVis}}"
-                                                              IsEnabled="{Binding DataContext.Busy, ElementName=Root, Converter={x:Static local:InvertBool.Instance}}"
+                                                              IsEnabled="{Binding DataContext.Busy, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={x:Static local:InvertBool.Instance}}"
                                                               ToolTip="Chọn loại vé cho ghế này">
                                                         <ComboBox.ItemTemplate>
                                                             <DataTemplate>
@@ -249,7 +268,7 @@
                                 </ItemsControl>
                             </StackPanel>
                             <!-- Tổng tiền + nút -->
-                            <StackPanel Grid.Column="1" Margin="28,0,0,0">
+                            <StackPanel x:Name="TotalPanel" Grid.Column="1" Margin="28,0,0,0">
                                 <TextBlock Text="{Binding TicketNote}" Style="{StaticResource WebMutedText}" FontSize="12.5" Margin="0,8,0,0"
                                            Visibility="{Binding TicketNote, Converter={StaticResource NullToVis}}"/>
                                 <DockPanel Margin="0,12,0,0">
@@ -264,7 +283,7 @@
                                             <Setter Property="Foreground" Value="{DynamicResource WebOk}"/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding MessageIsError}" Value="True">
-                                                    <Setter Property="Foreground" Value="#FF8293"/>
+                                                    <Setter Property="Foreground" Value="{StaticResource DangerText}"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>

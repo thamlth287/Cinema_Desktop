@@ -31,7 +31,7 @@
                                 <Setter Property="Cursor" Value="Arrow"/>
                             </Trigger>
                             <Trigger Property="Tag" Value="active">
-                                <Setter TargetName="Bd" Property="Background" Value="#192F62"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource PageActive}"/>
                                 <Setter Property="Foreground" Value="White"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -41,61 +41,58 @@
         </Style>
     </UserControl.Resources>
     <ScrollViewer local:SmoothScroll.Enabled="True" x:Name="Scroller" VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="32,24,32,48" MaxWidth="960">
+        <StackPanel Margin="32,24,32,48" MaxWidth="1240">
             <Button Style="{StaticResource WebLink}" ContentTemplate="{StaticResource ReturnIcon}" Content="Tất cả phim" Margin="0,0,0,12"
                     Command="{Binding DataContext.HomeCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
 
-            <!-- Khung trailer 16:9: ảnh phim + nút phát (trailer mở ngay trong cửa sổ) -->
-            <StackPanel DataContext="{Binding Detail.Movie}">
-                <Border x:Name="Media" CornerRadius="12" Background="#142029" Height="{Binding ActualWidth, ElementName=Media, Converter={x:Static local:Ratio.SixteenNine}}">
-                    <Grid x:Name="MediaArea" SizeChanged="MediaArea_SizeChanged">
-                        <Image Source="{Binding Poster, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill" VerticalAlignment="Center"/>
-                        <Rectangle Fill="#66101D2C"/>
-                        <Button Command="{Binding DataContext.TrailerCommand, ElementName=Root}" Cursor="Hand" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                Visibility="{Binding HasTrailer, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" ToolTip="Xem trailer">
-                            <Button.Template>
-                                <ControlTemplate TargetType="Button">
-                                    <StackPanel>
-                                        <Border x:Name="Play" Width="78" Height="78" CornerRadius="39" Background="{DynamicResource Surface}" HorizontalAlignment="Center">
-                                            <Path Data="M0 0 L22 14 0 28 Z" Fill="#16232D" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,0,0,2"/>
-                                        </Border>
-                                        <TextBlock Text="Xem trailer" Foreground="White" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0"/>
-                                    </StackPanel>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Play" Property="Background" Value="White"/>
-                                        </Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </Button.Template>
-                        </Button>
-                        <!-- Chưa tải xong chi tiết phim thì không hiện gì; nút phát chỉ hiện khi máy chủ đã có file trailer -->
-                        <TextBlock Text="Trailer đang được cập nhật." Foreground="#E5EEF4" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   Visibility="{Binding HasTrailer, Converter={StaticResource InverseBoolToVis}, FallbackValue=Collapsed}"/>
-                    </Grid>
-                </Border>
-
-                <TextBlock Text="{Binding Title}" Style="{StaticResource WebH1}" Margin="0,24,0,6"/>
-                <TextBlock Style="{StaticResource WebMutedText}" FontSize="14.5">
-                    <Run Text="{Binding Genre, Mode=OneWay}"/>  ·  <Run Text="{Binding DurationMinutes, Mode=OneWay}"/> phút  ·  <Run Text="{Binding AgeRating, Mode=OneWay}"/>  ·  <Run Text="{Binding Format, Mode=OneWay}"/>
-                </TextBlock>
-                <TextBlock Margin="0,6,0,0" Foreground="{DynamicResource WebWarn}" FontWeight="SemiBold" Visibility="{Binding Rating, Converter={StaticResource NullToVis}}">
-                    ★ <Run Text="{Binding Rating, Mode=OneWay, StringFormat=0.0}"/>/5 từ <Run Text="{Binding RatingCount, Mode=OneWay}"/> đánh giá
-                </TextBlock>
-
-                <Border BorderBrush="#99FFFFFF" BorderThickness="0,1,0,0" Margin="0,22,0,0" Padding="0,20,0,0">
-                    <StackPanel>
-                        <TextBlock Text="Giới thiệu phim" Style="{StaticResource WebH2}" Margin="0,0,0,8"/>
-                        <TextBlock Text="{Binding Description, TargetNullValue='Nội dung giới thiệu phim đang được cập nhật.'}" FontSize="15" LineHeight="26"
-                                   MaxWidth="760" HorizontalAlignment="Left" Foreground="{DynamicResource WebText}"/>
+            <Border Style="{StaticResource GlassCard}" Background="{DynamicResource Surface}" Padding="18">
+                <Grid x:Name="Feature" DataContext="{Binding Detail.Movie}" SizeChanged="ArrangeMovie">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition x:Name="CopyColumn" Width="5*"/>
+                        <ColumnDefinition Width="6*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Border x:Name="Atmosphere" Grid.Column="1" CornerRadius="18" Padding="26,32" Background="{x:Static local:Galaxy.Horizon}"
+                            DataContextChanged="FilmChanged" VerticalAlignment="Center">
+                        <Grid x:Name="Media" Height="{Binding ActualWidth, ElementName=Media, Converter={x:Static local:Ratio.SixteenNine}}">
+                            <Border x:Name="PosterFrame" CornerRadius="14" BorderThickness="2" BorderBrush="{StaticResource Ice}">
+                                <Border.Background>
+                                    <ImageBrush ImageSource="{Binding Poster, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill"/>
+                                </Border.Background>
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <StackPanel x:Name="Synopsis" VerticalAlignment="Center" Margin="12,12,32,12">
+                        <WrapPanel>
+                            <Border Background="{DynamicResource Soft}" CornerRadius="8" Padding="10,5" Margin="0,0,10,6">
+                                <TextBlock Text="{Binding AgeRating}" Foreground="{DynamicResource WebBlue}" FontWeight="Bold"/>
+                            </Border>
+                            <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource WebMuted}" Margin="0,0,0,6">
+                                <Run Text="{Binding Format, Mode=OneWay}"/>   ·   <Run Text="{Binding DurationMinutes, Mode=OneWay}"/> phút
+                            </TextBlock>
+                        </WrapPanel>
+                        <TextBlock x:Name="FilmTitle" TextWrapping="Wrap" Text="{Binding Title}" Style="{StaticResource WebH1}" Margin="0,8,0,4"/>
+                        <TextBlock Text="{Binding Genre}" Foreground="{DynamicResource WebBlue}" FontWeight="SemiBold"/>
+                        <TextBlock Margin="0,10,0,0" Foreground="{DynamicResource WebWarn}" FontWeight="SemiBold"
+                                   Visibility="{Binding Rating, Converter={StaticResource NullToVis}}">
+                            ★ <Run Text="{Binding Rating, Mode=OneWay, StringFormat=0.0}"/>/5 từ <Run Text="{Binding RatingCount, Mode=OneWay}"/> đánh giá
+                        </TextBlock>
+                        <TextBlock Text="{Binding Description, TargetNullValue='Nội dung giới thiệu phim đang được cập nhật.'}"
+                                   Foreground="{DynamicResource WebText}" TextWrapping="Wrap" Margin="0,14,0,20" LineHeight="25"/>
+                        <WrapPanel>
+                            <Button Style="{StaticResource WebPrimary}" Content="Đặt vé" Padding="26,9" Margin="0,0,8,8" Click="Book_Click"/>
+                            <Button Style="{StaticResource WebButton}" ContentTemplate="{StaticResource PlayIcon}" Content="Trailer"
+                                    Margin="0,0,8,8" Command="{Binding DataContext.TrailerCommand, ElementName=Root}"
+                                    Visibility="{Binding HasTrailer, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}"/>
+                            <Button Style="{StaticResource WebButton}" Content="Hỏi về phim" Margin="0,0,0,8"
+                                    Command="{Binding DataContext.AskCommand, ElementName=Root}"/>
+                        </WrapPanel>
                     </StackPanel>
-                </Border>
-                <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
-                    <Button Style="{StaticResource WebPrimary}" Content="Đặt vé" MinWidth="150" MinHeight="44" Click="Book_Click"/>
-                    <Button Style="{StaticResource WebButton}" Content="Hỏi về phim này" Margin="10,0,0,0" MinHeight="44"
-                            Command="{Binding DataContext.AskCommand, ElementName=Root}"/>
-                </StackPanel>
-            </StackPanel>
+                </Grid>
+            </Border>
 
             <!-- ========== Lịch chiếu ========== -->
             <TextBlock x:Name="ScheduleAnchor" Text="Lịch chiếu" Style="{StaticResource WebH2}" Margin="0,38,0,12"/>
@@ -103,12 +100,12 @@
                 <!-- Chọn ngày giống Cổng khách web: ô ngày dd/MM/yyyy (bấm biểu tượng để mở lịch) + nút Xem suất chiếu -->
                 <StackPanel>
                     <TextBlock Text="Ngày chiếu" FontWeight="Bold" FontSize="18" Foreground="{DynamicResource WebHeading}" Margin="0,0,0,12"/>
-                    <StackPanel Orientation="Horizontal">
+                    <WrapPanel>
                         <DatePicker Style="{StaticResource WebDatePicker}" Language="vi-VN" local:DatePickerPast.Block="True"
                                     SelectedDate="{Binding PickedDate, Mode=TwoWay}" DisplayDate="{Binding Today, Mode=OneTime}"/>
                         <Button Style="{StaticResource WebPrimary}" Content="Xem suất chiếu" Margin="16,0,0,0" MinHeight="50" Padding="24,0"
                                 FontSize="16.5" Command="{Binding ShowScreeningsCommand}"/>
-                    </StackPanel>
+                    </WrapPanel>
                 </StackPanel>
             </Border>
             <TextBlock Text="{Binding ShownDate.Label}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource WebHeading}" Margin="0,18,0,2"/>
@@ -174,7 +171,7 @@
                                         <DockPanel>
                                             <TextBlock DockPanel.Dock="Right" Text="{Binding Review.CreatedAtLocal, StringFormat=dd/MM/yyyy}" Style="{StaticResource WebMutedText}"/>
                                             <TextBlock FontWeight="SemiBold">
-                                                <Run Text="{Binding Review.Rating, Mode=OneWay}"/> / 5 sao  <Run Text="{Binding Stars, Mode=OneWay}" Foreground="#F59E0B"/>
+                                                <Run Text="{Binding Review.Rating, Mode=OneWay}"/> / 5 sao  <Run Text="{Binding Stars, Mode=OneWay}" Foreground="{StaticResource Amber}"/>
                                             </TextBlock>
                                         </DockPanel>
                                         <TextBlock Text="{Binding Display}" Margin="0,6,0,0">

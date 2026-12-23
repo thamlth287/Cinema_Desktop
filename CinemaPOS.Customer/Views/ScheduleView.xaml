@@ -8,7 +8,7 @@
             <Border Style="{StaticResource GalaxyBanner}">
                 <StackPanel HorizontalAlignment="Left">
                     <TextBlock Text="Lịch chiếu" Style="{StaticResource WebH1}" Foreground="White"/>
-                    <TextBlock Text="Chọn ngày và rạp để tìm suất phù hợp." Foreground="#DAD5FC" Margin="0,4,0,0"/>
+                    <TextBlock Text="Chọn ngày và rạp để tìm suất phù hợp." Foreground="{StaticResource FeatureCopy}" Margin="0,4,0,0"/>
                 </StackPanel>
             </Border>
 

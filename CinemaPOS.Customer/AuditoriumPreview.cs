@@ -32,11 +32,11 @@ public sealed class AuditoriumPreview : Decorator
     private readonly Model3DGroup room = new();
     private readonly Dictionary<Model3D, int> hits = [];
     private readonly Dictionary<int, (Point3D Eye, GeometryModel3D Body)> seats = [];
-    private readonly Dictionary<SeatStatus, Material> palette = [];
+    private readonly Dictionary<Brush, Material> palette = [];
     private readonly MeshGeometry3D upholstery = new(), trim = new();
     private readonly Material light = Paint(222, 239, 255, true);
-    private readonly Material gold = Paint(255, 170, 40, true);
-    private readonly Material pink = Paint(242, 57, 138, true);
+    private readonly Material vipTrim = Paint(115, 165, 255, true);
+    private readonly Material coupleTrim = Paint(205, 145, 255, true);
     private double span, length, screenWidth;
     private string? layout;
     private int? pointed;
@@ -90,7 +90,7 @@ public sealed class AuditoriumPreview : Decorator
         if (pointed == id) return;
         if (pointed is int old && seats.TryGetValue(old, out var previous) &&
             Map?.Seats.FirstOrDefault(s => s.Id == old) is { } seat)
-            previous.Body.Material = SeatMaterial(seat.Status);
+            previous.Body.Material = SeatMaterial(seat);
         pointed = id;
         if (id.HasValue && seats.ContainsKey(id.Value) && Map?.Seats.FirstOrDefault(s => s.Id == id) is { } item)
         {
@@ -103,12 +103,13 @@ public sealed class AuditoriumPreview : Decorator
 
     // Map has already changed when Hover(null) clears the previous highlight.
     // The first held seat can introduce a status absent from the old palette.
-    private Material SeatMaterial(SeatStatus status)
+    private Material SeatMaterial(SeatDto seat)
     {
-        if (palette.TryGetValue(status, out var material)) return material;
-        material = new DiffuseMaterial(SeatBrushConverter.For(status));
+        var brush = SeatBrushConverter.For(seat.Status, seat.SeatType, seat.CoupleGroup.HasValue);
+        if (palette.TryGetValue(brush, out var material)) return material;
+        material = new DiffuseMaterial(brush);
         material.Freeze();
-        palette.Add(status, material);
+        palette.Add(brush, material);
         return material;
     }
 
@@ -160,8 +161,8 @@ public sealed class AuditoriumPreview : Decorator
                 double y = row * .21, z = 5 + row * 1.45;
                 var pose = new TranslateTransform3D(x,y,z);
                 var body = new GeometryModel3D { Geometry = upholstery, Transform = pose };
-                var edge = new GeometryModel3D(trim, seat.CoupleGroup.HasValue ? pink :
-                    seat.SeatType.Equals("VIP", StringComparison.OrdinalIgnoreCase) ? gold : floor) { Transform = pose };
+                var edge = new GeometryModel3D(trim, seat.CoupleGroup.HasValue ? coupleTrim :
+                    seat.SeatType.Equals("VIP", StringComparison.OrdinalIgnoreCase) ? vipTrim : floor) { Transform = pose };
                 room.Children.Add(body);
                 room.Children.Add(edge);
                 hits[body] = hits[edge] = seat.Id;
@@ -172,7 +173,7 @@ public sealed class AuditoriumPreview : Decorator
         foreach (var s in map.Seats)
         {
             if (!seats.TryGetValue(s.Id, out var chair)) continue;
-            chair.Body.Material = SeatMaterial(s.Status);
+            chair.Body.Material = SeatMaterial(s);
         }
         if (FocusSeat is { } focus)
         {

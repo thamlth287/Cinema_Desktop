@@ -204,6 +204,52 @@ public sealed class PosCoreTests : IAsyncLifetime
         Assert.Equal(OrderStatus.Paid, await _db.Orders.Select(o => o.Status).SingleAsync());
     }
 
+    [Fact]
+    public async Task VoucherPreviewUsesBranchPricesAndRejectsMissingProducts()
+    {
+        var benefits = new BenefitService(_db, new PricingService(_db, Rules));
+        var lines = await benefits.PriceCartAsync(_cinema.Id,
+            [new(_show.Id, _adult.Id, [_standard[0].Id])], [new(_combo.Id, 2), new(_drink.Id, 0)]);
+        Assert.Equal(new decimal[] { 80000, 180000 }, lines.Select(l => l.LineTotal));
+        await Assert.ThrowsAsync<BenefitException>(() => benefits.PriceCartAsync(_cinema.Id, [], [new(-1, 1)]));
+        await Assert.ThrowsAsync<BenefitException>(() => benefits.PriceCartAsync(_cinema.Id,
+            [new(-1, _adult.Id, [_standard[0].Id])], []));
+    }
+
+    [Fact]
+    public void VoucherRespectsTargetsLimitsAndAllocation()
+    {
+        var service = new BenefitService(_db, new PricingService(_db, Rules));
+        List<PricedLine> cart = [new("Ticket", 1, null, 1, 80000), new("Product", null, 2, 3, 30000),
+            new("Product", null, 3, 1, 50000)];
+        var code = new BenefitCode { DiscountKind = DiscountKinds.FreeItem, AppliesTo = BenefitTargets.Product };
+        var free = service.Calculate(code, cart);
+        Assert.Equal(50000m, free.Discount);
+        Assert.Equal(2, Assert.Single(free.TargetIndexes));
+        code.ProductId = 77;
+        Assert.Throws<BenefitException>(() => service.Calculate(code, cart));
+        code.AppliesTo = BenefitTargets.Ticket;
+        code.TicketTypeId = 2;
+        Assert.Throws<BenefitException>(() => service.Calculate(code, cart));
+        code.TicketTypeId = 1;
+        code.DiscountKind = DiscountKinds.Amount;
+        code.Value = 100000;
+        Assert.Equal(80000m, service.Calculate(code, cart).Discount);
+        code.AppliesTo = BenefitTargets.Order;
+        Assert.Throws<BenefitException>(() => service.Calculate(code, []));
+        code.MinOrderAmount = 220001;
+        Assert.Throws<BenefitException>(() => service.Calculate(code, cart));
+        code.MinOrderAmount = 220000;
+        code.DiscountKind = DiscountKinds.Percent;
+        code.Value = 20;
+        code.MaxDiscount = 33333;
+        var capped = service.Calculate(code, cart);
+        Assert.Equal(33333m, capped.Discount);
+        Assert.Equal(capped.Discount, BenefitService.Allocate(capped.Discount, cart, capped.TargetIndexes).Sum());
+        code.DiscountKind = "unknown";
+        Assert.Throws<BenefitException>(() => service.Calculate(code, cart));
+    }
+
     private BenefitsController GiftCards() => new(_db, new BenefitService(_db, new PricingService(_db, Rules)))
     {
         ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(

@@ -6,16 +6,63 @@
              xmlns:local="clr-namespace:CinemaPOS.Customer">
     <!-- Không dùng StartupUri: cửa sổ được tạo trong App.xaml.cs sau khi đọc cấu hình -->
     <Application.Resources>
-        <SolidColorBrush x:Key="Hover" Color="#39305F"/>
+        <SolidColorBrush x:Key="Topbar" Color="#F0060D24"/>
+        <SolidColorBrush x:Key="Divider" Color="#254366"/>
+        <SolidColorBrush x:Key="OrbitCore" Color="#2563EB"/>
+        <SolidColorBrush x:Key="OrbitLight" Color="#84DAFF"/>
+        <SolidColorBrush x:Key="LogoText" Color="#91DEFF"/>
+        <SolidColorBrush x:Key="ActiveNav" Color="#153562"/>
+        <SolidColorBrush x:Key="Assistant" Color="#1D4ED8"/>
+        <SolidColorBrush x:Key="Screen" Color="#050A15"/>
+        <SolidColorBrush x:Key="PosterBase" Color="#0C1B32"/>
+        <SolidColorBrush x:Key="PosterShade" Color="#66101D2C"/>
+        <SolidColorBrush x:Key="Amber" Color="#FEBE56"/>
+        <SolidColorBrush x:Key="PanelDim" Color="#35FFFFFF"/>
+        <SolidColorBrush x:Key="OverlayDim" Color="#88050B17"/>
+        <SolidColorBrush x:Key="ShortcutDim" Color="#CF050A14"/>
+        <SolidColorBrush x:Key="DialogDim" Color="#D90B1A2E"/>
+        <SolidColorBrush x:Key="WarningBar" Color="#412D19"/>
+        <SolidColorBrush x:Key="ChatQuestion" Color="#194FAC"/>
+        <SolidColorBrush x:Key="Hairline" Color="#55FFFFFF"/>
+        <SolidColorBrush x:Key="ControlGlass" Color="#E0091B37"/>
+        <SolidColorBrush x:Key="ControlHover" Color="#EF124379"/>
+        <SolidColorBrush x:Key="ControlBar" Color="#ED06122A"/>
+        <SolidColorBrush x:Key="ControlDot" Color="#80FFFFFF"/>
+        <SolidColorBrush x:Key="ControlActive" Color="#97ECFF"/>
+        <SolidColorBrush x:Key="FeatureCopy" Color="#DAD5FC"/>
+        <SolidColorBrush x:Key="FeatureLine" Color="#38BDF8"/>
+        <SolidColorBrush x:Key="HeaderCopy" Color="#DCEAFA"/>
+        <SolidColorBrush x:Key="HeaderCaption" Color="#B9D3EC"/>
+        <SolidColorBrush x:Key="HeaderTitle" Color="#F8FAFC"/>
+        <SolidColorBrush x:Key="HeaderHint" Color="#E5EEF4"/>
+        <SolidColorBrush x:Key="CoverText" Color="#345775"/>
+        <SolidColorBrush x:Key="ComboBase" Color="#182C50"/>
+        <SolidColorBrush x:Key="PageActive" Color="#192F62"/>
+        <SolidColorBrush x:Key="CardStripe" Color="#397BD2"/>
+        <SolidColorBrush x:Key="TearLine" Color="#8AB9F1"/>
+        <SolidColorBrush x:Key="RadioLine" Color="#9AB3C9"/>
+        <SolidColorBrush x:Key="FocusSeat" Color="#B0F9FF"/>
+        <SolidColorBrush x:Key="SeatTrim" Color="#A3D8F3FF"/>
+        <SolidColorBrush x:Key="NoticeOk" Color="#113838"/>
+        <SolidColorBrush x:Key="NoticeOkLine" Color="#B7E0C4"/>
+        <SolidColorBrush x:Key="NoticeError" Color="#4D172B"/>
+        <SolidColorBrush x:Key="NoticeErrorLine" Color="#F3B8B1"/>
+        <SolidColorBrush x:Key="DangerText" Color="#FF8293"/>
+        <SolidColorBrush x:Key="LoginEdge" Color="#407DD3FC"/>
+        <SolidColorBrush x:Key="CardGlass" Color="#990B1B44"/>
+        <SolidColorBrush x:Key="Starlight" Color="#38BDF8"/>
+        <SolidColorBrush x:Key="VipSeatBorder" Color="#85ABFF"/>
+        <SolidColorBrush x:Key="CoupleSeatBorder" Color="#D3A5FF"/>
+        <SolidColorBrush x:Key="Hover" Color="#163B65"/>
         <SolidColorBrush x:Key="ErrorPanel" Color="#4D172B"/>
         <!-- Surfaces and accents shared by browsing, seats and checkout. -->
-        <Color x:Key="Midnight">#090817</Color>
-        <Color x:Key="Slate">#151328</Color>
-        <Color x:Key="Raised">#211E39</Color>
-        <SolidColorBrush x:Key="Surface" Color="{StaticResource Slate}"/>
+        <Color x:Key="Midnight">#030712</Color>
+        <Color x:Key="Slate">#071028</Color>
+        <Color x:Key="Raised">#10284A</Color>
+        <SolidColorBrush x:Key="Surface" Color="#EB071028"/>
         <SolidColorBrush x:Key="SurfaceRaised" Color="{StaticResource Raised}"/>
-        <SolidColorBrush x:Key="Edge" Color="#383258"/>
-        <SolidColorBrush x:Key="Ice" Color="#CABEFF"/>
+        <SolidColorBrush x:Key="Edge" Color="#3D38BDF8"/>
+        <SolidColorBrush x:Key="Ice" Color="#81DAFF"/>
         <CornerRadius x:Key="PanelRadius">16</CornerRadius>
         <Thickness x:Key="PanelPadding">24,20</Thickness>
         <Style x:Key="{x:Static SystemParameters.FocusVisualStyleKey}">
@@ -27,23 +74,23 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Color x:Key="NavyColor">#F7F6FF</Color>
-        <SolidColorBrush x:Key="Navy" Color="#F7F6FF"/>
-        <SolidColorBrush x:Key="Blue" Color="#BFAFFF"/>
-        <SolidColorBrush x:Key="Deep" Color="#F7F6FF"/>
-        <SolidColorBrush x:Key="Soft" Color="#252044"/>
-        <SolidColorBrush x:Key="Line" Color="#443B69"/>
-        <SolidColorBrush x:Key="Muted" Color="#C2BDD9"/>
+        <Color x:Key="NavyColor">#F8FAFC</Color>
+        <SolidColorBrush x:Key="Navy" Color="#F8FAFC"/>
+        <SolidColorBrush x:Key="Blue" Color="#79D4FF"/>
+        <SolidColorBrush x:Key="Deep" Color="#F8FAFC"/>
+        <SolidColorBrush x:Key="Soft" Color="#102342"/>
+        <SolidColorBrush x:Key="Line" Color="#345477"/>
+        <SolidColorBrush x:Key="Muted" Color="#ADBFD9"/>
         <RadialGradientBrush x:Key="Page" Center="0.05,0.12" GradientOrigin="0.05,0.12" RadiusX="1" RadiusY="1">
-            <GradientStop Offset="0" Color="#23194B"/>
-            <GradientStop Offset="0.54" Color="#100D24"/>
-            <GradientStop Offset="1" Color="#080714"/>
+            <GradientStop Offset="0" Color="#0B1B44"/>
+            <GradientStop Offset="0.54" Color="#060D24"/>
+            <GradientStop Offset="1" Color="#030712"/>
         </RadialGradientBrush>
         <SolidColorBrush x:Key="Danger" Color="#FF8293"/>
         <LinearGradientBrush x:Key="HeaderBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#0B081F" Offset="0"/>
-            <GradientStop Color="#271755" Offset="0.5"/>
-            <GradientStop Color="#422B7E" Offset="1"/>
+            <GradientStop Color="#030712" Offset="0"/>
+            <GradientStop Color="#0B1B44" Offset="0.5"/>
+            <GradientStop Color="#123780" Offset="1"/>
         </LinearGradientBrush>
 
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
@@ -133,37 +180,37 @@
             <Setter Property="BorderBrush" Value="{DynamicResource Edge}"/>
         </Style>
 
-        <SolidColorBrush x:Key="WebBlue" Color="#BFAFFF"/>
-        <SolidColorBrush x:Key="WebBlueDark" Color="#4D2FAD"/>
-        <SolidColorBrush x:Key="WebHeading" Color="#F7F6FF"/>
-        <SolidColorBrush x:Key="WebTitle" Color="#F7F6FF"/>
-        <SolidColorBrush x:Key="WebText" Color="#F7F6FF"/>
-        <SolidColorBrush x:Key="WebMuted" Color="#C2BDD9"/>
-        <SolidColorBrush x:Key="WebBorder" Color="#443B69"/>
+        <SolidColorBrush x:Key="WebBlue" Color="#79D4FF"/>
+        <SolidColorBrush x:Key="WebBlueDark" Color="#1643BA"/>
+        <SolidColorBrush x:Key="WebHeading" Color="#F8FAFC"/>
+        <SolidColorBrush x:Key="WebTitle" Color="#F8FAFC"/>
+        <SolidColorBrush x:Key="WebText" Color="#F8FAFC"/>
+        <SolidColorBrush x:Key="WebMuted" Color="#ADBFD9"/>
+        <SolidColorBrush x:Key="WebBorder" Color="#345477"/>
         <SolidColorBrush x:Key="WebOk" Color="#63E7BE"/>
         <SolidColorBrush x:Key="WebWarn" Color="#FFCB72"/>
         <SolidColorBrush x:Key="WebSoldOut" Color="#FF8293"/>
 
         <LinearGradientBrush x:Key="WebHeaderBrush" StartPoint="0,0.2" EndPoint="1,0.8">
-            <GradientStop Color="#0B081F" Offset="0"/>
-            <GradientStop Color="#271755" Offset="0.5"/>
-            <GradientStop Color="#140B23" Offset="1"/>
+            <GradientStop Color="#030712" Offset="0"/>
+            <GradientStop Color="#0B1B44" Offset="0.5"/>
+            <GradientStop Color="#071028" Offset="1"/>
         </LinearGradientBrush>
         <RadialGradientBrush x:Key="WebHeaderGlowBlue" Center="0.1,0" GradientOrigin="0.1,0" RadiusX="0.5" RadiusY="1.6">
             <GradientStop Color="#593B82F6" Offset="0"/>
             <GradientStop Color="#003B82F6" Offset="1"/>
         </RadialGradientBrush>
         <RadialGradientBrush x:Key="WebHeaderGlowIndigo" Center="0.9,1" GradientOrigin="0.9,1" RadiusX="0.45" RadiusY="1.5">
-            <GradientStop Color="#58FA214B" Offset="0"/>
-            <GradientStop Color="#00FA214B" Offset="1"/>
+            <GradientStop Color="#5838BDF8" Offset="0"/>
+            <GradientStop Color="#0038BDF8" Offset="1"/>
         </RadialGradientBrush>
         <LinearGradientBrush x:Key="GlassBarBrush" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Color="#1AFFFFFF" Offset="0"/>
             <GradientStop Color="#0AFFFFFF" Offset="1"/>
         </LinearGradientBrush>
         <LinearGradientBrush x:Key="LoginBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#7141D9" Offset="0"/>
-            <GradientStop Color="#5233BA" Offset="1"/>
+            <GradientStop Color="#2563EB" Offset="0"/>
+            <GradientStop Color="#1D4ED8" Offset="1"/>
         </LinearGradientBrush>
         <LinearGradientBrush x:Key="FilmShadeBrush" StartPoint="0,1" EndPoint="0,0">
             <GradientStop Color="#E809151E" Offset="0"/>
@@ -348,14 +395,14 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Background" Value="{StaticResource LoginBrush}"/>
             <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="FontSize" Value="14"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Padding" Value="14,7"/>
             <Setter Property="MinHeight" Value="44"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="9" Padding="{TemplateBinding Padding}"
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="26" Padding="{TemplateBinding Padding}"
                                 BorderBrush="Transparent" BorderThickness="1">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -408,7 +455,7 @@
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
                             </Trigger>
                             <Trigger Property="Tag" Value="active">
-                                <Setter TargetName="Bd" Property="Background" Value="#5A36CA"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#1D4ED8"/>
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource WebBlue}"/>
                                 <Setter Property="Foreground" Value="White"/>
                             </Trigger>
@@ -444,12 +491,13 @@
             <Setter Property="Margin" Value="0,0,0,16"/>
         </Style>
         <Style x:Key="GlassCard" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+            <Setter Property="Background" Value="{DynamicResource CardGlass}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource Edge}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="{StaticResource PanelRadius}"/>
         </Style>
         <Style x:Key="GlassPanel" TargetType="Border" BasedOn="{StaticResource GlassCard}">
+            <Setter Property="Background" Value="{DynamicResource Surface}"/>
             <Setter Property="Padding" Value="{StaticResource PanelPadding}"/>
         </Style>
         <Style x:Key="WebH1" TargetType="TextBlock">
@@ -600,7 +648,7 @@
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#5A36CA"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#1D4ED8"/>
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource WebBlue}"/>
                                 <Setter Property="Foreground" Value="White"/>
                             </Trigger>

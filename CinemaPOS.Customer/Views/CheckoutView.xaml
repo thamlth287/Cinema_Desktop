@@ -14,7 +14,7 @@
                         <Border x:Name="Bd" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,10,0">
                             <StackPanel Orientation="Horizontal">
                                 <Grid Width="18" Height="18" VerticalAlignment="Center">
-                                    <Ellipse Stroke="#9AB3C9" StrokeThickness="1.5"/>
+                                    <Ellipse Stroke="{StaticResource RadioLine}" StrokeThickness="1.5"/>
                                     <Ellipse x:Name="Dot" Width="10" Height="10" Fill="{DynamicResource WebBlue}" Visibility="Collapsed"/>
                                 </Grid>
                                 <ContentPresenter Margin="10,0,0,0" VerticalAlignment="Center" TextElement.FontWeight="SemiBold"/>
@@ -76,21 +76,20 @@
                                     <Binding Path="Combos.Count" Converter="{StaticResource CountToVis}" ConverterParameter="invert"/>
                                 </TextBlock.Visibility>
                             </TextBlock>
-                            <ItemsControl ItemsSource="{Binding Combos}" Margin="0,6,0,0">
+                            <ItemsControl ItemsSource="{Binding Combos}" Margin="-5,10,-5,0">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border BorderBrush="{DynamicResource WebBorder}" BorderThickness="0,0,0,1" Padding="0,12">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="98"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                </Grid.ColumnDefinitions>
+                                        <Border Width="202" Background="{DynamicResource SurfaceRaised}" CornerRadius="16"
+                                                BorderBrush="{DynamicResource WebBorder}" BorderThickness="1" Padding="12" Margin="5">
+                                            <StackPanel>
                                                 <!-- Ảnh minh họa combo -->
-                                                <Border Height="98" CornerRadius="14" ToolTip="Ảnh minh họa combo">
+                                                <Border Height="132" CornerRadius="14" ToolTip="Ảnh minh họa combo">
                                                     <Border.Style>
                                                         <Style TargetType="Border">
-                                                            <Setter Property="Background" Value="#182C50"/>
+                                                            <Setter Property="Background" Value="{StaticResource ComboBase}"/>
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding Product.Code}" Value="COMBO-SOLO">
                                                                     <Setter Property="Background">
@@ -120,24 +119,24 @@
                                                         </Style>
                                                     </Border.Style>
                                                 </Border>
-                                                <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Product.Name}" FontWeight="SemiBold" FontSize="15.5"/>
+                                                <StackPanel Margin="0,12" MinHeight="88" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Product.Name}" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="15.5"/>
                                                     <TextBlock Text="{Binding Product.ComboDescription}" Style="{StaticResource WebMutedText}" Margin="0,2,0,0"/>
                                                     <TextBlock Text="{Binding Product.Price, Converter={StaticResource Money}}" FontWeight="Bold" Foreground="{DynamicResource WebBlue}" Margin="0,4,0,0"/>
                                                 </StackPanel>
-                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
+                                                <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" VerticalAlignment="Center"
                                                             Visibility="{Binding SoldOut, Converter={StaticResource InverseBoolToVis}}">
                                                     <Button Style="{StaticResource StepButton}" Content="−" ToolTip="Giảm số lượng"
-                                                            Command="{Binding DataContext.DecreaseCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                                            IsEnabled="{Binding CanDecrease}" Command="{Binding DataContext.DecreaseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
                                                     <Border Width="52" Height="38" Margin="5,0" CornerRadius="8" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
                                                         <TextBlock Text="{Binding Quantity}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
                                                     <Button Style="{StaticResource StepButton}" Content="+" ToolTip="Tăng số lượng"
-                                                            Command="{Binding DataContext.IncreaseCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                                            IsEnabled="{Binding CanIncrease}" Command="{Binding DataContext.IncreaseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
                                                 </StackPanel>
-                                                <TextBlock Grid.Column="2" Text="Hết hàng" Foreground="{DynamicResource Danger}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                <TextBlock HorizontalAlignment="Center" Text="Hết hàng" Foreground="{DynamicResource Danger}" FontWeight="SemiBold" VerticalAlignment="Center"
                                                            Visibility="{Binding SoldOut, Converter={StaticResource BoolToVis}}"/>
-                                            </Grid>
+                                            </StackPanel>
                                         </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using CinemaPOS.Customer.ViewModels;
+using CinemaPOS.Shared.Dtos;
 
 namespace CinemaPOS.Customer.Views;
 
@@ -12,6 +13,7 @@ public partial class MovieView : UserControl
     public MovieView()
     {
         InitializeComponent();
+        _ = new CinemaMotion(PosterFrame, Media);
         DataContextChanged += OnDataContextChanged;
     }
 
@@ -38,7 +40,28 @@ public partial class MovieView : UserControl
         Scroller.ScrollToVerticalOffset(Scroller.VerticalOffset + top - 12);
     }
 
-    // Bo góc 12px cho khung trailer
-    private void MediaArea_SizeChanged(object sender, SizeChangedEventArgs e) =>
-        MediaArea.Clip = new RectangleGeometry(new Rect(e.NewSize), 12, 12);
+    private void ArrangeMovie(object sender, SizeChangedEventArgs e)
+    {
+        if (!e.WidthChanged) return;
+        bool compact = e.NewSize.Width < 820;
+        CopyColumn.Width = compact ? new GridLength(0) : new GridLength(5, GridUnitType.Star);
+        Grid.SetColumn(Synopsis, compact ? 1 : 0);
+        Grid.SetRow(Synopsis, compact ? 1 : 0);
+        Synopsis.Margin = compact ? new Thickness(0, 22, 0, 0) : new Thickness(12, 12, 32, 12);
+    }
+
+    private void FilmChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is not AppMovieDto movie) return;
+        var mood = MovieAtmosphere.Classify(movie.Genre);
+        Atmosphere.Background = MovieAtmosphere.Draw(movie, mood);
+        PosterFrame.BorderBrush = new SolidColorBrush(GalaxyTokens.Accent(mood));
+        PosterFrame.CornerRadius = new CornerRadius(mood switch
+        {
+            FilmMood.Family => 24,
+            FilmMood.Action => 5,
+            _ => 14
+        });
+        FilmTitle.FontWeight = mood == FilmMood.Romance ? FontWeights.Normal : FontWeights.SemiBold;
+    }
 }

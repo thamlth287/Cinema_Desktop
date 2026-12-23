@@ -432,6 +432,36 @@ public class CustomerFlowTests
                 Assert.Equal(System.Windows.Visibility.Collapsed, content.Visibility);
                 main.LogoutLocked = false;
                 Assert.Equal(System.Windows.Visibility.Visible, content.Visibility);
+                var film = new Views.MovieView();
+                var feature = Assert.IsType<System.Windows.Controls.Grid>(film.FindName("Feature"));
+                var art = Assert.IsType<System.Windows.Controls.Border>(film.FindName("Atmosphere"));
+                var copy = Assert.IsType<System.Windows.Controls.StackPanel>(film.FindName("Synopsis"));
+                foreach (var genre in new[] { "Viễn tưởng", "Hành động", "Kinh dị", "Gia đình", "Tình cảm" })
+                {
+                    feature.DataContext = new AppMovieDto(1, "Hành trình qua những vì sao", genre, "T13", 125,
+                        "IMAX", "Một chuyến đi xuyên ngân hà.", null, true, null, null, 0);
+                    Assert.IsType<System.Windows.Media.DrawingBrush>(art.Background);
+                    foreach (var width in new[] { 1440, 390, 360 })
+                    {
+                        var viewport = new System.Windows.Size(width, 900);
+                        film.Measure(viewport);
+                        film.Arrange(new System.Windows.Rect(viewport));
+                        film.UpdateLayout();
+                        var image = art.TransformToAncestor(feature).TransformBounds(new System.Windows.Rect(art.RenderSize));
+                        var text = copy.TransformToAncestor(feature).TransformBounds(new System.Windows.Rect(copy.RenderSize));
+                        Assert.True(image.Width > 0 && text.Width > 0);
+                        Assert.True(width < 820 ? image.Bottom <= text.Top : text.Right <= image.Left);
+                        Assert.True(Math.Max(image.Right, text.Right) <= feature.ActualWidth + 1);
+                    }
+                }
+
+                Assert.NotSame(SeatBrushConverter.For(SeatStatus.Available),
+                    SeatBrushConverter.For(SeatStatus.Available, "VIP"));
+                Assert.NotSame(SeatBrushConverter.For(SeatStatus.Available, "VIP"),
+                    SeatBrushConverter.For(SeatStatus.Available, "VIP", true));
+                foreach (var state in new[] { SeatStatus.Held, SeatStatus.Sold, SeatStatus.HeldByMe })
+                    Assert.Same(SeatBrushConverter.For(state), SeatBrushConverter.For(state, "VIP", true));
+
                 var seats = new Views.SeatsView { DataContext = new SeatsViewModel(main, 1) };
                 var preview = Assert.IsType<AuditoriumPreview>(seats.FindName("Preview"));
                 var seat = new SeatDto(1, "A", 1, "Standard", null, SeatStatus.Available);

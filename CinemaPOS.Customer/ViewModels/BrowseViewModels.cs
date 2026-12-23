@@ -93,7 +93,7 @@ public sealed partial class HomeViewModel : PageViewModel
     public ObservableCollection<MovieShelf> Shelves { get; } = [];
     public ObservableCollection<HeroSlide> Slides { get; } = [];
     public IReadOnlyList<string> Questions { get; } =
-        ["Hôm nay có phim gì hay?", "Gợi ý phim cho mình", "Phim nào hợp cho trẻ em?", "Giá vé bao nhiêu?", "Có khuyến mãi không?"];
+        ["Tối nay sau 18h còn suất nào?", "Hôm nay có phim gì hay?", "Gợi ý phim cho mình", "Phim nào hợp cho trẻ em?", "Giá vé bao nhiêu?", "Có khuyến mãi không?"];
 
     [ObservableProperty] private string status = "now";
     [ObservableProperty] private string search = "";

@@ -1,3 +1,4 @@
+using System.Windows.Controls;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Data;
@@ -22,9 +23,35 @@ public partial class MainWindow : Window
         ThemeButton.ContentTemplate = (DataTemplate)FindResource(useLight ? "MoonIcon" : "SunIcon");
     }
 
+    private void ResizeHeader(object sender, SizeChangedEventArgs e)
+    {
+        bool small = e.NewSize.Width < 1080;
+        CompactNav.Visibility = small ? Visibility.Visible : Visibility.Collapsed;
+        FullNav.Visibility = small ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void ResizeWorkspace(object sender, SizeChangedEventArgs e) => PositionAssistant();
+
+    private void PositionAssistant()
+    {
+        bool below = Workspace.ActualWidth < 1140;
+        ChatRow.Height = below && AssistantPane.IsVisible ? new GridLength(.85, GridUnitType.Star) : new GridLength(0);
+        Grid.SetRow(AssistantPane, below ? 1 : 0);
+        Grid.SetColumn(AssistantPane, below ? 0 : 1);
+        AssistantPane.Width = below ? double.NaN : 420;
+    }
+
+    private void ScaleLayout()
+    {
+        double width = ActualWidth > 0 ? ActualWidth : Width;
+        double height = ActualHeight > 0 ? ActualHeight : Height;
+        double scale = DesignScale * Math.Min(1, Math.Min(width / DesignWidth, height / DesignHeight));
+        UiScale.ScaleX = UiScale.ScaleY = Math.Max(.66, scale);
+    }
+
     private void PageChanged(object sender, DataTransferEventArgs e)
     {
-        if (e.TargetObject != sender || !SystemParameters.ClientAreaAnimation || SystemParameters.HighContrast)
+        if (e.TargetObject != sender || !CinemaMotion.Enabled)
             return;
         ((UIElement)sender).BeginAnimation(OpacityProperty, new DoubleAnimation(.65, 1, TimeSpan.FromMilliseconds(180))
         {
@@ -38,6 +65,8 @@ public partial class MainWindow : Window
         InitializeComponent();
         ApplyTheme(false);
         FitToScreen();
+        AssistantPane.IsVisibleChanged += (_, _) => PositionAssistant();
+        SizeChanged += (_, _) => ScaleLayout();
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
@@ -119,8 +148,7 @@ public partial class MainWindow : Window
         MinHeight = Math.Min(MinHeight, area.Height);
         Width = Math.Max(width, MinWidth);
         Height = Math.Max(height, MinHeight);
-        double scale = DesignScale * Math.Min(1, Math.Min(Width / DesignWidth, Height / DesignHeight));
-        UiScale.ScaleX = UiScale.ScaleY = Math.Max(0.66, scale);
+        ScaleLayout();
         if (area.Width < 1100 || area.Height < 650) WindowState = WindowState.Maximized;
     }
 

@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+git diff --cached --check
+python quality/check.py staged

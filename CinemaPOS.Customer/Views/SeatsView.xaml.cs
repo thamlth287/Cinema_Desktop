@@ -31,6 +31,62 @@ public partial class SeatsView : UserControl
         PreviewKeyDown += HandleKeys;
     }
 
+    private void Reflow(object sender, SizeChangedEventArgs e)
+    {
+        if (!e.WidthChanged) return;
+        ArrangePlans();
+        bool small = Payment.ActualWidth < 740;
+        TotalColumn.Width = new GridLength(small ? 0 : 360);
+        Grid.SetRow(TotalPanel, small ? 1 : 0);
+        Grid.SetColumn(TotalPanel, small ? 0 : 1);
+        TotalPanel.Margin = small ? new Thickness(0, 12, 0, 0) : new Thickness(28, 0, 0, 0);
+    }
+
+    private void ArrangePlans()
+    {
+        bool stack = Plans.ActualWidth < 820;
+        RoomColumn.Width = stack || RoomView.Visibility == Visibility.Collapsed
+            ? new GridLength(0) : new GridLength(9, GridUnitType.Star);
+        Grid.SetColumn(RoomView, stack ? 1 : 0);
+        Grid.SetRow(NumberedPlan, stack ? 1 : 0);
+        RoomView.Margin = stack ? new Thickness(0, 0, 0, 16) : new Thickness(0, 0, 16, 0);
+        Preview.Height = stack ? 260 : 418;
+    }
+
+    private void ZoomIn(object sender, RoutedEventArgs e) => ScalePlan(Zoom.ScaleX + .25);
+    private void ZoomOut(object sender, RoutedEventArgs e) => ScalePlan(Zoom.ScaleX - .25);
+    private void ResetZoom(object sender, RoutedEventArgs e) => ScalePlan(1);
+
+    private void ScalePlan(double scale)
+    {
+        Zoom.ScaleX = Zoom.ScaleY = Math.Clamp(scale, .75, 2);
+        ZoomReset.Content = $"{Zoom.ScaleX * 100:0}%";
+    }
+
+    private void BeginGesture(object sender, ManipulationStartingEventArgs e)
+    {
+        e.ManipulationContainer = SeatScroll;
+        e.Mode = ManipulationModes.Scale | ManipulationModes.Translate;
+        e.Handled = true;
+    }
+
+    private void MoveGesture(object sender, ManipulationDeltaEventArgs e)
+    {
+        var delta = e.DeltaManipulation.Translation;
+        SeatScroll.ScrollToHorizontalOffset(SeatScroll.HorizontalOffset - delta.X);
+        SeatScroll.ScrollToVerticalOffset(SeatScroll.VerticalOffset - delta.Y);
+        double scale = Math.Clamp(Zoom.ScaleX * e.CumulativeManipulation.Scale.X, .75, 2);
+        Pinch.ScaleX = Pinch.ScaleY = scale / Zoom.ScaleX;
+        e.Handled = true;
+    }
+
+    private void EndGesture(object sender, ManipulationCompletedEventArgs e)
+    {
+        ScalePlan(Zoom.ScaleX * Pinch.ScaleX);
+        Pinch.ScaleX = Pinch.ScaleY = 1;
+        e.Handled = true;
+    }
+
     private void HandleKeys(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape && inspecting)
@@ -71,8 +127,9 @@ public partial class SeatsView : UserControl
     private void SetPlan(bool usePlan)
     {
         SetInspect(false);
-        RoomColumn.Width = usePlan ? new GridLength(0) : new GridLength(9, GridUnitType.Star);
+
         RoomView.Visibility = usePlan ? Visibility.Collapsed : Visibility.Visible;
+        ArrangePlans();
         Inspect.Visibility = RoomView.Visibility;
         SwitchView.Content = usePlan ? "Hiện 3D" : "Ẩn 3D";
     }

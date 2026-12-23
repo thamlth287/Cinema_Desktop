@@ -13,6 +13,15 @@ public sealed record SeatItem(SeatDto Seat)
 {
     public string Label => $"{Seat.Row}{Seat.Number}";
     public bool IsCouple => Seat.CoupleGroup.HasValue;
+    public string KindMark => IsCouple ? "♥" : string.Equals(Seat.SeatType, "VIP", StringComparison.OrdinalIgnoreCase) ? "★" : "";
+    public string StatusMark => Seat.Status switch
+    {
+        SeatStatus.HeldByMe => "✓",
+        SeatStatus.Held => "Ⅱ",
+        SeatStatus.Sold => "×",
+        SeatStatus.Blocked => "–",
+        _ => ""
+    };
     public bool IsVisible => Seat.Status != SeatStatus.Blocked;
     public bool CanClick => Seat.Status is SeatStatus.Available or SeatStatus.HeldByMe;
     public string Tooltip => Seat.Status switch
@@ -174,10 +183,16 @@ public sealed partial class SeatsViewModel : PageViewModel
     public int[] GroupSizes { get; } = [1, 2, 3, 4, 5, 6];
     [ObservableProperty] private int groupSize = 2;
     [ObservableProperty] private string suggestion = "";
+    [ObservableProperty] private string? spacingWarning;
     [ObservableProperty] private int? previewId;
 
     partial void OnGroupSizeChanged(int value) => SuggestSeats();
-    partial void OnMapChanged(AppSeatMapDto? value) => SuggestSeats();
+    partial void OnMapChanged(AppSeatMapDto? value)
+    {
+        SuggestSeats();
+        var gaps = SeatSpacing.IsolatedBySelection(value?.Seats ?? []).Select(s => $"{s.Row}{s.Number}").ToArray();
+        SpacingWarning = gaps.Length == 0 ? null : $"Bạn đang để lẻ ghế {string.Join(", ", gaps)}. Hãy cân nhắc chọn ghế liền kề.";
+    }
 
     private void SuggestSeats()
     {
@@ -199,7 +214,10 @@ public sealed partial class ComboItem(ProductDto product, int quantity) : Observ
     public const string DrinkPhoto = "https://raw.githubusercontent.com/aaxxeellii/lumen-cinema/main/static/img/snacks/soda.jpg";
 
     public ProductDto Product { get; } = product;
-    [ObservableProperty] private int quantity = quantity;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanIncrease)), NotifyPropertyChangedFor(nameof(CanDecrease))]
+    private int quantity = quantity;
+    public bool CanIncrease => Quantity < Math.Min(Product.Available, 20);
+    public bool CanDecrease => Quantity > 0;
 
     private string Kind => Product.Code.ToUpperInvariant() switch { "COMBO-COUPLE" => "couple", "COMBO-FAMILY" => "family", _ => "solo" };
     public IReadOnlyList<string> Photos => Kind switch
@@ -328,13 +346,31 @@ public sealed partial class CheckoutViewModel : PageViewModel
         Countdown = $"Giữ ghế còn {(int)left.TotalMinutes:00}:{left.Seconds:00}";
     }
 
-    [RelayCommand] private Task IncreaseAsync(ComboItem item) => Main.RunAsync(async () => { item.Quantity = Math.Min(item.Quantity + 1, Math.Min(item.Product.Available, 20)); await RequoteAsync(); });
-    [RelayCommand] private Task DecreaseAsync(ComboItem item) => Main.RunAsync(async () => { item.Quantity = Math.Max(item.Quantity - 1, 0); await RequoteAsync(); });
+    [RelayCommand] private Task IncreaseAsync(ComboItem item) => ChangeQuantityAsync(item, 1);
+    [RelayCommand] private Task DecreaseAsync(ComboItem item) => ChangeQuantityAsync(item, -1);
+
+    private Task ChangeQuantityAsync(ComboItem item, int delta)
+    {
+        if (PendingConfirmation || !Combos.Contains(item) || !(delta > 0 ? item.CanIncrease : item.CanDecrease))
+            return Task.CompletedTask;
+        item.Quantity += delta;
+        return Main.RunAsync(RequoteAsync);
+    }
     [RelayCommand] private Task ApplyCodeAsync() => Main.RunAsync(RequoteAsync);
     partial void OnPayByQrChanged(bool value) { if (!applying && !PendingConfirmation) _ = Main.RunAsync(RequoteAsync); }
 
+    private bool submitting;
+
     [RelayCommand]
-    private Task ConfirmAsync() => Main.RunAsync(async () =>
+    private async Task ConfirmAsync()
+    {
+        if (submitting) return;
+        submitting = true;
+        try { await Main.RunAsync(SubmitAsync); }
+        finally { submitting = false; }
+    }
+
+    private async Task SubmitAsync()
     {
         if (quoteToken is null || (!PendingConfirmation && (!CanConfirm || holdExpires <= Api.UtcNow))) return;
         // Dùng lại đúng mã báo giá để máy chủ trả về vé đã phát hành nếu lần trước mất phản hồi.
@@ -379,7 +415,7 @@ public sealed partial class CheckoutViewModel : PageViewModel
             Error ??= result.Message;
         }
         else Error = uncertain;
-    });
+    }
 
     [RelayCommand] private Task AskCombosAsync() => Main.AskAssistantAsync($"Gợi ý combo bắp nước cho suất #{showtimeId}");
     [RelayCommand] private Task SeatsAsync() => Main.OpenSeatsAsync(showtimeId);
