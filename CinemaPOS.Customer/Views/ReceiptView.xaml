@@ -5,8 +5,6 @@
              x:Name="Root">
     <ScrollViewer local:SmoothScroll.Enabled="True" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="32,24,32,48" MaxWidth="1140">
-            <Button Style="{StaticResource WebLink}" ContentTemplate="{StaticResource ReturnIcon}" Content="Lịch sử giao dịch" Margin="0,0,0,12"
-                    Command="{Binding DataContext.TicketsCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
             <Border Style="{StaticResource GalaxyBanner}">
                 <StackPanel>
                     <TextBlock Text="{Binding Title}" Style="{StaticResource WebH1}" Foreground="White"/>
@@ -59,7 +57,12 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <TextBlock Text="Hóa đơn" Style="{StaticResource WebH2}" Margin="0,18,0,12"
+            <WrapPanel Margin="0,12,0,0" Visibility="{Binding CanUseServices, Converter={StaticResource BoolToVis}}">
+                <Button Content="Hóa đơn VAT" Click="OrderServices" Tag="Hóa đơn" Style="{StaticResource WebButton}" Margin="0,0,10,0"/>
+                <Button Content="Chuyển vé" Click="OrderServices" Tag="Chuyển vé" Style="{StaticResource WebButton}"
+                        Visibility="{Binding CanOfferTransfer, Converter={StaticResource BoolToVis}}"/>
+            </WrapPanel>
+            <TextBlock Text="Biên nhận" Style="{StaticResource WebH2}" Margin="0,18,0,12"
                        Visibility="{Binding Receipt.Receipt, Converter={StaticResource NullToVis}}"/>
             <Border Style="{StaticResource GlassPanel}" Visibility="{Binding Receipt.Receipt, Converter={StaticResource NullToVis}}">
                 <StackPanel>

@@ -7,6 +7,13 @@ public partial class ReceiptView : UserControl
 {
     public ReceiptView() => InitializeComponent();
 
+    private void OrderServices(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string group } && DataContext is ViewModels.ReceiptViewModel vm &&
+            vm.Receipt.Receipt is { } order && Window.GetWindow(this) is MainWindow window)
+            window.ShowServices(group, order.OrderId);
+    }
+
     private void ArrangeReceipt(object sender, SizeChangedEventArgs e)
     {
         if (!e.WidthChanged) return;

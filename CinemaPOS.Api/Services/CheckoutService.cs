@@ -231,10 +231,6 @@ public class CheckoutService(AppDbContext db, PricingService pricing, BenefitSer
 
             foreach (var (productId, qty) in need.OrderBy(n => n.Key))
             {
-                if (code.StartsWith("GC-", StringComparison.OrdinalIgnoreCase) &&
-                    (!online || member is null || !await db.Activities.AnyAsync(a => a.Kind == "Gift" && a.State == "Đã kích hoạt"
-                        && a.RecipientId == member.Id && db.GiftCards.Any(g => g.Id == a.ReferenceId && g.Code == code))))
-                    throw new CheckoutException("Thẻ không thuộc tài khoản này.");
                 // Chỉ trừ khi còn đủ hàng; 0 dòng bị cập nhật = không đủ hàng
                 var rows = await db.ProductStocks
                     .Where(s => s.CinemaId == cinemaId && s.ProductId == productId && s.Quantity >= qty)

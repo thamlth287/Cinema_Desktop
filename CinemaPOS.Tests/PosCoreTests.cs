@@ -69,6 +69,26 @@ public sealed class PosCoreTests : IAsyncLifetime
         await _db.SaveChangesAsync();
     }
 
+    [Fact]
+    public async Task WaitlistOffersTheSameBlockOnlyAfterExpiry()
+    {
+        var first = new MemberActivity { Kind = "Wait", State = "Đang chờ", ReferenceId = _show.Id,
+            MemberId = 10, Quantity = 4, UntilUtc = _show.StartAt, CreatedUtc = DateTime.UtcNow.AddMinutes(-2) };
+        var second = new MemberActivity { Kind = "Wait", State = "Đang chờ", ReferenceId = _show.Id,
+            MemberId = 11, Quantity = 4, UntilUtc = _show.StartAt, CreatedUtc = DateTime.UtcNow.AddMinutes(-1) };
+        _db.Activities.AddRange(first, second);
+        await _db.SaveChangesAsync();
+        await SeatQueue.Run(_db, 5, default);
+        Assert.Equal(4, await _db.SeatHolds.CountAsync(h => h.CartId == first.Token));
+        Assert.False(await _db.SeatHolds.AnyAsync(h => h.CartId == second.Token));
+        var past = DateTime.UtcNow.AddMinutes(-1);
+        await _db.SeatHolds.ExecuteUpdateAsync(u => u.SetProperty(h => h.ExpiresAtUtc, past));
+        await _db.Activities.Where(a => a.Id == first.Id).ExecuteUpdateAsync(u => u.SetProperty(a => a.UntilUtc, past));
+        await SeatQueue.Run(_db, 5, default);
+        Assert.Equal(4, await _db.SeatHolds.CountAsync(h => h.CartId == second.Token));
+        Assert.Equal(2, await _db.Activities.CountAsync(a => a.Kind == "Notice"));
+    }
+
     public async Task DisposeAsync() { await _db.DisposeAsync(); await _connection.DisposeAsync(); }
 
     private SeatHoldService Holds => new(_db, Rules, new ConfigurationBuilder().Build());

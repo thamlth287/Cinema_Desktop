@@ -40,8 +40,6 @@
                                 <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0">
                                     <Button Style="{StaticResource WebButton}" Content="Xem chi tiết"
                                             Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
-                                    <Button Style="{StaticResource WebButton}" Content="Hóa đơn VAT" Tag="{Binding Order.OrderId}" Click="OpenMember" Margin="0,8,0,0"
-                                            Visibility="{Binding DataContext.IsMember, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"/>
                                     <Button Style="{StaticResource WebButton}" Content="Hoàn vé" Margin="0,8,0,0"
                                             Visibility="{Binding Order.CanRefund, Converter={StaticResource BoolToVis}}"
                                             Command="{Binding DataContext.RefundCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>

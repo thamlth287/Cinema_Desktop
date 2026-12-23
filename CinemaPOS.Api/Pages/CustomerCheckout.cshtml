@@ -131,7 +131,7 @@
                             }
                         </section>
                         <section class="panel cart-section">
-                            <label for="benefit">Mã ưu đãi (nếu có)</label>
+                            <label for="benefit">Mã ưu đãi hoặc thẻ quà tặng</label>
                             <input id="benefit" name="benefitCode" value="@Model.BenefitCode" maxlength="64">
                             <label for="method">Phương thức thanh toán mô phỏng</label>
                             <select id="method" name="method"><option value="QR">Quét QR</option><option value="Credit" selected="@(Model.Method == "Credit")">Thẻ</option></select>
@@ -159,7 +159,11 @@
                             </ul>
                         </section>
                     }
-                    @if (Model.BenefitCode is not null)
+                    @if (Model.GiftAmount > 0)
+                    {
+                        <p>Thẻ quà tặng · @Model.GiftAmount.ToString("N0") ₫ · Còn lại @((Model.Total - Model.GiftAmount).ToString("N0")) ₫</p>
+                    }
+                    else if (Model.BenefitCode is not null)
                     {
                         <p>Ưu đãi @Model.BenefitCode · Giảm @Model.Discount.ToString("N0") ₫</p>
                     }

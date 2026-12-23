@@ -13,15 +13,6 @@ public sealed record SeatItem(SeatDto Seat)
 {
     public string Label => $"{Seat.Row}{Seat.Number}";
     public bool IsCouple => Seat.CoupleGroup.HasValue;
-    public string KindMark => IsCouple ? "♥" : string.Equals(Seat.SeatType, "VIP", StringComparison.OrdinalIgnoreCase) ? "★" : "";
-    public string StatusMark => Seat.Status switch
-    {
-        SeatStatus.HeldByMe => "✓",
-        SeatStatus.Held => "Ⅱ",
-        SeatStatus.Sold => "×",
-        SeatStatus.Blocked => "–",
-        _ => ""
-    };
     public bool IsVisible => Seat.Status != SeatStatus.Blocked;
     public bool CanClick => Seat.Status is SeatStatus.Available or SeatStatus.HeldByMe;
     public string Tooltip => Seat.Status switch
@@ -426,6 +417,9 @@ public sealed partial class CheckoutViewModel : PageViewModel
 public sealed class ReceiptViewModel(MainViewModel main, AppReceiptDto receipt) : PageViewModel(main)
 {
     public AppReceiptDto Receipt { get; } = receipt;
+    public bool CanUseServices => Main.IsMember && !Receipt.IsRefunded && Receipt.Receipt is { NetAmount: > 0, MemberName: not null };
+    public bool CanOfferTransfer => CanUseServices && QrImage != null && Tickets.Count == 1 &&
+        Tickets[0].StartAtLocal > Api.UtcNow.AddHours(7).AddMinutes(45) && Lines.Count == 1;
     public BitmapImage? QrImage { get; } = receipt.IsRefunded || string.IsNullOrWhiteSpace(receipt.BookingCode)
         ? null : Qr.Create(receipt.BookingCode);
     public List<IssuedTicketDto> Tickets => Receipt.Receipt?.Tickets ?? [];

@@ -8,6 +8,19 @@
 
 [Chạy nhanh](#chạy-nhanh) · [Desktop Customer](#desktop-customer) · [Trợ lý AI](#trợ-lý-ai) · [Kiến trúc](#kiến-trúc) · [Cấu hình](#cấu-hình) · [API](#api) · [Kiểm thử](#kiểm-thử) · [Xử lý sự cố](#xử-lý-sự-cố)
 
+## Dịch vụ thành viên trên v5
+
+Đăng nhập rồi mở **Thành viên** trên thanh đầu trang hoặc **Menu** trên màn hình hẹp. Khi có tin chưa đọc, nút chuyển thành **Thông báo**. Màn hình dùng chung cho điểm thưởng, tin nhắn, danh sách chờ, quà tặng, chuyển vé, hóa đơn và hỗ trợ.
+
+- **Điểm thưởng** hiển thị chi tiêu 12 tháng và từng lô điểm. Đổi điểm lấy voucher dùng một lần. Hệ thống kiểm tra hạn điểm khi mở dịch vụ hoặc đổi quà.
+- **Chờ ghế** mở sơ đồ ngay cả khi suất hết vé. Chọn số ghế liền nhau rồi đăng ký. Máy chủ kiểm tra mỗi 30 giây. Khi nhận tin, vào **Danh sách chờ** và chọn **Nhận ghế** trước hạn.
+- **Thẻ quà tặng** mô phỏng mua thẻ trong môi trường Development. Người gửi sao chép mã một lần và chuyển cho người nhận đã xác nhận. Người nhận kích hoạt rồi nhập mã GC- của thẻ tại bước thanh toán. QR hoặc thẻ tín dụng mô phỏng thanh toán phần thiếu.
+- **Chuyển vé** chỉ áp dụng một lần cho đơn online một vé không kèm sản phẩm, chưa in hoặc nhận vé, còn hơn 45 phút trước giờ chiếu. Người nhận xác nhận trong ứng dụng desktop. Mã QR cũ mất hiệu lực. Người mua vẫn giữ thông tin chi tiêu, người nhận xem QR mới trong **Vé của tôi**.
+- **Hóa đơn VAT** lưu yêu cầu và ghi nhận hoàn tiền. Cần kết nối nhà cung cấp để phát hành, gửi email, tính thuế theo dòng và tải PDF. Biên nhận trong ứng dụng không thay thế hóa đơn.
+- **Hỗ trợ** nhận nội dung dạng văn bản và báo mất đồ. Phản hồi, tiến độ tìm kiếm và bàn giao thực tế cần quy trình xử lý của rạp. Chưa có tải ảnh hoặc cổng nhân viên mới.
+
+API chạy migration `20261223100000_MemberServices` khi khởi động trên SQL Server. Cấu hình `Membership` trong `CinemaPOS.Api/appsettings.json` điều chỉnh ngưỡng hạng, hạn điểm, thời gian giữ ghế và mệnh giá. Không bật `Membership:DemoPayments` trên hệ thống thanh toán thật. Thông báo hoạt động trong ứng dụng, chưa có dịch vụ push bên ngoài.
+
 ## Chạy nhanh
 
 Chuẩn bị Windows 10 hoặc 11, [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) và SQL Server Express hoặc Developer. Ví dụ bên dưới dùng SQL Server cục bộ `.\SQLEXPRESS` với Windows Authentication. Tài khoản chạy API cần quyền tạo cơ sở dữ liệu demo và cập nhật lược đồ.
