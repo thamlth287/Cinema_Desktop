@@ -10,9 +10,9 @@
             <Setter Property="Width" Value="44"/>
             <Setter Property="Height" Value="44"/>
             <Setter Property="FontSize" Value="17"/>
-            <Setter Property="Foreground" Value="#2B5C9E"/>
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="BorderBrush" Value="#D9E3E9"/>
+            <Setter Property="Foreground" Value="#95D3FF"/>
+            <Setter Property="Background" Value="#101D39"/>
+            <Setter Property="BorderBrush" Value="#34527A"/>
             <Setter Property="BorderThickness" Value="0,0,1,0"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -23,15 +23,15 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#EDF3F7"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#244577"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Bd" Property="Background" Value="#E9EEF2"/>
-                                <Setter Property="Foreground" Value="#7A8794"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#1A2642"/>
+                                <Setter Property="Foreground" Value="#B4C7E6"/>
                                 <Setter Property="Cursor" Value="Arrow"/>
                             </Trigger>
                             <Trigger Property="Tag" Value="active">
-                                <Setter TargetName="Bd" Property="Background" Value="#0B1160"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#192F62"/>
                                 <Setter Property="Foreground" Value="White"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -56,7 +56,7 @@
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
                                     <StackPanel>
-                                        <Border x:Name="Play" Width="78" Height="78" CornerRadius="39" Background="#CCFFFFFF" HorizontalAlignment="Center">
+                                        <Border x:Name="Play" Width="78" Height="78" CornerRadius="39" Background="#101D39" HorizontalAlignment="Center">
                                             <TextBlock Text="▶" FontSize="30" Foreground="#16232D" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,0,0,2"/>
                                         </Border>
                                         <TextBlock Text="Xem trailer" Foreground="White" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0"/>
@@ -137,7 +137,7 @@
                 <StackPanel>
                     <TextBlock Text="Đánh giá của khán giả" Style="{StaticResource WebH2}" Margin="0,0,0,10"/>
 
-                    <Border Background="#EEF4FB" CornerRadius="14" Padding="16,12" Margin="0,0,0,14"
+                    <Border Background="#172B51" CornerRadius="14" Padding="16,12" Margin="0,0,0,14"
                             Visibility="{Binding Detail.SummaryOverall, Converter={StaticResource NullToVis}}">
                         <StackPanel>
                             <TextBlock Text="Tóm tắt đánh giá" Style="{StaticResource WebH3}"/>
@@ -145,7 +145,7 @@
                             <TextBlock Text="{Binding Detail.SummaryNote}" TextWrapping="Wrap" Margin="0,4,0,0" FontSize="13"/>
                             <UniformGrid Rows="1">
                                 <StackPanel Margin="0,8,12,0" Visibility="{Binding Detail.SummaryPros, Converter={StaticResource NullToVis}}">
-                                    <TextBlock Text="Điểm khen" FontWeight="SemiBold" Foreground="#15803D"/>
+                                    <TextBlock Text="Điểm khen" FontWeight="SemiBold" Foreground="#63E7BE"/>
                                     <ItemsControl ItemsSource="{Binding Detail.SummaryPros}">
                                         <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat='• {0}'}" TextWrapping="Wrap" Margin="0,2,0,0"/></DataTemplate></ItemsControl.ItemTemplate>
                                     </ItemsControl>
@@ -184,7 +184,7 @@
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsHidden}" Value="True">
                                                             <Setter Property="FontStyle" Value="Italic"/>
-                                                            <Setter Property="Foreground" Value="#657585"/>
+                                                            <Setter Property="Foreground" Value="#B4C7E6"/>
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -201,7 +201,7 @@
                     <!-- Phân trang đánh giá: "1 - 10 / 39 đánh giá" và « ‹ 1 2 3 › » -->
                     <StackPanel HorizontalAlignment="Left" Margin="0,20,0,0" Visibility="{Binding TotalReviews, Converter={StaticResource CountToVis}}">
                         <TextBlock Text="{Binding ReviewRange}" Style="{StaticResource WebMutedText}" FontSize="14" HorizontalAlignment="Center" Margin="0,0,0,8"/>
-                        <Border CornerRadius="6" BorderBrush="#D9E3E9" BorderThickness="1" Background="White" ClipToBounds="True"
+                        <Border CornerRadius="6" BorderBrush="#34527A" BorderThickness="1" Background="#101D39" ClipToBounds="True"
                                 Visibility="{Binding HasReviewPages, Converter={StaticResource BoolToVis}}">
                             <StackPanel Orientation="Horizontal">
                                 <Button Style="{StaticResource PagerButton}" Content="«" ToolTip="Trang đầu" Command="{Binding FirstReviewsCommand}" IsEnabled="{Binding CanPrevReviews}"/>

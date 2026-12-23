@@ -9,7 +9,7 @@
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <Border Background="{StaticResource Navy}" Padding="16,10">
+            <Border Background="#071127" Padding="16,10">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource NavButton}" Content="✕ Đóng" Command="{Binding CloseCommand}"/>
                     <TextBlock Text="{Binding Title, StringFormat='Trailer · {0}'}" Foreground="White" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -19,7 +19,7 @@
                           MediaOpened="Player_MediaOpened" MediaFailed="Player_MediaFailed" MediaEnded="Player_MediaEnded"/>
             <TextBlock x:Name="StatusText" Grid.Row="1" Text="Đang tải trailer…" Foreground="#B9D3EC" FontSize="16"
                        HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Margin="40"/>
-            <Border Grid.Row="2" Background="{StaticResource Navy}" Padding="12,8">
+            <Border Grid.Row="2" Background="#071127" Padding="12,8">
                 <StackPanel Orientation="Horizontal">
                     <Button x:Name="PlayButton" Style="{StaticResource WebPrimary}" Content="⏸ Tạm dừng" Click="Play_Click"/>
                     <Button Style="{StaticResource WebButton}" Content="↺ Xem lại từ đầu" Margin="8,0,0,0" Click="Restart_Click"/>

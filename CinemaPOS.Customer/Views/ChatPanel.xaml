@@ -12,7 +12,7 @@
         <ItemsPanelTemplate x:Key="Wrap"><WrapPanel/></ItemsPanelTemplate>
     </UserControl.Resources>
 
-    <Border Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0">
+    <Border Background="#101D39" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0">
         <DockPanel>
             <!-- Đầu khung -->
             <Border DockPanel.Dock="Top" Background="{StaticResource HeaderBrush}" Padding="14,10">
@@ -64,7 +64,7 @@
                             <DataTemplate>
                                 <StackPanel Margin="0,0,0,12">
                                     <!-- Câu khách hỏi -->
-                                    <Border Background="{StaticResource Blue}" CornerRadius="12,12,2,12" Padding="10,7"
+                                    <Border Background="#194FAC" CornerRadius="12,12,2,12" Padding="10,7"
                                             HorizontalAlignment="Right" MaxWidth="320" Margin="40,0,0,6">
                                         <TextBlock Text="{Binding Question}" Foreground="White"/>
                                     </Border>
@@ -76,15 +76,15 @@
                                             Visibility="{Binding Answer, Converter={StaticResource NullToVis}}">
                                         <Border.Style>
                                             <Style TargetType="Border">
-                                                <Setter Property="Background" Value="#F1F5FA"/>
+                                                <Setter Property="Background" Value="#172B51"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsError}" Value="True">
-                                                        <Setter Property="Background" Value="#FDECEA"/>
+                                                        <Setter Property="Background" Value="#4D172B"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
                                         </Border.Style>
-                                        <TextBlock local:Markdown.Text="{Binding Answer}" Foreground="#1F2D3D"/>
+                                        <TextBlock local:Markdown.Text="{Binding Answer}" Foreground="#F1F6FF"/>
                                     </Border>
                                     <!-- Thẻ: phim, suất chiếu, tóm tắt đơn… -->
                                     <ItemsControl ItemsSource="{Binding Blocks}">
@@ -99,7 +99,7 @@
                                                                 <Border Style="{StaticResource Card}" Padding="10" Margin="0,0,0,6">
                                                                     <DockPanel>
                                                                         <Border DockPanel.Dock="Left" Width="64" Height="92" CornerRadius="8" Margin="0,0,10,0"
-                                                                                Background="{StaticResource Navy}" ClipToBounds="True"
+                                                                                Background="#071127" ClipToBounds="True"
                                                                                 Visibility="{Binding Image, Converter={StaticResource NullToVis}}">
                                                                             <Image Source="{Binding Image, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill"/>
                                                                         </Border>
@@ -114,7 +114,7 @@
                                                                                     <DataTemplate><TextBlock Text="{Binding StringFormat='• {0}'}" FontSize="13"/></DataTemplate>
                                                                                 </ItemsControl.ItemTemplate>
                                                                             </ItemsControl>
-                                                                            <TextBlock Text="{Binding Highlight}" FontWeight="Bold" Foreground="#B45309" Margin="0,4,0,0"
+                                                                            <TextBlock Text="{Binding Highlight}" FontWeight="Bold" Foreground="#FFCB72" Margin="0,4,0,0"
                                                                                        Visibility="{Binding Highlight, Converter={StaticResource NullToVis}}"/>
                                                                             <ItemsControl ItemsSource="{Binding Actions}" ItemTemplate="{StaticResource ActionTemplate}"
                                                                                           ItemsPanel="{StaticResource Wrap}" Margin="0,6,0,0"/>

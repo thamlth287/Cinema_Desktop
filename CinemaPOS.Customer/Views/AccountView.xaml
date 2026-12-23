@@ -2,7 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:CinemaPOS.Customer">
-    <Border Background="White" CornerRadius="16" Padding="26" Width="460" HorizontalAlignment="Center" VerticalAlignment="Center"
+    <Border Background="#101D39" CornerRadius="16" Padding="26" Width="460" HorizontalAlignment="Center" VerticalAlignment="Center"
             BorderBrush="{StaticResource Line}" BorderThickness="1">
         <StackPanel IsEnabled="{Binding Working, Converter={x:Static local:InvertBool.Instance}}">
             <TextBlock Text="Đang xử lý yêu cầu tài khoản…" Margin="0,0,0,8"
@@ -44,14 +44,14 @@
                 <PasswordBox x:Name="LoginPassword" Margin="0,4,0,14" KeyDown="LoginPassword_KeyDown"/>
                 <Button Style="{StaticResource WebPrimary}" Content="Đăng nhập" Click="Login_Click" MinHeight="42" IsEnabled="{Binding Working, Converter={x:Static local:InvertBool.Instance}}"/>
                 <Button Content="Quên mật khẩu?" Command="{Binding ShowForgotCommand}" HorizontalAlignment="Right" Margin="0,10,0,0"
-                        Cursor="Hand" Foreground="#345F81" FontWeight="SemiBold">
+                        Cursor="Hand" Foreground="#95D3FF" FontWeight="SemiBold">
                     <Button.Template><ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate></Button.Template>
                 </Button>
             </StackPanel>
 
             <!-- Quên mật khẩu: nhận mã OTP qua số điện thoại rồi đặt mật khẩu mới -->
             <StackPanel Visibility="{Binding IsForgot, Converter={StaticResource BoolToVis}}">
-                <TextBlock Text="Quên mật khẩu" FontWeight="SemiBold" FontSize="15" Foreground="#23496B" Margin="0,0,0,8"/>
+                <TextBlock Text="Quên mật khẩu" FontWeight="SemiBold" FontSize="15" Foreground="#F1F6FF" Margin="0,0,0,8"/>
                 <TextBlock Text="Số điện thoại đã đăng ký thành viên"/>
                 <DockPanel Margin="0,4,0,10">
                     <Button DockPanel.Dock="Right" Style="{StaticResource WebButton}" Content="{Binding ResendLabel}" Margin="8,0,0,0"
@@ -70,7 +70,7 @@
                             IsEnabled="{Binding Working, Converter={x:Static local:InvertBool.Instance}}"/>
                 </StackPanel>
                 <Button Content="← Quay lại đăng nhập" Command="{Binding ShowLoginCommand}" HorizontalAlignment="Left" Margin="0,12,0,0"
-                        Cursor="Hand" Foreground="#345F81" FontWeight="SemiBold">
+                        Cursor="Hand" Foreground="#95D3FF" FontWeight="SemiBold">
                     <Button.Template><ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate></Button.Template>
                 </Button>
             </StackPanel>
@@ -90,7 +90,7 @@
                         IsEnabled="{Binding Working, Converter={x:Static local:InvertBool.Instance}}"/>
             </StackPanel>
 
-            <TextBlock Text="{Binding Info}" Foreground="#15803D" Margin="0,10,0,0"
+            <TextBlock Text="{Binding Info}" Foreground="#63E7BE" Margin="0,10,0,0"
                        Visibility="{Binding Info, Converter={StaticResource NullToVis}}"/>
             <TextBlock Text="{Binding Error}" Foreground="{StaticResource Danger}" Margin="0,10,0,0"
                        Visibility="{Binding Error, Converter={StaticResource NullToVis}}"/>

@@ -59,7 +59,7 @@
                                    TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Style="{StaticResource WebMutedText}" FontSize="12.5" Margin="0,4,0,0">
                             <Run Text="{Binding AgeRating, Mode=OneWay}"/> · <Run Text="{Binding DurationMinutes, Mode=OneWay}"/> phút
-                            <Run Text="{Binding Rating, Mode=OneWay, StringFormat=' · ★ {0:0.0}', TargetNullValue=''}" Foreground="#B45309"/>
+                            <Run Text="{Binding Rating, Mode=OneWay, StringFormat=' · ★ {0:0.0}', TargetNullValue=''}" Foreground="#FFCB72"/>
                         </TextBlock>
                         <UniformGrid Columns="2" Margin="0,12,0,0">
                             <Button Style="{StaticResource WebButton}" Content="Chi tiết" Margin="0,0,4,0"
@@ -115,15 +115,45 @@
                             ToolTip="{Binding Hero.Movie.Title, StringFormat='Xem chi tiết {0}'}">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
-                                <Grid Background="#16232D">
-                                    <Image x:Name="HeroImage" Source="{Binding Hero.Movie.Poster, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill"
-                                           VerticalAlignment="Center"/>
+                                <Grid Background="#040A1B">
+                                    <local:PosterWall Slide="{Binding Hero}" Opacity="0.68" IsHitTestVisible="False"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="2*"/>
+                                            <ColumnDefinition Width="6*"/>
+                                            <ColumnDefinition Width="2*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Background="#0A1630" ClipToBounds="True">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Grid.ColumnSpan" Value="3"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasManySlides}" Value="True">
+                                                            <Setter Property="Grid.Column" Value="1"/>
+                                                            <Setter Property="Grid.ColumnSpan" Value="1"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <Image x:Name="HeroImage" Source="{Binding Hero.Movie.Poster, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill"
+                                           VerticalAlignment="Stretch"/>
+                                        </Border>
+                                    </Grid>
                                     <Rectangle Fill="{StaticResource FilmShadeBrush}"/>
+                                    <Rectangle>
+                                        <Rectangle.Fill>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                <GradientStop Color="#B7091941" Offset="0"/>
+                                                <GradientStop Color="#0008173A" Offset="0.51"/>
+                                                <GradientStop Color="#65BB1039" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Rectangle.Fill>
+                                    </Rectangle>
                                     <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="90,0,0,52" MaxWidth="560">
-                                        <TextBlock Text="PHIM HOT" Foreground="White" FontSize="11" FontWeight="SemiBold" Opacity="0.95">
+                                        <TextBlock Text="PHIM NỔI BẬT" Background="#CCCA1036" Padding="10,4" HorizontalAlignment="Left" Foreground="White" FontSize="12" FontWeight="SemiBold" Opacity="0.95">
                                             <TextBlock.Effect><DropShadowEffect BlurRadius="8" ShadowDepth="1" Opacity="0.7"/></TextBlock.Effect>
                                         </TextBlock>
-                                        <TextBlock Text="{Binding Hero.Movie.Title}" Foreground="#F1F3F5" FontSize="32" FontWeight="Medium" Margin="0,2,0,2">
+                                        <TextBlock Text="{Binding Hero.Movie.Title}" Foreground="#F1F3F5" FontSize="36" FontWeight="Bold" Margin="0,2,0,2">
                                             <TextBlock.Effect><DropShadowEffect BlurRadius="8" ShadowDepth="2" Opacity="0.5"/></TextBlock.Effect>
                                         </TextBlock>
                                         <TextBlock Foreground="White" FontSize="13" Visibility="{Binding Hero.Movie.NextShowLocal, Converter={StaticResource NullToVis}}"
@@ -159,7 +189,7 @@
                                                     <ControlTemplate.Triggers>
                                                         <DataTrigger Binding="{Binding IsActive}" Value="True">
                                                             <Setter TargetName="Dot" Property="Width" Value="17"/>
-                                                            <Setter TargetName="Dot" Property="Background" Value="White"/>
+                                                            <Setter TargetName="Dot" Property="Background" Value="#FF486B"/>
                                                         </DataTrigger>
                                                     </ControlTemplate.Triggers>
                                                 </ControlTemplate>
@@ -196,7 +226,7 @@
             </Border>
 
             <!-- ========== Thanh công cụ: Đang chiếu / Sắp chiếu + tìm phim ========== -->
-            <Border Background="#B8FFFFFF" BorderBrush="#B0FFFFFF" BorderThickness="1" CornerRadius="16" Padding="16,12" Margin="0,26,0,0">
+            <Border Background="#E6101B36" BorderBrush="#34527A" BorderThickness="1" CornerRadius="16" Padding="16,12" Margin="0,26,0,0">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
                         <Button Content="Đang chiếu" Command="{Binding ShowNowCommand}" Margin="0,0,6,0">
@@ -272,7 +302,7 @@
             </ItemsControl>
 
             <!-- Chân trang -->
-            <Border Margin="0,40,0,0" Padding="0,18,0,0" BorderBrush="#B3FFFFFF" BorderThickness="0,1,0,0">
+            <Border Margin="0,40,0,0" Padding="0,18,0,0" BorderBrush="#34527A" BorderThickness="0,1,0,0">
                 <TextBlock Text="CinemaHub · CinemaPOS" Style="{StaticResource WebMutedText}"/>
             </Border>
         </StackPanel>

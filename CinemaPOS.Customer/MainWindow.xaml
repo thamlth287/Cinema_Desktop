@@ -6,6 +6,26 @@
         WindowStartupLocation="CenterScreen" Background="{StaticResource Page}" FontFamily="Segoe UI" FontSize="15"
         Foreground="{StaticResource WebText}">
     <Grid>
+        <Rectangle IsHitTestVisible="False">
+            <Rectangle.Fill>
+                <RadialGradientBrush Center="1,0.74" GradientOrigin="1,0.74" RadiusX="0.48" RadiusY="0.7">
+                    <GradientStop Color="#65E91445" Offset="0"/>
+                    <GradientStop Color="#00E91445" Offset="1"/>
+                </RadialGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+        <Rectangle IsHitTestVisible="False" Opacity="0.65">
+            <Rectangle.Fill>
+                <VisualBrush TileMode="Tile" Viewport="0,0,359,239" ViewportUnits="Absolute">
+                    <VisualBrush.Visual>
+                        <Canvas Width="359" Height="239">
+                            <Path Fill="#93BDFD" Data="M9,52h2v2h-2Z M94,195h1v1h-1Z M173,127h2v2h-2Z M320,12h1v1h-1Z M297,164h2v2h-2Z M67,90h1v1h-1Z M212,32h1v1h-1Z M117,44h1v1h-1Z M33,130h1v1h-1Z M230,211h1v1h-1Z"/>
+                            <Path Fill="White" Data="M265,73l1,4 4,1 -4,1 -1,4 -1,-4 -4,-1 4,-1Z"/>
+                        </Canvas>
+                    </VisualBrush.Visual>
+                </VisualBrush>
+            </Rectangle.Fill>
+        </Rectangle>
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
                     Visibility="{Binding LogoutLocked, Converter={StaticResource BoolToVis}}">
             <TextBlock Text="{Binding LogoutStatus}" FontSize="18" Margin="12"/>
@@ -49,7 +69,7 @@
                                 <ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate>
                             </Button.Template>
                             <TextBlock FontSize="25" FontWeight="Bold" Foreground="White" TextWrapping="NoWrap">
-                                <Run Text="Cinema"/><Run Text="Hub" Foreground="#7DD3FC"/>
+                                <Run Text="Cinema"/><Run Text="Hub" Foreground="#FF4963"/>
                             </TextBlock>
                         </Button>
                     </StackPanel>
@@ -63,7 +83,7 @@
                                     <Style TargetType="Button" BasedOn="{StaticResource GlassNavButton}">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Section}" Value="home">
-                                                <Setter Property="Background" Value="#3B60A5FA"/>
+                                                <Setter Property="Background" Value="#B41D59D1"/>
                                                 <Setter Property="Foreground" Value="White"/>
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -75,7 +95,7 @@
                                     <Style TargetType="Button" BasedOn="{StaticResource GlassNavButton}">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Section}" Value="schedule">
-                                                <Setter Property="Background" Value="#3B60A5FA"/>
+                                                <Setter Property="Background" Value="#B41D59D1"/>
                                                 <Setter Property="Foreground" Value="White"/>
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -87,7 +107,7 @@
                                     <Style TargetType="Button" BasedOn="{StaticResource GlassNavButton}">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Section}" Value="tickets">
-                                                <Setter Property="Background" Value="#3B60A5FA"/>
+                                                <Setter Property="Background" Value="#B41D59D1"/>
                                                 <Setter Property="Foreground" Value="White"/>
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -130,20 +150,20 @@
                 Visibility="{Binding Notice, Converter={StaticResource NullToVis}}">
             <Border.Style>
                 <Style TargetType="Border">
-                    <Setter Property="Background" Value="#F0E7F6EC"/>
+                    <Setter Property="Background" Value="#113838"/>
                     <Setter Property="BorderBrush" Value="#B7E0C4"/>
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding NoticeIsError}" Value="True">
-                            <Setter Property="Background" Value="#F0FDECEA"/>
+                            <Setter Property="Background" Value="#4D172B"/>
                             <Setter Property="BorderBrush" Value="#F3B8B1"/>
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>
             </Border.Style>
             <DockPanel>
-                <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource WebLink}" Foreground="#334" FontSize="14"
+                <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource WebLink}" Foreground="#F1F6FF" FontSize="14"
                         VerticalAlignment="Center" Command="{Binding CloseNoticeCommand}"/>
-                <TextBlock Text="{Binding Notice}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#1F2D3D"/>
+                <TextBlock Text="{Binding Notice}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#F1F6FF"/>
             </DockPanel>
         </Border>
 
@@ -160,7 +180,7 @@
 
             <!-- Đang tải -->
             <Border Grid.ColumnSpan="2" Background="#40FFFFFF" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}">
-                <Border Background="White" CornerRadius="14" Padding="22,14" HorizontalAlignment="Center" VerticalAlignment="Center"
+                <Border Background="#101D39" CornerRadius="14" Padding="22,14" HorizontalAlignment="Center" VerticalAlignment="Center"
                         Effect="{StaticResource PanelShadow}">
                     <StackPanel Orientation="Horizontal">
                         <ProgressBar IsIndeterminate="True" Width="90" Height="6" VerticalAlignment="Center" Foreground="{StaticResource WebBlue}"/>
@@ -176,7 +196,7 @@
             <ContentControl Content="{Binding Overlay}" Focusable="False"/>
         </Grid>
     </Grid>
-        <Border Visibility="{Binding IdleWarning, Converter={StaticResource BoolToVis}}" Background="#FFEDBF"
+        <Border Visibility="{Binding IdleWarning, Converter={StaticResource BoolToVis}}" Background="#412D19"
                 Padding="16" VerticalAlignment="Top" HorizontalAlignment="Center" IsHitTestVisible="False">
             <TextBlock Text="Sắp tự đăng xuất. Chạm màn hình hoặc nhấn phím để tiếp tục." FontWeight="Bold"/>
         </Border>

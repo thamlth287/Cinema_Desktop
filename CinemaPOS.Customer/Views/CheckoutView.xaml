@@ -11,7 +11,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Bd" Background="White" BorderBrush="#D9E3E9" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,10,0">
+                        <Border x:Name="Bd" Background="#101D39" BorderBrush="#34527A" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,10,0">
                             <StackPanel Orientation="Horizontal">
                                 <Grid Width="18" Height="18" VerticalAlignment="Center">
                                     <Ellipse Stroke="#9AB3C9" StrokeThickness="1.5"/>
@@ -22,7 +22,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#F4F8FC"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#244577"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Dot" Property="Visibility" Value="Visible"/>
@@ -39,7 +39,7 @@
             <Setter Property="MinHeight" Value="38"/>
             <Setter Property="Padding" Value="0"/>
             <Setter Property="FontSize" Value="19"/>
-            <Setter Property="Background" Value="#E7EFF9"/>
+            <Setter Property="Background" Value="#172B51"/>
         </Style>
     </UserControl.Resources>
 
@@ -58,9 +58,9 @@
 
                 <StackPanel IsEnabled="{Binding PendingConfirmation, Converter={x:Static local:InvertBool.Instance}}">
                     <!-- ========== Thêm combo ========== -->
-                    <Border Style="{StaticResource GlassPanel}" Background="#F0FAFDFF">
+                    <Border Style="{StaticResource GlassPanel}" Background="#F0101A33">
                         <StackPanel>
-                            <TextBlock Text="Thêm combo" Style="{StaticResource WebH2}" Margin="0,0,0,4"/>
+                            <TextBlock Text="Bắp &amp; nước" Style="{StaticResource WebH2}" Margin="0,0,0,4"/>
                             <TextBlock Text="Chọn bắp và nước theo sở thích (không bắt buộc)." Style="{StaticResource WebMutedText}" FontSize="14"/>
                             <TextBlock Text="Rạp chưa có combo đang bán." Style="{StaticResource WebMutedText}" Margin="0,12,0,0">
                                 <TextBlock.Visibility>
@@ -70,7 +70,7 @@
                             <ItemsControl ItemsSource="{Binding Combos}" Margin="0,6,0,0">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border BorderBrush="{StaticResource WebBorder}" BorderThickness="0,0,0,1" Padding="0,15">
+                                        <Border BorderBrush="{StaticResource WebBorder}" BorderThickness="1" Background="#0A142C" CornerRadius="16" Padding="10" Margin="0,6">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="110"/>
@@ -78,29 +78,49 @@
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
                                                 <!-- Ảnh minh họa combo -->
-                                                <Border Height="82" CornerRadius="12" Background="{Binding Product.Code, Converter={StaticResource ComboArt}}" ClipToBounds="True">
-                                                    <Grid>
-                                                        <TextBlock Text="🍿🥤" FontSize="26" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.85"/>
-                                                        <ItemsControl ItemsSource="{Binding Photos}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="4,0,4,6">
-                                                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                                            <ItemsControl.ItemTemplate>
-                                                                <DataTemplate>
-                                                                    <Image Source="{Binding}" Height="58" MaxWidth="44" Margin="-4,0" Stretch="Uniform"/>
-                                                                </DataTemplate>
-                                                            </ItemsControl.ItemTemplate>
-                                                        </ItemsControl>
-                                                    </Grid>
+                                                <Border Height="110" CornerRadius="14" ToolTip="Ảnh minh họa combo">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="#182C50"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Product.Code}" Value="COMBO-SOLO">
+                                                                    <Setter Property="Background">
+                                                                        <Setter.Value>
+                                                                            <ImageBrush ImageSource="/CinemaPOS.Customer;component/Assets/Concessions.jpg"
+                                                                                        Viewbox="0.000000,0,0.333333,1" Stretch="UniformToFill"/>
+                                                                        </Setter.Value>
+                                                                    </Setter>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Product.Code}" Value="COMBO-COUPLE">
+                                                                    <Setter Property="Background">
+                                                                        <Setter.Value>
+                                                                            <ImageBrush ImageSource="/CinemaPOS.Customer;component/Assets/Concessions.jpg"
+                                                                                        Viewbox="0.333333,0,0.333333,1" Stretch="UniformToFill"/>
+                                                                        </Setter.Value>
+                                                                    </Setter>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Product.Code}" Value="COMBO-FAMILY">
+                                                                    <Setter Property="Background">
+                                                                        <Setter.Value>
+                                                                            <ImageBrush ImageSource="/CinemaPOS.Customer;component/Assets/Concessions.jpg"
+                                                                                        Viewbox="0.666667,0,0.333333,1" Stretch="UniformToFill"/>
+                                                                        </Setter.Value>
+                                                                    </Setter>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
                                                 </Border>
                                                 <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding Product.Name}" FontWeight="SemiBold" FontSize="15.5"/>
                                                     <TextBlock Text="{Binding Product.ComboDescription}" Style="{StaticResource WebMutedText}" Margin="0,2,0,0"/>
-                                                    <TextBlock Text="{Binding Product.Price, Converter={StaticResource Money}}" FontWeight="Bold" Foreground="#234E77" Margin="0,4,0,0"/>
+                                                    <TextBlock Text="{Binding Product.Price, Converter={StaticResource Money}}" FontWeight="Bold" Foreground="#95D3FF" Margin="0,4,0,0"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
                                                             Visibility="{Binding SoldOut, Converter={StaticResource InverseBoolToVis}}">
                                                     <Button Style="{StaticResource StepButton}" Content="−" ToolTip="Giảm số lượng"
                                                             Command="{Binding DataContext.DecreaseCommand, ElementName=Root}" CommandParameter="{Binding}"/>
-                                                    <Border Width="52" Height="38" Margin="5,0" CornerRadius="8" Background="White" BorderBrush="#D1DDE5" BorderThickness="1">
+                                                    <Border Width="52" Height="38" Margin="5,0" CornerRadius="8" Background="#101D39" BorderBrush="#34527A" BorderThickness="1">
                                                         <TextBlock Text="{Binding Quantity}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
                                                     <Button Style="{StaticResource StepButton}" Content="+" ToolTip="Tăng số lượng"
@@ -117,7 +137,7 @@
                     </Border>
 
                     <!-- ========== Ưu đãi + phương thức thanh toán ========== -->
-                    <Border Style="{StaticResource GlassPanel}" Background="#F0FAFDFF" Margin="0,22,0,0">
+                    <Border Style="{StaticResource GlassPanel}" Background="#F0101A33" Margin="0,22,0,0">
                         <StackPanel>
                             <TextBlock Text="Mã giảm giá / Voucher" Style="{StaticResource WebH3}" FontSize="17"/>
                             <DockPanel Margin="0,10,0,0" MaxWidth="460" HorizontalAlignment="Left">
@@ -141,7 +161,7 @@
                 </StackPanel>
 
                 <!-- ========== Hóa đơn ========== -->
-                <Border Grid.Column="1" Style="{StaticResource GlassPanel}" Background="#F0FAFDFF" Margin="24,0,0,0" VerticalAlignment="Top">
+                <Border Grid.Column="1" Style="{StaticResource GlassPanel}" Background="#F0101A33" Margin="24,0,0,0" VerticalAlignment="Top">
                     <StackPanel>
                         <TextBlock Text="Hóa đơn" Style="{StaticResource WebH2}" Margin="0,0,0,10"/>
                         <ItemsControl ItemsSource="{Binding Tickets}">
@@ -177,11 +197,11 @@
                                    Visibility="{Binding TicketNote, Converter={StaticResource NullToVis}}"/>
                         <Border BorderBrush="{StaticResource WebBorder}" BorderThickness="0,1,0,0" Margin="0,10,0,4"/>
                         <DockPanel Margin="0,6,0,0">
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding Discount, Converter={StaticResource Money}, StringFormat='-{0}'}" Foreground="#15803D"/>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Discount, Converter={StaticResource Money}, StringFormat='-{0}'}" Foreground="#63E7BE"/>
                             <TextBlock Text="Giảm giá"/>
                         </DockPanel>
                         <DockPanel Margin="0,10,0,0">
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding Total, Converter={StaticResource Money}}" FontWeight="Bold" FontSize="20" Foreground="#23496B"/>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Total, Converter={StaticResource Money}}" FontWeight="Bold" FontSize="20" Foreground="#F1F6FF"/>
                             <TextBlock Text="Tổng thanh toán" FontWeight="SemiBold" VerticalAlignment="Center"/>
                         </DockPanel>
                         <TextBlock Text="{Binding Error}" Foreground="{StaticResource Danger}" Margin="0,10,0,0"
