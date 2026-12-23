@@ -45,7 +45,6 @@
 
     <ScrollViewer local:SmoothScroll.Enabled="True" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="32,24,32,48" MaxWidth="1200">
-            <Button Style="{StaticResource WebLink}" ContentTemplate="{StaticResource ReturnIcon}" Content="Đổi ghế / loại vé" Margin="0,0,0,12" Command="{Binding SeatsCommand}"/>
             <Border Style="{StaticResource GalaxyBanner}">
                 <TextBlock Text="Bắp nước và thanh toán" TextWrapping="Wrap" Style="{StaticResource WebH1}" Foreground="White"/>
             </Border>

@@ -330,7 +330,7 @@ public sealed class MemberServicesController(AppDbContext db, IConfiguration set
                         state = $"Giảm {voucher.Value:N0} đ";
                         label = $"{state} · hạn {Local(voucher.ValidToUtc)} · {issued[^4..]}";
                     }
-                    rows.Add(new(a.Id, "Điểm thưởng", state, body, [], label == null ? "Mã đã đóng" : "Mã có thể dùng",
+                    rows.Add(new(a.Id, "Điểm thưởng", state, body, [], label == null ? "Mã đã dùng hoặc không còn hiệu lực" : "Mã có thể dùng",
                         label == null ? null : issued, label));
                     break;
                 case "Invoice": rows.Add(new(a.Id, "Hóa đơn", state, body, [])); break;
@@ -343,7 +343,7 @@ public sealed class MemberServicesController(AppDbContext db, IConfiguration set
             }
         }
         foreach (var lot in lots)
-            rows.Add(new(0, "Điểm thưởng", $"{lot.Left} điểm còn lại", $"Hạn {Local(lot.End)}", [], "Điểm sắp hết hạn"));
+            rows.Add(new(0, "Điểm thưởng", $"{lot.Left} điểm còn lại", $"Hạn {Local(lot.End)}", [], "Hạn sử dụng điểm"));
         foreach (var e in await db.MemberPointEntries.Where(e => e.MemberId == m.Id).OrderByDescending(e => e.Id).ToListAsync())
             rows.Add(new(e.Id, "Điểm thưởng", $"{e.Points:+0;-0;0} điểm · {e.Reason}", Local(e.CreatedAtUtc), [], "Lịch sử điểm"));
         var orders = await db.Orders.AsNoTracking().Include(o => o.Items).Include(o => o.Tickets).AsSplitQuery()

@@ -113,7 +113,7 @@ public sealed partial class HomeViewModel
 
     [RelayCommand] private void RemoveCombo() => QuickProduct = null;
     [RelayCommand] private Task ExpandRoomAsync() =>
-        QuickShow is { } show ? Main.OpenSeatsAsync(show.Id) : Task.CompletedTask;
+        QuickShow is { } show ? Main.OpenSeatsAsync(show.Id, combo: QuickProduct) : Task.CompletedTask;
     [RelayCommand] private Task QuickAskAsync() => Main.AskAssistantAsync(QuickShow is { } show
         ? $"Gợi ý hai ghế liền nhau và combo cho suất #{show.Id} phim {show.Movie} tại {show.Cinema}."
         : "Gợi ý phim và suất chiếu gần nhất hôm nay.");

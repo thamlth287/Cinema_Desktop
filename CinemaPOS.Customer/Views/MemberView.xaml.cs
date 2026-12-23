@@ -110,24 +110,40 @@ public partial class MemberView : UserControl
         {
             "Mã có thể dùng" or "Hộp thư" or "Thẻ đã nhận" => 0,
             "Chưa đọc" or "Kích hoạt thẻ" => 1,
-            "Mã đã đóng" or "Đã đọc" => 3,
+            "Mã đã dùng hoặc không còn hiệu lực" or "Đã đọc" => 3,
             "Lịch sử điểm" => 4,
             _ => 2
         }))
         {
             var heading = Label(section.Key + (section.Count() > 1 ? $"   ·   {section.Count()}" : ""), true);
             heading.Margin = new Thickness(0, 14, 0, 10);
-            List.Children.Add(heading);
             bool tiles = section.Key is "Đổi điểm lấy ưu đãi" or "Chọn mệnh giá gửi tặng";
             Panel container = tiles ? new WrapPanel() : new StackPanel();
-            List.Children.Add(container);
+            if (section.Key is "Mã đã dùng hoặc không còn hiệu lực" or "Đã đọc" or "Lịch sử điểm" or "Thẻ đã gửi")
+            {
+                var archive = new Expander { Header = heading, Content = container, Margin = new Thickness(0, 4, 0, 8) };
+                archive.SetResourceReference(ForegroundProperty, "WebText");
+                List.Children.Add(archive);
+            }
+            else
+            {
+                List.Children.Add(heading);
+                List.Children.Add(container);
+            }
             foreach (var row in section)
             {
                 var layout = new DockPanel();
                 var buttons = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
                 foreach (var action in row.Actions)
-                    buttons.Children.Add(ActionButton(action, buttons.Children.Count == 0 && action != "Ẩn", (_, _) => Edit(row, action)));
+                {
+                    if (action is "Đã đọc" or "Đọc tất cả")
+                        buttons.Children.Add(ActionButton(action == "Đã đọc" ? "Đánh dấu đã đọc" : action, false,
+                            async (_, _) => await Send(new(action, row.Id))));
+                    else buttons.Children.Add(ActionButton(action, buttons.Children.Count == 0 && action != "Ẩn", (_, _) => Edit(row, action)));
+                }
                 DockPanel.SetDock(buttons, tiles ? Dock.Bottom : Dock.Right);
+                if (!tiles && buttons.Children.Count > 0)
+                    layout.SizeChanged += (_, e) => DockPanel.SetDock(buttons, e.NewSize.Width < 560 ? Dock.Bottom : Dock.Right);
                 layout.Children.Add(buttons);
                 var copy = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };
                 layout.Children.Add(copy);
@@ -163,6 +179,8 @@ public partial class MemberView : UserControl
         {
             "Danh sách chờ" => "Chọn số ghế tại sơ đồ rồi nhấn Đăng ký chờ ghế.",
             "Chuyển vé" => "Chỉ chuyển đơn online một vé, không kèm bắp nước, trước suất chiếu ít nhất 45 phút.",
+            "Thông báo" => "Bạn chưa có thông báo nào.",
+            "Hóa đơn" => "Các đơn đã thanh toán có thể yêu cầu hóa đơn sẽ hiển thị tại đây.",
             _ => "Chưa có dữ liệu."
         }));
     }

@@ -141,17 +141,31 @@
                                                                                                 <Binding Path="Seat.Status"/>
                                                                                             </MultiBinding>
                                                                                         </Border.BorderBrush>
+                                                                                            <Grid>
+                                                                                            <Border x:Name="VipLine" Height="2" Background="{StaticResource Amber}" VerticalAlignment="Top" Margin="7,1" Visibility="Collapsed"/>
+                                                                                            <Path x:Name="Unavailable" Stroke="White" StrokeThickness="1.5" Opacity=".65" Data="M 0,24 L 32,0" Stretch="Fill" Margin="4" Visibility="Collapsed"/>
+                                                                                            <TextBlock x:Name="Marker" FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Bottom" Foreground="White" Margin="0,0,2,0"/>
                                                                                             <ContentPresenter x:Name="SeatNumber" TextElement.Foreground="White" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                                                                        </Grid>
                                                                                     </Border>
                                                                                 </Grid>
                                                                                 <ControlTemplate.Triggers>
                                                                                     <DataTrigger Binding="{Binding Seat.SeatType}" Value="VIP">
                                                                                         <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource VipSeatBorder}"/>
+                                                                                        <Setter TargetName="VipLine" Property="Visibility" Value="Visible"/>
                                                                                     </DataTrigger>
                                                                                     <DataTrigger Binding="{Binding IsCouple}" Value="True">
                                                                                         <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource CoupleSeatBorder}"/>
                                                                                     </DataTrigger>
+                                                                                    <DataTrigger Binding="{Binding Seat.Status}" Value="Held">
+                                                                                        <Setter TargetName="Marker" Property="Text" Value="Ⅱ"/>
+                                                                                    </DataTrigger>
+                                                                                    <DataTrigger Binding="{Binding Seat.Status}" Value="Sold">
+                                                                                        <Setter TargetName="Unavailable" Property="Visibility" Value="Visible"/>
+                                                                                    </DataTrigger>
                                                                                     <DataTrigger Binding="{Binding Seat.Status}" Value="HeldByMe">
+                                                                                        <Setter TargetName="Marker" Property="Text" Value="✓"/>
+                                                                                        <Setter TargetName="Marker" Property="Foreground" Value="{StaticResource Screen}"/>
                                                                                         <Setter TargetName="SeatNumber" Property="TextElement.Foreground" Value="{StaticResource Screen}"/>
                                                                                         <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusSeat}"/>
                                                                                     </DataTrigger>

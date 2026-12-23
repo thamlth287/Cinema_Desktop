@@ -4,13 +4,17 @@
     Foreground="{DynamicResource WebText}">
     <DockPanel Margin="32,24,32,20" MaxWidth="1200">
         <StackPanel DockPanel.Dock="Top">
+            <Border Style="{StaticResource GalaxyBanner}" Padding="20,14">
+            <StackPanel>
             <DockPanel>
                 <Button DockPanel.Dock="Right" Style="{StaticResource WebButton}" Content="Tải lại" Click="Refresh"/>
-                <TextBlock Text="Dịch vụ thành viên" Style="{StaticResource WebH1}"/>
+                <TextBlock Text="Dịch vụ thành viên" Style="{StaticResource WebH1}" TextWrapping="Wrap" Foreground="White" FontSize="28"/>
             </DockPanel>
-            <TextBlock x:Name="Summary" TextWrapping="Wrap" Margin="0,8,0,18" Foreground="{DynamicResource WebBlue}"/>
+            <TextBlock x:Name="Summary" TextWrapping="Wrap" Margin="0,8,0,0" FontWeight="SemiBold" Foreground="{StaticResource FeatureCopy}"/>
+            </StackPanel>
+            </Border>
             <WrapPanel x:Name="Tabs" Margin="0,0,0,12"/>
-            <TextBlock x:Name="Status" TextWrapping="Wrap" Foreground="{DynamicResource WebWarn}" AutomationProperties.LiveSetting="Polite"/>
+            <TextBlock x:Name="Status" Margin="0,0,0,6" TextWrapping="Wrap" Foreground="{DynamicResource WebWarn}" AutomationProperties.LiveSetting="Polite"/>
         </StackPanel>
         <Border Style="{StaticResource GlassPanel}" Padding="20,6">
         <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
