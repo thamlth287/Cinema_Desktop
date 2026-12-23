@@ -45,6 +45,15 @@ public partial class SeatsView : UserControl
         }
     }
 
+    private void PreviewSuggestion(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not SeatsViewModel { PreviewId: int id }) return;
+        if (!RoomView.IsVisible) SetPlan(false);
+        SetInspect(true);
+        Preview.Visit(id);
+        RoomView.BringIntoView();
+    }
+
     private void ToggleInspect(object sender, RoutedEventArgs e) => SetInspect(!inspecting);
 
     private void SetInspect(bool active)

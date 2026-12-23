@@ -145,7 +145,8 @@ public sealed partial class MainViewModel : ObservableObject
     public Task OpenMovieAsync(int id, DateOnly? date = null, bool focusSchedule = false) => NavigateAsync(new MovieViewModel(this, id, date, focusSchedule));
     // Đặt vé (chọn ghế, thanh toán) chỉ dành cho thành viên đã đăng nhập: khách vãng lai được mời đăng nhập/đăng ký trước,
     // đăng nhập xong thì đi tiếp đúng màn hình đang định mở.
-    public Task OpenSeatsAsync(int showtimeId) => RequireMemberAsync(() => NavigateAsync(new SeatsViewModel(this, showtimeId)));
+    public Task OpenSeatsAsync(int showtimeId, int groupSize = 2) =>
+        RequireMemberAsync(() => NavigateAsync(new SeatsViewModel(this, showtimeId) { GroupSize = groupSize }));
     public Task OpenCheckoutAsync(int showtimeId, Guid? draft = null) =>
         RequireMemberAsync(() => NavigateAsync(new CheckoutViewModel(this, showtimeId, draft)));
     public Task OpenReceiptAsync(AppReceiptDto receipt, bool push = true) =>

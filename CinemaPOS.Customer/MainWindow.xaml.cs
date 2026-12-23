@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Data;
+using System.Windows.Media.Animation;
 
 namespace CinemaPOS.Customer;
 
@@ -18,6 +20,17 @@ public partial class MainWindow : Window
         else Resources.MergedDictionaries.Remove(light);
         ThemeButton.Content = ThemeButton.ToolTip = useLight ? "Chuyển sang giao diện tối" : "Chuyển sang giao diện sáng";
         ThemeButton.ContentTemplate = (DataTemplate)FindResource(useLight ? "MoonIcon" : "SunIcon");
+    }
+
+    private void PageChanged(object sender, DataTransferEventArgs e)
+    {
+        if (e.TargetObject != sender || !SystemParameters.ClientAreaAnimation || SystemParameters.HighContrast)
+            return;
+        ((UIElement)sender).BeginAnimation(OpacityProperty, new DoubleAnimation(.65, 1, TimeSpan.FromMilliseconds(180))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        });
     }
 
     public MainWindow()

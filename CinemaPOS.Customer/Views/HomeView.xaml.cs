@@ -23,11 +23,11 @@ public partial class HomeView : UserControl
     private void ArrangeFeature(object sender, SizeChangedEventArgs e)
     {
         if (!e.WidthChanged) return;
-        bool compact = e.NewSize.Width < 820;
+        bool compact = e.NewSize.Width < 880;
         CopyColumn.Width = compact ? new GridLength(0) : new GridLength(2, GridUnitType.Star);
         Grid.SetColumn(FeatureCopy, compact ? 1 : 0);
         Grid.SetRow(FeatureCopy, compact ? 1 : 0);
-        FeatureCopy.Margin = compact ? new Thickness(0,16,0,0) : new Thickness(0,0,24,0);
+        FeatureCopy.Margin = compact ? new Thickness(0,16,0,0) : new Thickness(12,0,28,0);
     }
 
     private void ScrollBack(object sender, RoutedEventArgs e) => ScrollShelf(sender, -1);

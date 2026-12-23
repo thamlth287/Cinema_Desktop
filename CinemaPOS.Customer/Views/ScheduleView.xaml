@@ -4,8 +4,8 @@
              xmlns:local="clr-namespace:CinemaPOS.Customer"
              x:Name="Root">
     <ScrollViewer local:SmoothScroll.Enabled="True" VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="32,24,32,48" MaxWidth="1200">
-            <TextBlock Text="Lịch chiếu" Style="{StaticResource WebH1}" Margin="0,0,0,24"/>
+        <StackPanel Margin="32,24,32,48" MaxWidth="1360">
+            <TextBlock Text="Lịch chiếu" Style="{StaticResource WebH1}" Margin="0,0,0,16"/>
 
             <Border Style="{StaticResource WebFilterPanel}">
                 <WrapPanel>
@@ -31,8 +31,23 @@
                             Command="{Binding ShowCommand}"/>
                 </WrapPanel>
             </Border>
-            <TextBlock Text="{Binding ShownDate.Label}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource WebHeading}" Margin="0,18,0,2"/>
-            <TextBlock Text="Giờ Việt Nam (UTC+7) · Số ghế trống tại thời điểm tải trang." Style="{StaticResource WebMutedText}" Margin="0,0,0,16"/>
+
+            <WrapPanel Margin="0,22,0,10">
+                <TextBlock Text="{Binding ShownDate.Label}" Style="{StaticResource WebH2}" Margin="0,0,16,0"/>
+                <TextBlock Text="{Binding ResultSummary}" Foreground="{DynamicResource WebBlue}" FontWeight="SemiBold"
+                           VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+            </WrapPanel>
+            <WrapPanel>
+                <ComboBox Style="{StaticResource WebSelect}" AutomationProperties.Name="Khung giờ" Width="208" Height="44"
+                          ItemsSource="{Binding Windows}" SelectedItem="{Binding Window}" Margin="0,0,10,8"/>
+                <ComboBox Style="{StaticResource WebSelect}" AutomationProperties.Name="Định dạng phim" Width="186" Height="44"
+                          ItemsSource="{Binding Formats}" SelectedItem="{Binding Format}" Margin="0,0,10,8"/>
+                <ComboBox Style="{StaticResource WebSelect}" AutomationProperties.Name="Số người" Width="160" Height="44"
+                          ItemsSource="{Binding PartyOptions}" SelectedIndex="{Binding Party}" Margin="0,0,10,8"/>
+                <Button Style="{StaticResource WebButton}" Content="Xóa bộ lọc" Command="{Binding ClearFiltersCommand}" Margin="0,0,0,8"/>
+            </WrapPanel>
+            <TextBlock Text="Giờ Việt Nam · Số vé trống khi tải lịch có thể thay đổi. Kiểm tra ghế liền nhau trên sơ đồ."
+                       Style="{StaticResource WebMutedText}" Margin="0,0,0,20"/>
 
             <Border Style="{StaticResource GlassPanel}" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
                 <TextBlock Text="Chưa có suất chiếu phù hợp."/>
@@ -45,27 +60,29 @@
                         <Border Style="{StaticResource GlassPanel}" Padding="18,18,6,6" Margin="0,0,0,20">
                             <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="260"/>
-                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="2*" MaxWidth="260"/>
+                                    <ColumnDefinition Width="5*"/>
                                 </Grid.ColumnDefinitions>
                                 <Button VerticalAlignment="Top" Cursor="Hand" Margin="0,0,22,12" ToolTip="{Binding Title, StringFormat='Chi tiết {0}'}"
-                                        Command="{Binding DataContext.MovieCommand, ElementName=Root}" CommandParameter="{Binding}">
+                                        Command="{Binding DataContext.MovieCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
-                                            <Border Height="135" CornerRadius="13" Background="#DCE9F7">
-                                                <Grid>
-                                                    <Grid.Clip>
-                                                        <RectangleGeometry Rect="0,0,238,135" RadiusX="13" RadiusY="13"/>
-                                                    </Grid.Clip>
-                                                    <TextBlock Text="Ảnh đang cập nhật" Foreground="#345775" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                    <Image Source="{Binding Poster, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill" VerticalAlignment="Center"/>
+                                            <Border Height="135" CornerRadius="13" Background="{DynamicResource Soft}" ClipToBounds="True">
+                                                <Grid ClipToBounds="True">
+                                                    <TextBlock Text="Ảnh đang cập nhật" Foreground="{DynamicResource WebMuted}"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    <Border CornerRadius="13">
+                                                        <Border.Background>
+                                                            <ImageBrush ImageSource="{Binding Poster, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill"/>
+                                                        </Border.Background>
+                                                    </Border>
                                                 </Grid>
                                             </Border>
                                         </ControlTemplate>
                                     </Button.Template>
                                 </Button>
                                 <StackPanel Grid.Column="1">
-                                    <Button Style="{StaticResource WebLink}" Command="{Binding DataContext.MovieCommand, ElementName=Root}" CommandParameter="{Binding}">
+                                    <Button Style="{StaticResource WebLink}" Command="{Binding DataContext.MovieCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                         <TextBlock Text="{Binding Title}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource WebHeading}"/>
                                     </Button>
                                     <TextBlock Text="{Binding Subtitle}" Style="{StaticResource WebMutedText}" Margin="0,2,0,12"/>

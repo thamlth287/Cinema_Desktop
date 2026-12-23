@@ -66,6 +66,9 @@
                         <StackPanel>
                             <TextBlock Text="Bắp &amp; nước" Style="{StaticResource WebH2}" Margin="0,0,0,4"/>
                             <TextBlock Text="Chọn bắp và nước theo sở thích (không bắt buộc)." Style="{StaticResource WebMutedText}" FontSize="14"/>
+                            <Button Style="{StaticResource WebButton}" Margin="0,12,0,4" HorizontalAlignment="Left"
+                                    Content="Nhờ trợ lý chọn combo" Command="{Binding AskCombosCommand}"
+                                    Visibility="{Binding Combos.Count, Converter={StaticResource CountToVis}}"/>
                             <TextBlock Text="Rạp chưa có combo đang bán." Style="{StaticResource WebMutedText}" Margin="0,12,0,0">
                                 <TextBlock.Visibility>
                                     <Binding Path="Combos.Count" Converter="{StaticResource CountToVis}" ConverterParameter="invert"/>

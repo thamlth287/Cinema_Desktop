@@ -51,7 +51,7 @@ public sealed class PosterWall : Decorator
         }
         var view = new Viewport3D
         {
-            Camera = new PerspectiveCamera(new(0,0,3), new(0,0,-1), new(0,1,0), 56)
+            Camera = new PerspectiveCamera(new(0,0,3), new(0,0,-1), new(0,1,0), 63)
         };
         view.Children.Add(new ModelVisual3D { Content = scene });
         Child = new Viewbox { Stretch = Stretch.Uniform,
@@ -90,7 +90,7 @@ public sealed class PosterWall : Decorator
         double start = (double)GetValue(PositionProperty);
         SetValue(PositionProperty, (double)target);
         BeginAnimation(PositionProperty, SystemParameters.ClientAreaAnimation
-            ? new DoubleAnimation(start, target, TimeSpan.FromMilliseconds(420))
+            ? new DoubleAnimation(start, target, TimeSpan.FromMilliseconds(480))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
                 FillBehavior = FillBehavior.Stop
@@ -110,8 +110,8 @@ public sealed class PosterWall : Decorator
             if (model.Material != texture) model.Material = texture;
             double offset = slot - position;
             var matrix = Matrix3D.Identity;
-            matrix.Rotate(new Quaternion(new Vector3D(0,1,0), 30 * Math.Clamp(offset,-1,1)));
-            matrix.Translate(new Vector3D(offset * 2.05, 0, -.53 * Math.Abs(offset)));
+            matrix.Rotate(new Quaternion(new Vector3D(0,1,0), 34 * Math.Clamp(offset,-1,1)));
+            matrix.Translate(new Vector3D(offset * 2.00, -.05 * offset * offset, -.6 * Math.Abs(offset)));
             pose.Matrix = matrix;
         }
     }

@@ -171,7 +171,24 @@ public sealed partial class SeatsViewModel : PageViewModel
     private Task ContinueAsync() => CanContinue() ? Main.OpenCheckoutAsync(showtimeId) : Task.CompletedTask;
 
     [RelayCommand] private Task RefreshSeatsAsync() => Main.RunAsync(LoadAsync);
-    [RelayCommand] private Task AskAsync() => Main.AskAssistantAsync($"Tìm giúp mình 2 ghế đẹp nhất ở giữa suất #{showtimeId}");
+    public int[] GroupSizes { get; } = [1, 2, 3, 4, 5, 6];
+    [ObservableProperty] private int groupSize = 2;
+    [ObservableProperty] private string suggestion = "";
+    [ObservableProperty] private int? previewId;
+
+    partial void OnGroupSizeChanged(int value) => SuggestSeats();
+    partial void OnMapChanged(AppSeatMapDto? value) => SuggestSeats();
+
+    private void SuggestSeats()
+    {
+        var block = Map is { CanHold: true } map ? CinemaPlanner.Suggest(map.Seats, GroupSize) : [];
+        PreviewId = block.Length == 0 ? null : block[(block.Length - 1) / 2].Id;
+        Suggestion = Map?.CanHold != true ? "Chưa thể chọn ghế." : block.Length == 0
+            ? "Không còn dãy ghế trống liền nhau phù hợp."
+            : $"Gợi ý {string.Join(", ", block.Select(s => $"{s.Row}{s.Number}"))} · Chưa giữ ghế";
+    }
+
+    [RelayCommand] private Task AskAsync() => Main.AskAssistantAsync($"Xem giá và ghế trống suất #{showtimeId}");
     public override void Leave() { revision++; reloadPending = false; timer.Stop(); }
 }
 
@@ -364,6 +381,7 @@ public sealed partial class CheckoutViewModel : PageViewModel
         else Error = uncertain;
     });
 
+    [RelayCommand] private Task AskCombosAsync() => Main.AskAssistantAsync($"Gợi ý combo bắp nước cho suất #{showtimeId}");
     [RelayCommand] private Task SeatsAsync() => Main.OpenSeatsAsync(showtimeId);
     public override void Leave() { quoteRevision++; timer.Stop(); }
 }

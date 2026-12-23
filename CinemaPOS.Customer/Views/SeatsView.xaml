@@ -27,7 +27,19 @@
             <TextBlock Text="{Binding Countdown}" Foreground="{DynamicResource WebWarn}" FontWeight="Bold" Margin="0,8,0,0"
                        Visibility="{Binding Countdown, Converter={StaticResource NullToVis}}"/>
 
-            <StackPanel Margin="0,22,0,0">
+            <Border Style="{StaticResource GlassPanel}" Padding="16,12" Margin="0,16,0,0">
+                <WrapPanel>
+                    <TextBlock Text="Tìm ghế liền nhau" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,4,12,4"/>
+                    <ComboBox ItemsSource="{Binding GroupSizes}" SelectedItem="{Binding GroupSize}" Width="80" Height="44"
+                              AutomationProperties.Name="Số ghế liền nhau" Style="{StaticResource WebSelect}" Margin="0,4,16,4"/>
+                    <TextBlock Text="{Binding Suggestion}" AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource WebBlue}"
+                               VerticalAlignment="Center" Margin="0,4,16,4"/>
+                    <Button Content="Xem từ ghế gợi ý" Click="PreviewSuggestion" Style="{StaticResource WebButton}" Margin="0,4,8,4"
+                            Visibility="{Binding PreviewId, Converter={StaticResource NullToVis}}"/>
+                    <Button Content="Hỏi trợ lý về giá vé" Command="{Binding AskCommand}" Style="{StaticResource WebButton}" Margin="0,4,0,4"/>
+                </WrapPanel>
+            </Border>
+            <StackPanel Margin="0,12,0,0">
 
                 <!-- ========== Sơ đồ ghế ========== -->
                 <StackPanel>
@@ -257,7 +269,6 @@
                                         Command="{Binding ContinueCommand}"/>
                                 <Button Content="Cập nhật sơ đồ ghế" Command="{Binding RefreshSeatsCommand}" Margin="0,8,0,0"
                                         Style="{StaticResource WebButton}"/>
-                                <Button Style="{StaticResource WebButton}" Content="Gợi ý chỗ ngồi" Margin="0,8,0,0" Command="{Binding AskCommand}"/>
                                 <TextBlock Text="Giá vé, loại vé và hạn giữ ghế do hệ thống rạp xác nhận lại khi thanh toán." Style="{StaticResource WebMutedText}"
                                            FontSize="12.5" Margin="0,14,0,0"/>
                             </StackPanel>

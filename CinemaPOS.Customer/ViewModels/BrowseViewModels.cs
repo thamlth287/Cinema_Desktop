@@ -57,6 +57,39 @@ public sealed partial class HomeViewModel : PageViewModel
         heroTimer.Tick += (_, _) => { if (Slides.Count > 1) Select(HeroIndex + 1); };
     }
 
+    private IReadOnlyList<AppMovieDto> catalog = [];
+    public string[] Durations { get; } = ["Mọi thời lượng", "Đến 90 phút", "Đến 120 phút", "Đến 150 phút"];
+    [ObservableProperty] private string[] genres = ["Mọi thể loại"];
+    [ObservableProperty] private string genre = "Mọi thể loại";
+    [ObservableProperty] private int durationIndex;
+    [ObservableProperty] private AppMovieDto[] picks = [];
+    [ObservableProperty] private bool showPicks;
+
+    partial void OnGenreChanged(string value) => UpdatePicks();
+    partial void OnDurationIndexChanged(int value) => UpdatePicks();
+
+    private void UpdatePicks()
+    {
+        int limit = DurationIndex switch { 1 => 90, 2 => 120, 3 => 150, _ => 0 };
+        Picks = CinemaPlanner.Shortlist(catalog, Api.UtcNow.AddHours(7), Genre == Genres[0] ? null : Genre, limit);
+    }
+
+    [RelayCommand]
+    private void TogglePicks()
+    {
+        ShowPicks = !ShowPicks;
+        if (ShowPicks) UpdatePicks();
+    }
+
+    [RelayCommand]
+    private Task ConsultAsync()
+    {
+        UpdatePicks();
+        if (Picks.Length == 0) return Task.CompletedTask;
+        var options = Picks.Select(m => $"{m.Title} ({m.AgeRating}, {m.DurationMinutes} phút)");
+        return Main.AskAssistantAsync($"Tư vấn giúp mình nên xem phim nào trong danh sách {string.Join("; ", options)}. So sánh đối tượng phù hợp, không tiết lộ nội dung phim.");
+    }
+
     public ObservableCollection<MovieShelf> Shelves { get; } = [];
     public ObservableCollection<HeroSlide> Slides { get; } = [];
     public IReadOnlyList<string> Questions { get; } =
@@ -78,6 +111,13 @@ public sealed partial class HomeViewModel : PageViewModel
         var list = await Api.MoviesAsync(Status, query);
         var today = DateOnly.FromDateTime(Api.UtcNow.AddHours(7));
         var sorted = list.OrderBy(m => m.NextShowLocal ?? DateTime.MaxValue).ThenBy(m => m.Title).ToList();
+
+        heroTimer.Stop();
+        catalog = sorted;
+        var previousGenre = Genre;
+        Genres = ["Mọi thể loại", .. sorted.SelectMany(CinemaPlanner.Genres).Distinct(StringComparer.OrdinalIgnoreCase).Order()];
+        Genre = Genres.Contains(previousGenre) ? previousGenre : Genres[0];
+        UpdatePicks();
 
         // Phim hot: tối đa 5 phim có suất gần nhất (giống web). Chỉ tính lại ở tab Đang chiếu khi không tìm kiếm.
         if (Status == "now" && query.Length == 0)
@@ -121,10 +161,12 @@ public sealed partial class HomeViewModel : PageViewModel
         Hero = Slides[HeroIndex];
     }
 
+    partial void OnSearchChanged(string value) => RestartTimer();
+
     private void RestartTimer()
     {
         heroTimer.Stop();
-        if (!HeroPaused && Slides.Count > 1) heroTimer.Start();
+        if (!HeroPaused && Status == "now" && Search.Length == 0 && Slides.Count > 1) heroTimer.Start();
     }
 
     [RelayCommand] private void NextSlide() { Select(HeroIndex + 1); RestartTimer(); }
@@ -284,12 +326,30 @@ public sealed partial class ScheduleViewModel(MainViewModel main) : PageViewMode
     public ObservableCollection<ShowGroup> Movies { get; } = [];
     [ObservableProperty] private bool isEmpty;
     private Dictionary<int, string?>? posters;
+    public IReadOnlyList<TimeWindow> Windows => CinemaPlanner.Windows;
+    public string[] PartyOptions { get; } = ["Mọi số lượng", "1 người", "2 người", "3 người", "4 người", "5 người", "6 người"];
+    [ObservableProperty] private TimeWindow window = CinemaPlanner.Windows[0];
+    [ObservableProperty] private int party;
+    [ObservableProperty] private string[] formats = ["Mọi định dạng"];
+    [ObservableProperty] private string format = "Mọi định dạng";
+    [ObservableProperty] private string resultSummary = "";
+
+    partial void OnWindowChanged(TimeWindow value) => ApplyFilters();
+    partial void OnPartyChanged(int value) => ApplyFilters();
+    partial void OnFormatChanged(string value) => ApplyFilters();
+
+    [RelayCommand]
+    private void ClearFilters()
+    {
+        Window = Windows[0];
+        Party = 0;
+        Format = Formats[0];
+    }
 
     public override async Task LoadAsync()
     {
         var day = ShownDate.Date;
         PickedDate ??= day.ToDateTime(TimeOnly.MinValue);
-        var now = Api.UtcNow.AddHours(7);
         var cinemaId = SelectedCinema is { Id: > 0 } cinema ? (int?)cinema.Id : null;
         var scheduleTask = Api.ScheduleAsync(day, cinemaId);
         var moviesTask = posters is null ? Api.MoviesAsync("all", null) : null;
@@ -308,15 +368,26 @@ public sealed partial class ScheduleViewModel(MainViewModel main) : PageViewMode
         }
         var list = await scheduleTask;
         Shows.Clear();
-        foreach (var s in list.Where(s => s.StartLocal > now)) Shows.Add(s);
+        foreach (var s in list) Shows.Add(s);
+        var previous = Format;
+        Formats = ["Mọi định dạng", .. Shows.Select(s => s.Format).Where(f => !string.IsNullOrWhiteSpace(f)).Distinct().Order()];
+        Format = Formats.Contains(previous) ? previous : Formats[0];
+        ApplyFilters();
+    }
+
+    private void ApplyFilters()
+    {
+        var matches = CinemaPlanner.Filter(Shows, Api.UtcNow.AddHours(7), Window ?? Windows[0],
+            Math.Max(0, Party), Format == Formats[0] ? null : Format).ToList();
         Movies.Clear();
-        foreach (var movie in Shows.GroupBy(s => s.MovieId))
+        foreach (var movie in matches.GroupBy(s => (s.MovieId, s.Format)))
         {
             var first = movie.First();
-            Movies.Add(new ShowGroup(first.Movie, first.Format, movie.Key, posters?.GetValueOrDefault(movie.Key),
-                movie.Select(s => new ShowItem(s, $"{s.Cinema} · {s.Room}", Primary: true)).ToList()));
+            Movies.Add(new ShowGroup(first.Movie, first.Format, first.MovieId, posters?.GetValueOrDefault(first.MovieId),
+                movie.Select(s => new ShowItem(s, $"{s.Cinema} · {s.Room} · Kết thúc {s.EndLocal:HH:mm}", Primary: true)).ToList()));
         }
-        IsEmpty = Shows.Count == 0;
+        IsEmpty = matches.Count == 0;
+        ResultSummary = $"{matches.Select(s => s.MovieId).Distinct().Count()} phim  ·  {matches.Count} suất";
     }
 
     /// <summary>Nút "Xem suất chiếu": tải lịch của ngày trong ô ngày (không nhận ngày đã qua).</summary>
@@ -330,7 +401,7 @@ public sealed partial class ScheduleViewModel(MainViewModel main) : PageViewMode
         return Main.RunAsync(LoadAsync);
     }
 
-    [RelayCommand] private Task PickAsync(AppScreeningDto show) => Main.OpenSeatsAsync(show.Id);
+    [RelayCommand] private Task PickAsync(AppScreeningDto show) => Main.OpenSeatsAsync(show.Id, Party > 0 ? Party : 2);
     [RelayCommand] private Task MovieAsync(ShowGroup group) => Main.OpenMovieAsync(group.MovieId, ShownDate.Date);
 }
 
