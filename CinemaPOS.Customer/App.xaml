@@ -141,7 +141,10 @@
         <SolidColorBrush x:Key="Muted" Color="#BDD3EA"/>
         <SolidColorBrush x:Key="Page" Color="#0B1B37"/>
         <SolidColorBrush x:Key="Danger" Color="#FFC1C5"/>
-        <SolidColorBrush x:Key="HeaderBrush" Color="#102849"/>
+        <LinearGradientBrush x:Key="HeaderBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#102849" Offset="0"/>
+            <GradientStop Color="#1D4672" Offset="1"/>
+        </LinearGradientBrush>
 
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
         <local:InverseBoolToVisibilityConverter x:Key="InverseBoolToVis"/>
@@ -241,10 +244,17 @@
         <SolidColorBrush x:Key="WebWarn" Color="#FFCB72"/>
         <SolidColorBrush x:Key="WebSoldOut" Color="#FFA6B5"/>
 
-        <SolidColorBrush x:Key="WebHeaderBrush" Color="#102849"/>
+        <LinearGradientBrush x:Key="WebHeaderBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#102849" Offset="0"/>
+            <GradientStop Color="#153C6B" Offset=".65"/>
+            <GradientStop Color="#283E70" Offset="1"/>
+        </LinearGradientBrush>
         <SolidColorBrush x:Key="WebHeaderGlowBlue" Color="#00334455"/>
         <SolidColorBrush x:Key="WebHeaderGlowIndigo" Color="#00334455"/>
-        <SolidColorBrush x:Key="GlassBarBrush" Color="#19365F"/>
+        <LinearGradientBrush x:Key="GlassBarBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#19365F" Offset="0"/>
+            <GradientStop Color="#234F79" Offset="1"/>
+        </LinearGradientBrush>
         <LinearGradientBrush x:Key="LoginBrush" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Color="#1D4ED8" Offset="0"/>
             <GradientStop Color="#204FC8" Offset="1"/>
@@ -405,7 +415,7 @@
                                     </Button.Template>
                                 </Button>
                                 <Popup x:Name="PART_Popup" Placement="Bottom" PlacementTarget="{Binding ElementName=Box}" StaysOpen="False"
-                                       AllowsTransparency="True"/>
+                                       IsOpen="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" AllowsTransparency="True"/>
                             </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -586,7 +596,7 @@
                             <Setter.Value>
                                 <ControlTemplate TargetType="ComboBoxItem">
                                     <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="5">
-                                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+                                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" IsHitTestVisible="False"/>
                                     </Border>
                                 </ControlTemplate>
                             </Setter.Value>
@@ -607,7 +617,7 @@
                         <Grid>
                             <Border x:Name="Field" CornerRadius="8" Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"/>
-                            <ToggleButton Focusable="False" Cursor="Hand"
+                            <ToggleButton Focusable="True" Cursor="Hand"
                                           IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                                 <ToggleButton.Template>
                                     <ControlTemplate TargetType="ToggleButton">
@@ -630,7 +640,7 @@
                             <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11"
                                        HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,13,0" IsHitTestVisible="False"/>
                             <Popup x:Name="PART_Popup" Placement="Bottom" PlacementTarget="{Binding ElementName=Field}"
-                                   IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True">
+                                   IsOpen="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" StaysOpen="False" AllowsTransparency="True">
                                 <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8"
                                         Margin="0,4,0,0" MinWidth="{Binding ActualWidth, ElementName=Field}" MaxWidth="460"
                                         MaxHeight="{TemplateBinding MaxDropDownHeight}">
