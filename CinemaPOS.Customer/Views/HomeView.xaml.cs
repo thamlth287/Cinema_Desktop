@@ -22,6 +22,13 @@ public partial class HomeView : UserControl
         };
     }
 
+    private void ArrangeDashboard(object sender, SizeChangedEventArgs e)
+    {
+        bool stack = e.NewSize.Width < 1070;
+        DockPanel.SetDock(MiniRoom, stack ? Dock.Top : Dock.Right);
+        MiniRoom.Width = stack ? double.NaN : 446;
+    }
+
     private void ResizeSearch(object sender, SizeChangedEventArgs e)
     {
         bool compact = e.NewSize.Width < 640;

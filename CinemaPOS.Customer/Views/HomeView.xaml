@@ -278,6 +278,51 @@
                 </Grid>
             </Border>
 
+            <WrapPanel Margin="0,16,0,0" Visibility="{Binding QuickDay, Converter={StaticResource NullToVis}}">
+                <Border Style="{StaticResource GlassPanel}" Padding="14" Margin="0,0,12,8">
+                    <StackPanel>
+                        <TextBlock Text="01    ĐẶT VÉ NHANH" Style="{StaticResource WebH3}" FontSize="15"/>
+                        <WrapPanel Margin="0,10,0,6">
+                            <ComboBox AutomationProperties.Name="Ngày chiếu" Style="{StaticResource WebSelect}" Width="145" Margin="0,0,6,4"
+                                      ItemsSource="{Binding QuickDays}" SelectedItem="{Binding QuickDay}">
+                                <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Date, StringFormat={}{0:dd/MM/yyyy}}"/></DataTemplate></ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <ComboBox AutomationProperties.Name="Phim" Style="{StaticResource WebSelect}" Width="192" Margin="0,0,6,4"
+                                      ItemsSource="{Binding QuickMovies}" SelectedItem="{Binding QuickMovie}"/>
+                            <ComboBox AutomationProperties.Name="Rạp" Style="{StaticResource WebSelect}" Width="186" Margin="0,0,6,4"
+                                      ItemsSource="{Binding QuickCinemas}" SelectedItem="{Binding QuickCinema}"/>
+                            <ComboBox AutomationProperties.Name="Suất chiếu" Style="{StaticResource WebSelect}" Width="162" Margin="0,0,0,4"
+                                      ItemsSource="{Binding QuickShows}" SelectedItem="{Binding QuickShow}">
+                                <ComboBox.ItemTemplate><DataTemplate>
+                                    <TextBlock><Run Text="{Binding StartLocal, Mode=OneWay, StringFormat={}{0:HH:mm}}"/> · <Run Text="{Binding Room, Mode=OneWay}"/></TextBlock>
+                                </DataTemplate></ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding QuickHint}" Style="{StaticResource WebMutedText}" TextWrapping="Wrap" MaxWidth="650" HorizontalAlignment="Left"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource GlassPanel}" Padding="14" Margin="0,0,12,8" Width="342">
+                    <StackPanel>
+                        <TextBlock Text="02    COMBO BẮP NƯỚC" Style="{StaticResource WebH3}" FontSize="15"/>
+                        <DockPanel Margin="0,10,0,10">
+                            <Button DockPanel.Dock="Right" Content="Bỏ" ToolTip="Bỏ combo" Style="{StaticResource WebButton}" Command="{Binding RemoveComboCommand}" Margin="6,0,0,0"/>
+                            <ComboBox AutomationProperties.Name="Combo tại rạp" ItemsSource="{Binding QuickCombos}" SelectedItem="{Binding QuickProduct}" Style="{StaticResource WebSelect}">
+                                <ComboBox.ItemTemplate><DataTemplate>
+                                    <TextBlock><Run Text="{Binding Name, Mode=OneWay}"/> · <Run Text="{Binding Price, Mode=OneWay, Converter={StaticResource Money}}"/></TextBlock>
+                                </DataTemplate></ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </DockPanel>
+                        <TextBlock Text="{Binding ComboHint}" Style="{StaticResource WebMutedText}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource GlassPanel}" Padding="14" Margin="0,0,0,8" Width="284">
+                    <StackPanel>
+                        <TextBlock Text="03    TRỢ LÝ AI" Style="{StaticResource WebH3}" FontSize="15"/>
+                        <Button Style="{StaticResource WebButton}" Content="Hỏi trợ lý" Command="{Binding QuickAskCommand}" Margin="0,10"/>
+                        <TextBlock Style="{StaticResource WebMutedText}" Text="Gợi ý phim, ghế và combo theo suất." TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+            </WrapPanel>
             <Button Style="{StaticResource WebButton}" Content="Tìm phim theo thể loại và thời lượng" HorizontalAlignment="Left" Margin="0,12,0,8" Command="{Binding TogglePicksCommand}"/>
 
             <Border Style="{StaticResource GlassPanel}" Margin="0,8,0,0" Visibility="{Binding ShowPicks, Converter={StaticResource BoolToVis}}">
@@ -350,6 +395,59 @@
                        Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"/>
 
             <!-- ========== Các kệ phim cuộn ngang ========== -->
+            <DockPanel SizeChanged="ArrangeDashboard">
+                <Border x:Name="MiniRoom" DockPanel.Dock="Right" Style="{StaticResource GlassPanel}" Width="460" Padding="16" Margin="12,18,0,0"
+                        Visibility="{Binding QuickRoom, Converter={StaticResource NullToVis}}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Mở rộng" Style="{StaticResource WebLink}" Command="{Binding ExpandRoomCommand}"/>
+                            <TextBlock Text="Sơ đồ ghế nhanh" Style="{StaticResource WebH3}"/>
+                        </DockPanel>
+                        <StackPanel DataContext="{Binding QuickRoom}">
+                            <TextBlock Text="{Binding Map.MovieTitle}" TextWrapping="Wrap" Margin="0,8" Style="{StaticResource WebMutedText}"/>
+                            <Path Data="M0,14 Q160,-8 320,14" Stroke="{StaticResource Starlight}" StrokeThickness="2" HorizontalAlignment="Center" Margin="0,8"/>
+                            <TextBlock Text="MÀN HÌNH" FontSize="12" HorizontalAlignment="Center" Margin="0,2,0,12"/>
+                            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding Rows}" HorizontalAlignment="Center">
+                                    <ItemsControl.ItemTemplate><DataTemplate>
+                                        <ItemsControl ItemsSource="{Binding Seats}">
+                                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate><DataTemplate>
+                                                <Button Width="30" Height="28" Margin="2" Padding="0" FontSize="11" Content="{Binding Label}"
+                                                        IsEnabled="{Binding CanClick}" ToolTip="{Binding Tooltip}" AutomationProperties.Name="{Binding Tooltip}"
+                                                        Command="{Binding DataContext.QuickRoom.ToggleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                                    <Button.Template><ControlTemplate TargetType="Button">
+                                                        <Border x:Name="Cell" CornerRadius="5" BorderBrush="{StaticResource Starlight}" BorderThickness="1">
+                                                            <Border.Background><MultiBinding Converter="{StaticResource SeatBrush}">
+                                                                <Binding Path="Seat.Status"/><Binding Path="Seat.SeatType"/><Binding Path="IsCouple"/>
+                                                            </MultiBinding></Border.Background>
+                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="White" x:Name="Code"/>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <DataTrigger Binding="{Binding Seat.Status}" Value="HeldByMe"><Setter TargetName="Code" Property="TextElement.Foreground" Value="{StaticResource Screen}"/></DataTrigger>
+                                                            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Cell" Property="Opacity" Value=".46"/></Trigger>
+                                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Cell" Property="BorderBrush" Value="White"/></Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate></Button.Template>
+                                                </Button>
+                                            </DataTemplate></ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </DataTemplate></ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <TextBlock Text="{Binding Countdown}" HorizontalAlignment="Center" Foreground="{DynamicResource WebBlue}" Margin="0,10"/>
+                            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Foreground="{DynamicResource WebWarn}"/>
+                            <TextBlock Text="{Binding SpacingWarning}" TextWrapping="Wrap" Foreground="{DynamicResource WebWarn}"/>
+                            <TextBlock Text="{Binding SelectedLabels}" TextWrapping="Wrap" Margin="0,8" FontWeight="SemiBold"/>
+                            <DockPanel Margin="0,12">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Total, Converter={StaticResource Money}}" FontWeight="Bold"/>
+                                <TextBlock Text="Tiền vé trước combo"/>
+                            </DockPanel>
+                            <TextBlock Text="{Binding EstimatedTotal, Converter={StaticResource Money}, StringFormat='Tạm tính cả combo   {0}'}" FontWeight="Bold" Margin="0,0,0,10"/>
+                            <Button Style="{StaticResource WebPrimary}" Content="Tiếp tục thanh toán" Command="{Binding ContinueCommand}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
             <ItemsControl ItemsSource="{Binding Shelves}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
@@ -384,6 +482,7 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
+            </DockPanel>
             <Expander Header="Câu hỏi thường gặp" Foreground="{DynamicResource WebText}" Margin="0,24,0,0">
                 <StackPanel>
 

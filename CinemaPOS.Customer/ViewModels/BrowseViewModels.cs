@@ -110,6 +110,8 @@ public sealed partial class HomeViewModel : PageViewModel
         var query = Search.Trim();
         var list = await Api.MoviesAsync(Status, query);
         var today = DateOnly.FromDateTime(Api.UtcNow.AddHours(7));
+        QuickDay = null;
+        QuickDays = Enumerable.Range(0, 10).Select(i => DateChoice.For(today.AddDays(i), today)).ToArray();
         var sorted = list.OrderBy(m => m.NextShowLocal ?? DateTime.MaxValue).ThenBy(m => m.Title).ToList();
 
         heroTimer.Stop();
@@ -131,6 +133,7 @@ public sealed partial class HomeViewModel : PageViewModel
             OnPropertyChanged(nameof(HasHero));
             OnPropertyChanged(nameof(HasManySlides));
             RestartTimer();
+            if (Main.Current == this) QuickDay = QuickDays[0];
         }
 
         Shelves.Clear();
@@ -185,7 +188,7 @@ public sealed partial class HomeViewModel : PageViewModel
 
     private static DateOnly? NextDay(AppMovieDto movie) => movie.NextShowLocal is { } d ? DateOnly.FromDateTime(d) : null;
 
-    public override void Leave() => heroTimer.Stop();
+    public override void Leave() { heroTimer.Stop(); ClearRoom(); }
 }
 
 public sealed partial class ReviewItem(AppReviewDto review) : ObservableObject

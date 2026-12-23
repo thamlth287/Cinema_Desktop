@@ -94,6 +94,7 @@ public sealed partial class SeatsViewModel : PageViewModel
     private void Apply(AppSeatMapDto value)
     {
         Map = value;
+        OnPropertyChanged(nameof(SelectedLabels));
         Rows.Clear();
         foreach (var row in value.Seats.GroupBy(s => s.Row).OrderBy(g => g.Key))
             Rows.Add(new SeatRow(row.Key, row.OrderBy(s => s.Number).Select(s => new SeatItem(s)).ToList()));
@@ -165,7 +166,12 @@ public sealed partial class SeatsViewModel : PageViewModel
         }
     }
 
-    public ProductDto? QuickCombo { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(EstimatedTotal))]
+    private ProductDto? quickCombo;
+    public decimal EstimatedTotal => Total + (QuickCombo?.Price ?? 0);
+    public string SelectedLabels => string.Join(", ", Map?.Seats.Where(s => s.Status == SeatStatus.HeldByMe)
+        .Select(s => $"{s.Row}{s.Number}") ?? []);
+    partial void OnTotalChanged(decimal value) => OnPropertyChanged(nameof(EstimatedTotal));
 
     private bool CanContinue() => !Busy && CanCheckout && Map?.HoldExpiresUtc > Api.UtcNow;
 
