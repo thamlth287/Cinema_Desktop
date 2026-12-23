@@ -72,6 +72,15 @@ public static partial class ChatFastRoute
                 return state.ShowtimeId is int sid ? Call("get_ticket_prices", new(ShowtimeId: sid)) : Call("get_ticket_prices", new());
             case "Ngày mai còn suất nào?": return Call("search_movies_and_showtimes", new(Date: today.AddDays(1).ToString("yyyy-MM-dd")));
             case "Tối nay sau 18h còn suất nào?": return Call("search_movies_and_showtimes", new(Date: today.ToString("yyyy-MM-dd"), From: "18:00"));
+            case "Chính sách hoàn vé như thế nào?":
+            case "Hướng dẫn hoàn vé":
+                return Call("get_cinema_policies", new(Topic: "refund"));
+            case "Chính sách chuyển vé như thế nào?":
+                return Call("get_cinema_policies", new(Topic: "transfer"));
+            case "Chính sách thành viên và đổi điểm?":
+                return Call("get_cinema_policies", new(Topic: "membership"));
+            case "Kiểm tra vé của tôi có hoàn được không?":
+                return Call("search_my_bookings", new());
         }
         Match m;
         if (state.Step == "browsing" && (m = Schedule().Match(NormalizeTime(q))).Success

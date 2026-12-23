@@ -16,20 +16,74 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public IQueryable<Order> CustomerOrders(Guid cart, int? memberId)
     {
         var orders = Orders.AsNoTracking();
-        var cartOrderIds = OnlineBookings.Where(b => b.CustomerCartId == cart).Select(b => b.OrderId);
-        var legacyOrderIds = from message in ChatMessages
-                             join order in orders on message.DraftKey equals (Guid?)order.IdempotencyKey
-                             join booking in OnlineBookings on order.Id equals booking.OrderId
-                             where message.CartId == cart && booking.CustomerCartId == null
-                             select order.Id;
-        var guestOrderIds = cartOrderIds.Concat(legacyOrderIds);
-        var guestOrders = orders.Where(o => o.MemberId == null && guestOrderIds.Contains(o.Id));
-        if (memberId is not int id) return guestOrders;
+        if (memberId is not int id)
+            return orders.Where(o => o.MemberId == null && (
+                OnlineBookings.Any(b => b.OrderId == o.Id && b.CustomerCartId == cart)
+                || (OnlineBookings.Any(b => b.OrderId == o.Id && b.CustomerCartId == null)
+                    && ChatMessages.Any(m => m.CartId == cart && m.DraftKey == o.IdempotencyKey))));
 
-        var memberOrderIds = orders.Where(o => o.MemberId == id).Select(o => o.Id);
-        var customerOrderIds = memberOrderIds.Concat(guestOrders.Select(o => o.Id));
-        return orders.Where(o => (customerOrderIds.Contains(o.Id) && !AcceptedTransfers.Any(a => a.ReferenceId == o.Id))
+        return orders.Where(o =>
+            ((o.MemberId == id
+              || (o.MemberId == null && (
+                  OnlineBookings.Any(b => b.OrderId == o.Id && b.CustomerCartId == cart)
+                  || (OnlineBookings.Any(b => b.OrderId == o.Id && b.CustomerCartId == null)
+                      && ChatMessages.Any(m => m.CartId == cart && m.DraftKey == o.IdempotencyKey)))))
+             && !AcceptedTransfers.Any(a => a.ReferenceId == o.Id))
             || AcceptedTransfers.Any(a => a.ReferenceId == o.Id && a.RecipientId == id));
+    }
+
+    /// <summary>
+    /// Lấy danh sách mã đơn thuộc phiên/thành viên bằng các truy vấn nhỏ theo khóa/chỉ mục
+    /// (tránh câu SQL lồng UNION ALL + EXISTS lớn gây chậm và timeout 500 trên SQL Server).
+    /// </summary>
+    public async Task<List<int>> CustomerOrderIdsAsync(Guid cart, int? memberId, CancellationToken ct)
+    {
+        var guestCandidates = await OnlineBookings.AsNoTracking()
+            .Where(b => b.CustomerCartId == cart)
+            .Select(b => b.OrderId).ToListAsync(ct);
+
+        var draftKeys = await ChatMessages.AsNoTracking()
+            .Where(m => m.CartId == cart && m.DraftKey != null)
+            .Select(m => m.DraftKey!.Value).Distinct().ToListAsync(ct);
+        if (draftKeys.Count > 0)
+        {
+            var legacyIds = await OnlineBookings.AsNoTracking()
+                .Where(b => b.CustomerCartId == null && draftKeys.Contains(b.Order.IdempotencyKey))
+                .Select(b => b.OrderId).ToListAsync(ct);
+            guestCandidates.AddRange(legacyIds);
+        }
+
+        var ids = new HashSet<int>();
+        if (guestCandidates.Count > 0)
+        {
+            var distinctGuest = guestCandidates.Distinct().ToArray();
+            var guestOrders = await Orders.AsNoTracking()
+                .Where(o => o.MemberId == null && distinctGuest.Contains(o.Id))
+                .Select(o => o.Id).ToListAsync(ct);
+            ids.UnionWith(guestOrders);
+        }
+
+        if (memberId is not int id) return ids.ToList();
+
+        var memberOrders = await Orders.AsNoTracking()
+            .Where(o => o.MemberId == id)
+            .Select(o => o.Id).ToListAsync(ct);
+        ids.UnionWith(memberOrders);
+
+        if (ids.Count > 0)
+        {
+            var ownIds = ids.ToArray();
+            var transferredOut = await AcceptedTransfers.AsNoTracking()
+                .Where(a => ownIds.Contains(a.ReferenceId))
+                .Select(a => a.ReferenceId).ToListAsync(ct);
+            ids.ExceptWith(transferredOut);
+        }
+
+        var transferredIn = await AcceptedTransfers.AsNoTracking()
+            .Where(a => a.RecipientId == id)
+            .Select(a => a.ReferenceId).ToListAsync(ct);
+        ids.UnionWith(transferredIn);
+        return ids.ToList();
     }
 
     public DbSet<Region> Regions => Set<Region>();

@@ -242,12 +242,12 @@ public sealed partial class CheckoutViewModel : PageViewModel
     public ObservableCollection<AppBillLineDto> Tickets { get; } = [];
     public ObservableCollection<ComboItem> Combos { get; } = [];
     [ObservableProperty] private string benefitCode = "";
-    [ObservableProperty] private bool payByQr = true;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanDirectConfirm), nameof(NeedsQrConfirmationHint))] private bool payByQr = true;
     [ObservableProperty] private decimal discount;
     [ObservableProperty] private decimal total;
     [ObservableProperty] private string? error;
     [ObservableProperty] private string? countdown;
-    [ObservableProperty] private bool canConfirm;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanDirectConfirm), nameof(NeedsQrConfirmationHint))] private bool canConfirm;
     [ObservableProperty] private string? ticketNote;
     private string? quoteToken;
     private string? recoveryId;
@@ -255,9 +255,32 @@ public sealed partial class CheckoutViewModel : PageViewModel
     private int quoteRevision;
     [ObservableProperty] private bool pendingConfirmation;
     [ObservableProperty] private bool needsQuote;
+    [ObservableProperty] private BitmapImage? qrPaymentImage;
+    [ObservableProperty] private string? qrPaymentUrl;
+    [ObservableProperty] private string? qrPaymentStatusText;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanDirectConfirm), nameof(NeedsQrConfirmationHint))] private bool qrPaymentConfirmed;
+    public bool HasQrPayment => QrPaymentImage is not null;
+    /// <summary>Với phương thức Quét mã QR, khách phải xác nhận thanh toán mô phỏng qua trang QR trước; không cho bấm xác nhận trực tiếp.</summary>
+    public bool CanDirectConfirm => CanConfirm && (!PayByQr || QrPaymentConfirmed);
+    public bool NeedsQrConfirmationHint => PayByQr && CanConfirm && !QrPaymentConfirmed;
+    private CancellationTokenSource? qrPollCts;
+
+    partial void OnQrPaymentImageChanged(BitmapImage? value) => OnPropertyChanged(nameof(HasQrPayment));
+
+    private void ClearQrPayment()
+    {
+        qrPollCts?.Cancel();
+        qrPollCts?.Dispose();
+        qrPollCts = null;
+        QrPaymentImage = null;
+        QrPaymentUrl = null;
+        QrPaymentStatusText = null;
+        QrPaymentConfirmed = false;
+    }
 
     private int InvalidateQuote()
     {
+        ClearQrPayment();
         CanConfirm = false;
         quoteToken = null;
         NeedsQuote = true;
@@ -408,9 +431,87 @@ public sealed partial class CheckoutViewModel : PageViewModel
         else Error = uncertain;
     }
 
+    [RelayCommand]
+    private Task CreateQrPaymentAsync() => Main.RunAsync(async () =>
+    {
+        if (!PayByQr || quoteToken is null || !CanConfirm || holdExpires <= Api.UtcNow) return;
+        ClearQrPayment();
+        var result = await Api.CreateQrPaymentAsync(showtimeId, quoteToken);
+        if (!result.Ok || result.Value is not { } qr)
+        {
+            Error = result.Message ?? "Chưa tạo được mã QR thanh toán.";
+            return;
+        }
+        Error = null;
+        QrPaymentUrl = qr.PayUrl;
+        QrPaymentImage = Qr.Create(qr.PayUrl);
+        QrPaymentStatusText = "Quét mã QR (hoặc mở trang thanh toán) rồi bấm xác nhận. Màn hình sẽ tự chuyển sang biên nhận.";
+        qrPollCts = CancellationTokenSource.CreateLinkedTokenSource(Main.SessionToken);
+        _ = PollQrPaymentAsync(qr.Code, qrPollCts.Token);
+    });
+
+    [RelayCommand]
+    private void OpenQrPaymentPage()
+    {
+        if (string.IsNullOrWhiteSpace(QrPaymentUrl)) return;
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(QrPaymentUrl) { UseShellExecute = true }); }
+        catch (Exception) { Main.ShowError("Không mở được trình duyệt. Bạn có thể quét mã QR trực tiếp."); }
+    }
+
+    private async Task PollQrPaymentAsync(string code, CancellationToken ct)
+    {
+        try
+        {
+            using var periodic = new System.Threading.PeriodicTimer(TimeSpan.FromSeconds(2));
+            while (await periodic.WaitForNextTickAsync(ct))
+            {
+                if (Main.Current != this || completedReceipt is not null) return;
+                AppQrPaymentStatusDto status;
+                try { status = await Api.QrPaymentStatusAsync(code, ct); }
+                catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or Services.CustomerApiException) { continue; }
+                if (ct.IsCancellationRequested || Main.Current != this) return;
+                if (status.Status == "Completed" && status.Receipt is { BookingCode.Length: > 0 } receipt)
+                {
+                    timer.Stop();
+                    QrPaymentConfirmed = true;
+                    ClearQrPayment();
+                    quoteToken = null;
+                    PendingConfirmation = false;
+                    completedReceipt = receipt;
+                    Api.ClearPendingPayment(recoveryId);
+                    await Main.OpenReceiptAsync(receipt, push: false);
+                    BringAppToFront();
+                    return;
+                }
+                if (status.Status is "Expired" or "Failed")
+                {
+                    ClearQrPayment();
+                    Error = status.Error ?? "Phiên thanh toán QR đã hết hạn.";
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private static void BringAppToFront()
+    {
+        if (System.Windows.Application.Current?.MainWindow is not { } win) return;
+        win.Dispatcher.BeginInvoke(() =>
+        {
+            if (win.WindowState == System.Windows.WindowState.Minimized)
+                win.WindowState = System.Windows.WindowState.Normal;
+            bool wasTopmost = win.Topmost;
+            win.Topmost = true;
+            win.Activate();
+            win.Focus();
+            win.Topmost = wasTopmost;
+        });
+    }
+
     [RelayCommand] private Task AskCombosAsync() => Main.AskAssistantAsync($"Gợi ý combo bắp nước cho suất #{showtimeId}");
     [RelayCommand] private Task SeatsAsync() => Main.OpenSeatsAsync(showtimeId);
-    public override void Leave() { quoteRevision++; timer.Stop(); }
+    public override void Leave() { ClearQrPayment(); quoteRevision++; timer.Stop(); }
 }
 
 /// <summary>Biên nhận: mã nhận vé + QR để quét tại quầy POS (Ticket / Scan Online Ticket), vé và hóa đơn.</summary>

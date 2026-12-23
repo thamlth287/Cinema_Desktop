@@ -32,7 +32,11 @@ public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, 
     public bool IsGuest { get; private set; }
     public bool ShowLogin { get; private set; }
     public int? RevealedReviewId { get; private set; }   // đánh giá spoiler khách đã chủ động bấm xem
+    public int? ReviewRatingFilter { get; private set; }
+    public bool HideSpoilerReviews { get; private set; }
     public List<MovieReview> PublicReviews { get; private set; } = [];
+    public List<MovieReview> FilteredReviews { get; private set; } = [];
+    public MovieReview? MyReview { get; private set; }
     public string? SummaryNote { get; private set; }
     public ReviewSummary? Summary { get; private set; }
     public bool CanReview { get; private set; }
@@ -40,9 +44,12 @@ public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, 
     public string? LoginError { get; private set; }
     public string? RegisterError { get; private set; }
 
-    public async Task<IActionResult> OnGetAsync(int? movieId, DateOnly? date, bool login = false, int? reveal = null)
+    public async Task<IActionResult> OnGetAsync(int? movieId, DateOnly? date, bool login = false, int? reveal = null,
+        int? reviewRating = null, bool hideSpoilers = false)
     {
         RevealedReviewId = reveal;
+        ReviewRatingFilter = reviewRating is >= 1 and <= 5 ? reviewRating : null;
+        HideSpoilerReviews = hideSpoilers;
         if (!ModelState.IsValid || date == DateOnly.MinValue || date == DateOnly.MaxValue)
             return BadRequest();
 
@@ -69,8 +76,11 @@ public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, 
 
         Movie = await movies.SingleOrDefaultAsync(HttpContext.RequestAborted);
         if (Movie is null) return NotFound();
-        PublicReviews = await db.MovieReviews.AsNoTracking().Where(r => r.MovieId == Movie.Id && r.Status == "Approved")
+        PublicReviews = await db.MovieReviews.AsNoTracking().Where(r => r.MovieId == Movie.Id && r.Status == "Approved" && !r.IsToxic)
             .OrderByDescending(r => r.Id).ToListAsync(HttpContext.RequestAborted);
+        FilteredReviews = PublicReviews
+            .Where(r => (ReviewRatingFilter is null || r.Rating == ReviewRatingFilter) && (!HideSpoilerReviews || !r.IsSpoiler))
+            .ToList();
         var cached = await db.MovieReviewSummaries.AsNoTracking().SingleOrDefaultAsync(s => s.MovieId == Movie.Id, HttpContext.RequestAborted);
         Summary = ReviewSummary.From(cached);
         if (cached != null && Summary != null)
@@ -83,8 +93,10 @@ public sealed class CustomerPortalModel(AppDbContext db, SeatHoldService holds, 
             SummaryNote = (sample + updated + ratings).Trim();
         }
         if (await ChatConversationService.ReadCustomerAsync(HttpContext) is { } reviewer)
-            CanReview = await reviews.FindPurchaseAsync(Movie.Id, reviewer, HttpContext.RequestAborted) != null
-                && !await reviews.HasReviewAsync(Movie.Id, reviewer, HttpContext.RequestAborted);
+        {
+            MyReview = await reviews.FindMyReviewAsync(Movie.Id, reviewer, HttpContext.RequestAborted);
+            CanReview = MyReview is null && await reviews.FindPurchaseAsync(Movie.Id, reviewer, HttpContext.RequestAborted) != null;
+        }
 
         var availabilityNow = DateTime.UtcNow;
         var startUtc = SelectedDate.ToDateTime(TimeOnly.MinValue) - SeedData.VnOffset;

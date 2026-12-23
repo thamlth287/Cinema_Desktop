@@ -198,10 +198,14 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
         var movie = new AppMovieDto(m.Id, m.Title, m.Genre, m.AgeRating, m.DurationMinutes, m.Format, m.Description, Poster(extra.TrailerFileName),
             TrailerReady(extra.TrailerFileName), extra.Next is { } n ? Local(n) : null,
             ratings.Count > 0 ? Math.Round(ratings.Average(), 1) : null, ratings.Count);
+        var myReview = page.MyReview is { } mine
+            ? new AppMyReviewDto(mine.Id, mine.Rating, mine.Content, mine.Status, mine.IsSpoiler, Local(mine.CreatedAtUtc))
+            : null;
         return Ok(new AppMovieDetailDto(movie, page.Summary?.Overall, [.. page.Summary?.Pros ?? []], [.. page.Summary?.Cons ?? []],
             page.PublicReviews.Where(r => !r.IsToxic).Select(r => new AppReviewDto(r.Id, r.Rating, r.Content, r.IsSpoiler, Local(r.CreatedAtUtc))).ToList(),
             page.CanReview, page.SelectedDate,
-            page.Screenings.Select(s => new AppScreeningDto(s.Id, s.CinemaName, s.Address, s.Room, s.Start, s.End, s.AvailableSeats, m.Title, m.Id, m.Format)).ToList(), page.SummaryNote));
+            page.Screenings.Select(s => new AppScreeningDto(s.Id, s.CinemaName, s.Address, s.Room, s.Start, s.End, s.AvailableSeats, m.Title, m.Id, m.Format)).ToList(),
+            page.SummaryNote, myReview));
     }
 
     /// <summary>Khách đã mua vé hợp lệ của phim có thể gửi đánh giá để kiểm duyệt.</summary>
@@ -327,6 +331,43 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
         return Conflict(new AppMessageDto(page.ErrorMessage ?? "Không hoàn tất được thanh toán. Vui lòng chọn lại ghế."));
     }
 
+    /// <summary>Tạo mã QR thanh toán mô phỏng: người dùng quét QR (hoặc mở link) để bấm nút xác nhận thanh toán thành công.</summary>
+    [HttpPost("thanh-toan/qr"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateQrPayment(AppQrPaymentRequest input, [FromServices] QrPaymentSessionStore store,
+        [FromServices] IConfiguration config, CancellationToken ct)
+    {
+        var customer = await ChatConversationService.ReadCustomerAsync(HttpContext);
+        if (customer is null) return Unauthorized(new AppMessageDto("Phiên đã hết hạn."));
+        var page = Page<CustomerCheckoutModel>();
+        var info = page.InspectQuote(input.ShowtimeId, input.QuoteToken, customer.Cart, customer.MemberId);
+        if (info is null) return BadRequest(new AppMessageDto("Báo giá không hợp lệ hoặc không thuộc phiên này."));
+        if (info.ExpiresAtUtc <= DateTime.UtcNow) return Conflict(new AppMessageDto("Ghế đã hết thời gian giữ. Vui lòng chọn lại."));
+
+        var show = await db.Showtimes.AsNoTracking().Where(s => s.Id == input.ShowtimeId)
+            .Select(s => new { s.Movie.Title, Room = s.Room.Name, s.StartAt }).SingleOrDefaultAsync(ct);
+        if (show is null) return NotFound(new AppMessageDto("Không tìm thấy suất chiếu."));
+        var seats = await db.Seats.AsNoTracking().Where(s => info.SeatIds.Contains(s.Id))
+            .OrderBy(s => s.Row).ThenBy(s => s.Number).Select(s => s.Row + s.Number).ToListAsync(ct);
+        var payable = Math.Max(0, info.Total - info.GiftAmount);
+        var session = store.Create(input.ShowtimeId, info.CinemaId, customer.Cart, customer.MemberId, input.QuoteToken,
+            show.Title, show.Room, Local(show.StartAt), string.Join(", ", seats), payable, info.ExpiresAtUtc);
+        var payUrl = QrPaymentSessionStore.BuildPayUrl(Request, config, session.Code);
+        return Ok(new AppQrPaymentDto(session.Code, payUrl, session.Amount, session.ExpiresAtUtc));
+    }
+
+    /// <summary>Kiểm tra trạng thái thanh toán QR mô phỏng để ứng dụng tự động mở biên nhận sau khi khách quét & xác nhận.</summary>
+    [HttpGet("thanh-toan/qr/{code}")]
+    public async Task<IActionResult> QrPaymentStatus(string code, [FromServices] QrPaymentSessionStore store)
+    {
+        var customer = await ChatConversationService.ReadCustomerAsync(HttpContext);
+        if (customer is null) return Unauthorized(new AppMessageDto("Phiên đã hết hạn."));
+        var session = store.Get(code);
+        if (session is null || session.CartId != customer.Cart) return NotFound(new AppMessageDto("Không tìm thấy phiên thanh toán QR."));
+        if (session.Status == "Pending" && session.ExpiresAtUtc <= DateTime.UtcNow)
+            return Ok(new AppQrPaymentStatusDto("Expired", null, "Đã hết thời gian giữ ghế."));
+        return Ok(new AppQrPaymentStatusDto(session.Status, session.Receipt, session.Error));
+    }
+
     private async Task<AppReceiptDto?> ReceiptAsync(int showtimeId, string receipt)
     {
         var page = Page<CustomerCheckoutModel>();
@@ -368,25 +409,43 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
         var profile = customer.MemberId is int memberId
             ? await FindMemberProfileAsync(memberId, ct)
             : null;
-        var refundable = RefundService.RefundableOnline(db, DateTime.UtcNow);
-        var rows = await (from order in db.CustomerOrders(customer.Cart, customer.MemberId)
-                          join cinema in db.Cinemas on order.CinemaId equals cinema.Id
+        var orderIds = await db.CustomerOrderIdsAsync(customer.Cart, customer.MemberId, ct);
+        if (orderIds.Count == 0)
+            return Ok(new AppTransactionHistoryDto(profile, []));
+
+        var rows = await (from order in db.Orders.AsNoTracking()
+                          join cinema in db.Cinemas.AsNoTracking() on order.CinemaId equals cinema.Id
+                          where orderIds.Contains(order.Id)
                           orderby order.CreatedAtUtc descending, order.Id descending
                           select new
                           {
-                              CanRefund = refundable.Any(o => o.Id == order.Id),
                               order.Id, order.IdempotencyKey, order.OrderCode, order.CreatedAtUtc, order.NetAmount, order.Status, order.Channel, CinemaName = cinema.Name,
-                              BookingCode = db.OnlineBookings.Where(b => b.OrderId == order.Id).Select(b => b.BookingCode).FirstOrDefault(),
-                              ShowtimeId = order.Tickets.OrderBy(t => t.Id).Select(t => t.ShowtimeId).FirstOrDefault(),
                           }).ToListAsync(ct);
-        var showIds = rows.Select(row => row.ShowtimeId).Where(id => id != 0).Distinct().ToArray();
-        var shows = await db.Showtimes.Where(s => showIds.Contains(s.Id)).Select(s => new { s.Id, s.Movie.Title, s.StartAt })
-            .ToDictionaryAsync(s => s.Id, ct);
+
+        var refundableIds = (await RefundService.RefundableOnline(db, DateTime.UtcNow)
+            .Where(o => orderIds.Contains(o.Id))
+            .Select(o => o.Id).ToListAsync(ct)).ToHashSet();
+        var bookingCodes = await db.OnlineBookings.AsNoTracking()
+            .Where(b => orderIds.Contains(b.OrderId))
+            .ToDictionaryAsync(b => b.OrderId, b => b.BookingCode, ct);
+        var firstShowtimes = await db.Tickets.AsNoTracking()
+            .Where(t => orderIds.Contains(t.OrderId))
+            .GroupBy(t => t.OrderId)
+            .Select(g => new { OrderId = g.Key, ShowtimeId = g.OrderBy(t => t.Id).Select(t => t.ShowtimeId).First() })
+            .ToDictionaryAsync(x => x.OrderId, x => x.ShowtimeId, ct);
+
+        var showIds = firstShowtimes.Values.Distinct().ToArray();
+        var shows = showIds.Length == 0
+            ? []
+            : await db.Showtimes.AsNoTracking().Where(s => showIds.Contains(s.Id))
+                .Select(s => new { s.Id, s.Movie.Title, s.StartAt })
+                .ToDictionaryAsync(s => s.Id, ct);
         var history = rows.Select(row =>
         {
-            var show = shows.GetValueOrDefault(row.ShowtimeId);
-            return new AppTransactionDto(row.Id, row.OrderCode, row.BookingCode, Local(row.CreatedAtUtc), row.NetAmount,
-                row.Status, row.CinemaName, row.Channel, show?.Title, show is null ? null : Local(show.StartAt), RecoveryId(row.IdempotencyKey), row.CanRefund);
+            var show = firstShowtimes.TryGetValue(row.Id, out var showId) ? shows.GetValueOrDefault(showId) : null;
+            return new AppTransactionDto(row.Id, row.OrderCode, bookingCodes.GetValueOrDefault(row.Id), Local(row.CreatedAtUtc), row.NetAmount,
+                row.Status, row.CinemaName, row.Channel, show?.Title, show is null ? null : Local(show.StartAt), RecoveryId(row.IdempotencyKey),
+                refundableIds.Contains(row.Id));
         }).ToList();
         return Ok(new AppTransactionHistoryDto(profile, history));
     }
@@ -403,6 +462,11 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
         }
         catch (KeyNotFoundException) { return NotFound(new AppMessageDto("Không tìm thấy đơn của bạn.")); }
         catch (CheckoutException ex) { return Conflict(new AppMessageDto(ex.Message)); }
+        catch (DbUpdateException) { return Conflict(new AppMessageDto("Đơn hàng vừa thay đổi. Vui lòng tải lại và thử lại.")); }
+        catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 1205)
+        {
+            return Conflict(new AppMessageDto("Hệ thống đang xử lý giao dịch khác. Vui lòng thử lại."));
+        }
     }
 
     [HttpGet("giao-dich/{orderId:int}")]
@@ -411,16 +475,17 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
         var customer = await ChatConversationService.ReadCustomerAsync(HttpContext);
         if (customer is null) return Unauthorized(new AppMessageDto("Phiên đã hết hạn."));
 
-        var order = await db.CustomerOrders(customer.Cart, customer.MemberId).Include(o => o.Items).Include(o => o.Payments)
+        var ownedIds = await db.CustomerOrderIdsAsync(customer.Cart, customer.MemberId, ct);
+        if (!ownedIds.Contains(orderId)) return NotFound();
+
+        var order = await db.Orders.AsNoTracking().Include(o => o.Items).Include(o => o.Payments)
             .Include(o => o.Tickets).ThenInclude(t => t.Seats).AsSplitQuery().SingleOrDefaultAsync(o => o.Id == orderId, ct);
         if (order is null) return NotFound();
 
-        // Authorize again when fetching a potentially rotated pickup code.
-        var ownedOrders = db.CustomerOrders(customer.Cart, customer.MemberId);
-        var bookingCode = await db.OnlineBookings.Where(b => b.OrderId == orderId &&
-                ownedOrders.Any(owned => owned.Id == b.OrderId))
+        var bookingCode = await db.OnlineBookings.AsNoTracking().Where(b => b.OrderId == orderId)
             .Select(b => b.BookingCode).SingleOrDefaultAsync(ct);
-        if (order.Channel != "POS" && bookingCode == null) return NotFound();
+        if (order.Channel != "POS" && bookingCode == null && (customer.MemberId is null || order.MemberId != customer.MemberId))
+            return NotFound();
         var receipt = await checkout.ToResultAsync(order);
         if (order.MemberId != customer.MemberId)
             receipt = receipt with { MemberName = null, MemberPoints = 0, PointsEarned = 0, BenefitName = null, Payments = [] };

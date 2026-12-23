@@ -38,6 +38,9 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
     public bool IsRefunded { get; private set; }
     public string? BookingCode { get; private set; }
     public string? BookingQr { get; private set; }
+    public string? PaymentQr { get; private set; }
+    public string? PaymentQrUrl { get; private set; }
+    public string? PaymentQrCode { get; private set; }
     public CheckoutResultDto? Receipt { get; private set; }
     public string? ErrorMessage { get; private set; }
     /// <summary>Lưu ý khi đơn có vé ưu đãi (U22, trẻ em): xuất trình giấy tờ khi nhận vé.</summary>
@@ -228,10 +231,23 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
             }
         }
         QuoteKey = reference.Key;
+        var quoteExpires = draft is not null && draft.ExpiresAtUtc < expires ? draft.ExpiresAtUtc : expires;
         QuoteToken = quoteProtector.Protect(JsonSerializer.Serialize(new Quote(reference, memberId,
-            draft is not null && draft.ExpiresAtUtc < expires ? draft.ExpiresAtUtc : expires,
+            quoteExpires,
             Tickets.Select(t => t.Line).ToList(),
             SelectedCombos.Select(c => new CheckoutProductLine(c.Product.Id, c.Quantity)).ToList(), Total, draft is not null, BenefitCode, Method, GiftAmount)));
+        if (Method == PaymentMethods.QR && HttpContext?.RequestServices.GetService<QrPaymentSessionStore>() is { } qrStore)
+        {
+            var cfg = HttpContext.RequestServices.GetRequiredService<IConfiguration>();
+            var seatsSummary = string.Join(", ", Tickets.Select(t => t.Seats));
+            var qrSession = qrStore.Create(showtimeId, cinema, cartId.Value, memberId, QuoteToken,
+                Map.MovieTitle, Map.RoomName, Map.StartAtLocal, seatsSummary, Math.Max(0, Total - GiftAmount), quoteExpires);
+            PaymentQrCode = qrSession.Code;
+            PaymentQrUrl = QrPaymentSessionStore.BuildPayUrl(Request, cfg, qrSession.Code);
+            using var qrData = QRCodeGenerator.GenerateQrCode(PaymentQrUrl, QRCodeGenerator.ECCLevel.M);
+            using var qrPng = new PngByteQRCode(qrData);
+            PaymentQr = "data:image/png;base64," + Convert.ToBase64String(qrPng.GetGraphic(6));
+        }
         return Page();
     }
 
@@ -265,7 +281,54 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
 
     public sealed record TicketLine(string Seats, string Name, decimal Price, CheckoutTicketLine Line, string Code = "");
     public sealed record ComboLine(ProductDto Product, int Quantity);
+    internal sealed record QuoteInfo(int CinemaId, decimal Total, decimal GiftAmount, DateTime ExpiresAtUtc, int[] SeatIds);
     private sealed record ReceiptReference(Guid Key, Guid CartId, int CinemaId, int ShowtimeId);
     private sealed record Quote(ReceiptReference Reference, int? MemberId, DateTime ExpiresAtUtc,
         List<CheckoutTicketLine> Tickets, List<CheckoutProductLine> Products, decimal Total, bool FromChat = false, string? BenefitCode = null, string? Method = null, decimal GiftAmount = 0);
+
+    internal QuoteInfo? InspectQuote(int showtimeId, string quoteToken, Guid cartId, int? memberId)
+    {
+        var quote = ReadToken<Quote>(quoteProtector, quoteToken);
+        if (quote is null || quote.Reference.CartId != cartId || quote.Reference.ShowtimeId != showtimeId || quote.MemberId != memberId)
+            return null;
+        return new(quote.Reference.CinemaId, quote.Total, quote.GiftAmount, quote.ExpiresAtUtc,
+            quote.Tickets.SelectMany(t => t.SeatIds).Distinct().ToArray());
+    }
+
+    internal async Task<(bool Ok, AppReceiptDto? Receipt, string? Error)> ConfirmQuoteDirectAsync(int showtimeId, string quoteToken, Guid cartId, int? memberId)
+    {
+        var quote = ReadToken<Quote>(quoteProtector, quoteToken);
+        if (quote is null || quote.Reference.CartId != cartId || quote.Reference.ShowtimeId != showtimeId || quote.MemberId != memberId)
+            return (false, null, "Báo giá không hợp lệ hoặc không thuộc phiên này.");
+
+        var reference = quote.Reference;
+        var bookingCode = await FindBookingCodeAsync(reference);
+        if (bookingCode is null)
+        {
+            if (quote.ExpiresAtUtc <= DateTime.UtcNow)
+                return (false, null, "Ghế đã hết thời gian giữ. Vui lòng quay lại chọn ghế.");
+
+            var payments = new List<PaymentInput>();
+            if (quote.GiftAmount > 0)
+                payments.Add(new(PaymentMethods.GiftCard, quote.GiftAmount, null, quote.BenefitCode));
+            if (quote.Total > quote.GiftAmount)
+                payments.Add(new(quote.Method ?? PaymentMethods.QR, quote.Total - quote.GiftAmount, null, "DEMO-" + reference.Key.ToString("N")));
+            var request = new CheckoutRequest(reference.Key, reference.CartId, quote.Tickets, quote.Products,
+                payments, memberId, quote.GiftAmount > 0 ? null : quote.BenefitCode);
+            try
+            {
+                await checkout.CheckoutOnlineAsync(reference.CinemaId, request, quote.FromChat);
+            }
+            catch (CheckoutException ex)
+            {
+                bookingCode = await FindBookingCodeAsync(reference);
+                if (bookingCode is null) return (false, null, ex.Message);
+            }
+            bookingCode ??= await FindBookingCodeAsync(reference);
+        }
+        if (bookingCode is null) return (false, null, "Không tìm thấy mã đặt chỗ sau khi xác nhận.");
+        var receipt = await checkout.FindByKeyAsync(reference.CinemaId, reference.Key);
+        if (receipt is null) return (false, null, "Không đọc được biên nhận đơn hàng.");
+        return (true, new AppReceiptDto(showtimeId, bookingCode, false, receipt), null);
+    }
 }

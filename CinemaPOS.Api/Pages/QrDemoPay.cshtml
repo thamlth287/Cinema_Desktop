@@ -1,0 +1,84 @@
+@page "/khach/qr-thanh-toan/{code}"
+@model CinemaPOS.Api.Pages.QrDemoPayModel
+@using CinemaPOS.Api.Data
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Thanh toán QR mô phỏng · CinemaHub</title>
+    <style>
+        body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; background: #f1f5f9; color: #0f172a; display: flex; min-height: 100vh; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; }
+        .card { width: 100%; max-width: 440px; background: #fff; border-radius: 18px; box-shadow: 0 12px 32px rgba(15, 41, 82, .12); overflow: hidden; border: 1px solid #e2e8f0; }
+        .head { background: linear-gradient(135deg, #0f2952, #1d4ed8); color: #fff; padding: 22px 24px; }
+        .head small { display: inline-block; background: rgba(255,255,255,.16); padding: 3px 10px; border-radius: 999px; font-size: 12px; margin-bottom: 8px; }
+        .head h1 { margin: 0; font-size: 22px; }
+        .body { padding: 22px 24px 26px; }
+        .row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-size: 15px; }
+        .row span { color: #64748b; }
+        .row strong { text-align: right; }
+        .amount { margin: 16px 0; padding: 14px 16px; background: #eff6ff; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; }
+        .amount strong { font-size: 24px; color: #1d4ed8; }
+        .btn { width: 100%; border: 0; border-radius: 12px; padding: 15px 18px; font-size: 16px; font-weight: 700; cursor: pointer; background: #16a34a; color: #fff; }
+        .btn:hover { background: #15803d; }
+        .note { font-size: 13px; color: #64748b; margin-top: 12px; text-align: center; line-height: 1.5; }
+        .ok { background: #f0fdf4; border: 1px solid #86efac; color: #166534; border-radius: 12px; padding: 16px; text-align: center; }
+        .ok .code { font-family: Consolas, monospace; font-size: 24px; font-weight: 800; color: #0f2952; margin: 8px 0; }
+        .err { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 12px; padding: 14px; margin-bottom: 14px; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <main class="card">
+        <div class="head">
+            <small>Demo Payment · Không trừ tiền thật</small>
+            <h1>CinemaHub · Thanh toán QR</h1>
+        </div>
+        <div class="body">
+            @if (Model.Session is not { } s)
+            {
+                <div class="err">Mã QR thanh toán không tồn tại hoặc đã hết hạn. Vui lòng tạo lại mã QR trên màn hình thanh toán.</div>
+            }
+            else if (s.Status == "Completed")
+            {
+                <div class="ok">
+                    <strong>Thanh toán mô phỏng thành công!</strong>
+                    <div class="code">@s.BookingCode</div>
+                    <div>Đang tự động quay lại ứng dụng CinemaHub để hiển thị biên nhận và mã QR nhận vé…</div>
+                </div>
+                <script>
+                    setTimeout(function () {
+                        try { window.close(); } catch (_) { }
+                    }, 1200);
+                </script>
+            }
+            else
+            {
+                @if (Model.ErrorMessage is not null)
+                {
+                    <div class="err" role="alert">@Model.ErrorMessage</div>
+                }
+                <div class="row"><span>Phim</span><strong>@s.MovieTitle</strong></div>
+                <div class="row"><span>Suất chiếu</span><strong>@s.StartAtLocal.ToString("HH:mm dd/MM/yyyy") · @s.RoomName</strong></div>
+                <div class="row"><span>Ghế</span><strong>@s.SeatsSummary</strong></div>
+                <div class="row"><span>Hạn giữ ghế</span><strong>@((s.ExpiresAtUtc + SeedData.VnOffset).ToString("HH:mm:ss"))</strong></div>
+                <div class="amount">
+                    <span>Tổng thanh toán</span>
+                    <strong>@s.Amount.ToString("N0") ₫</strong>
+                </div>
+                @if (Model.IsExpired)
+                {
+                    <div class="err">Đã hết thời gian giữ ghế. Vui lòng quay lại ứng dụng để chọn lại ghế.</div>
+                }
+                else
+                {
+                    <form method="post" asp-page-handler="Confirm" asp-route-code="@s.Code">
+                        <button type="submit" class="btn">Xác nhận thanh toán mô phỏng thành công</button>
+                    </form>
+                    <p class="note">Đây là giao diện mô phỏng cổng thanh toán QR của đồ án. Bấm nút trên để hoàn tất phát hành vé.</p>
+                }
+            }
+        </div>
+    </main>
+</body>
+</html>

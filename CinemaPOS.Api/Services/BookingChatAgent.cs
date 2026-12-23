@@ -32,6 +32,7 @@ public sealed class BookingChatAgent(BookingChatPlanner planner, BookingChatServ
         "recommend_concessions" => "Đang chọn combo phù hợp…",
         "create_online_booking_draft" => "Đang lập đơn nháp…",
         "search_my_bookings" => "Đang tra đơn của bạn…",
+        "get_cinema_policies" => "Đang tra chính sách và hướng dẫn…",
         "get_promotions" => "Đang xem khuyến mãi…",
         "get_cinemas" => "Đang tra thông tin rạp…",
         "cancel_hold" => "Đang hủy giữ ghế…",
@@ -103,11 +104,11 @@ public sealed class BookingChatAgent(BookingChatPlanner planner, BookingChatServ
             {
                 log?.LogWarning("Chatbot dừng sau {Steps} bước vì LLM lỗi ({Type}).", steps.Count, ex.GetType().Name);
                 if (steps.Count > 0) break;
-                return await FallbackAsync(cart, question, llmCalls, progress, ct);
+                return await FallbackAsync(cart, question, memberId, llmCalls, progress, ct);
             }
             if (plan is null)
             {
-                if (steps.Count == 0) return await FallbackAsync(cart, question, llmCalls, progress, ct);
+                if (steps.Count == 0) return await FallbackAsync(cart, question, memberId, llmCalls, progress, ct);
                 break;
             }
             // Model có thể gọi song song nhiều công cụ chỉ đọc trong một phản hồi: chạy hết trong cùng bước (đỡ một vòng gọi LLM)
@@ -210,11 +211,11 @@ public sealed class BookingChatAgent(BookingChatPlanner planner, BookingChatServ
     };
 
     /// <summary>LLM không sẵn sàng: tìm kiếm thường trên dữ liệu thật để khách vẫn xem lịch và đặt vé bằng nút bấm.</summary>
-    private async Task<BookingChatMessage> FallbackAsync(Guid cart, string question, int llmCalls,
+    private async Task<BookingChatMessage> FallbackAsync(Guid cart, string question, int? memberId, int llmCalls,
         Func<BookingChatProgress, Task>? progress, CancellationToken ct)
     {
         if (progress is not null) await progress(new("status", "fallback_search", "Đang tìm kiếm nhanh…"));
-        var result = await booking.FallbackSearchAsync(question, cart, ct);
+        var result = await booking.FallbackSearchAsync(question, cart, ct, memberId);
         var state = await booking.BuildStateAsync(cart, [], ct);
         var actions = ChatQuickReplies.Build(state, [result.Tool], result.Blocks);
         if (result.NextPage is { } page)

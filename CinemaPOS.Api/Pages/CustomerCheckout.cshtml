@@ -170,6 +170,35 @@
                     <p>Phương thức · @(Model.Method == "Credit" ? "Thẻ" : "Quét QR")</p>
                     <p class="cart-total">Tổng tiền <strong>@Model.Total.ToString("N0") ₫</strong></p>
                     <p>Demo Payment mô phỏng thanh toán. Khách sẽ nhận mã đặt chỗ sau khi xác nhận.</p>
+                    @if (Model.PaymentQr is not null && Model.PaymentQrUrl is not null)
+                    {
+                        <section class="panel booking" id="qr-demo-pay" data-qr-code="@Model.PaymentQrCode">
+                            <h2>Quét mã QR để thanh toán mô phỏng</h2>
+                            <img src="@Model.PaymentQr" width="210" height="210" alt="Mã QR thanh toán mô phỏng">
+                            <p>Quét mã bằng điện thoại hoặc mở trang xác nhận để bấm nút thanh toán mô phỏng thành công.</p>
+                            <a class="button" href="@Model.PaymentQrUrl" target="_blank" rel="noopener">Mở trang xác nhận QR</a>
+                        </section>
+                        <script>
+                            (function () {
+                                var box = document.getElementById('qr-demo-pay');
+                                if (!box) return;
+                                var code = box.getAttribute('data-qr-code');
+                                var timer = setInterval(async function () {
+                                    try {
+                                        var r = await fetch('/khach/api/app/thanh-toan/qr/' + encodeURIComponent(code), { cache: 'no-store' });
+                                        if (!r.ok) return;
+                                        var s = await r.json();
+                                        if (s.status === 'Completed' && s.receipt && s.receipt.receipt) {
+                                            clearInterval(timer);
+                                            window.location.href = '/khach/gio/@Model.ShowtimeId?handler=Booking&orderId=' + s.receipt.receipt.orderId;
+                                        } else if (s.status === 'Expired' || s.status === 'Failed') {
+                                            clearInterval(timer);
+                                        }
+                                    } catch (_) { }
+                                }, 2000);
+                            })();
+                        </script>
+                    }
                     <form class="actions" method="post" asp-page-handler="Confirm">
                         <input type="hidden" name="quoteToken" value="@Model.QuoteToken">
                         <button class="button primary" type="submit">Xác nhận Demo Payment</button>

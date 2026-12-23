@@ -165,5 +165,19 @@ public class ReviewTests
         await service.DecideAsync(first, false, false, default);
         Assert.False(await db.MovieReviewSummaries.AnyAsync(s => s.MovieId == movie.Id));
         Assert.Empty(gemini.Results);
+
+        // Quản lý duyệt lại bài bị AI gắn nhầm Toxic phải xóa cờ IsToxic để hiển thị đồng nhất và tính vào tóm tắt.
+        gemini.Results.Enqueue("""{"pros":["Ổn"],"cons":[],"overall":"Đáng xem."}""");
+        Assert.True(await service.DecideAsync(toxic, true, false, default));
+        await db.Entry(toxic).ReloadAsync();
+        Assert.Equal("Approved", toxic.Status);
+        Assert.False(toxic.IsToxic);
+
+        // Tác giả vẫn xem được đánh giá PendingModeration của chính mình, khách khác không thấy.
+        var pending = await db.MovieReviews.SingleAsync(r => r.Status == "PendingModeration");
+        var owner = new ChatCustomer(Guid.NewGuid(), DateTime.UtcNow.AddMinutes(15), pending.MemberId, "Owner");
+        var other = new ChatCustomer(Guid.NewGuid(), DateTime.UtcNow.AddMinutes(15), 9999, "Other");
+        Assert.Equal(pending.Id, (await service.FindMyReviewAsync(movie.Id, owner, default))?.Id);
+        Assert.Null(await service.FindMyReviewAsync(movie.Id, other, default));
     }
 }

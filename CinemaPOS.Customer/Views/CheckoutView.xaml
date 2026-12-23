@@ -164,6 +164,28 @@
                                              IsChecked="{Binding PayByQr, Converter={x:Static local:InvertBool.Instance}}"/>
                             </StackPanel>
                             <TextBlock Text="Đây là thanh toán mô phỏng của đồ án: không trừ tiền thật." Style="{StaticResource WebMutedText}" Margin="0,10,0,0"/>
+
+                            <!-- Mã QR thanh toán mô phỏng (quét trên điện thoại hoặc mở trên trình duyệt để bấm xác nhận) -->
+                            <StackPanel Margin="0,14,0,0" Visibility="{Binding PayByQr, Converter={StaticResource BoolToVis}}">
+                                <Button Style="{StaticResource WebButton}" Content="Tạo mã QR thanh toán để quét"
+                                        HorizontalAlignment="Left" Command="{Binding CreateQrPaymentCommand}" IsEnabled="{Binding CanConfirm}"/>
+                                <Border Background="{DynamicResource SurfaceRaised}" BorderBrush="{DynamicResource WebBorder}" BorderThickness="1"
+                                        CornerRadius="14" Padding="16" Margin="0,12,0,0"
+                                        Visibility="{Binding HasQrPayment, Converter={StaticResource BoolToVis}}">
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Left" Background="White" CornerRadius="12" Padding="8" Margin="0,0,16,0"
+                                                BorderBrush="{DynamicResource WebBorder}" BorderThickness="1">
+                                            <Image Source="{Binding QrPaymentImage}" Width="180" Height="180" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Quét mã QR để xác nhận thanh toán mô phỏng" FontWeight="SemiBold" FontSize="15.5" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding QrPaymentStatusText}" Style="{StaticResource WebMutedText}" TextWrapping="Wrap" Margin="0,6,0,10"/>
+                                            <Button Style="{StaticResource WebPrimary}" Content="Mở trang xác nhận trên trình duyệt"
+                                                    HorizontalAlignment="Left" Command="{Binding OpenQrPaymentPageCommand}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -222,7 +244,10 @@
                             <Button Style="{StaticResource WebPrimary}" Content="Thử lại cùng đơn" Margin="0,8,0,0" Command="{Binding ConfirmCommand}"/>
                         </StackPanel>
                         <Button Visibility="{Binding PendingConfirmation, Converter={StaticResource InverseBoolToVis}}" Style="{StaticResource WebPrimary}" Content="Xác nhận thanh toán" Margin="0,16,0,0" MinHeight="48" FontSize="15.5"
-                                Command="{Binding ConfirmCommand}" IsEnabled="{Binding CanConfirm}"/>
+                                Command="{Binding ConfirmCommand}" IsEnabled="{Binding CanDirectConfirm}"/>
+                        <TextBlock Text="Với Quét mã QR, vui lòng tạo mã QR và bấm xác nhận thanh toán mô phỏng trên trang quét để hoàn tất."
+                                   Foreground="{DynamicResource WebWarn}" FontSize="12.5" TextWrapping="Wrap" Margin="0,8,0,0"
+                                   Visibility="{Binding NeedsQrConfirmationHint, Converter={StaticResource BoolToVis}}"/>
                         <Button Style="{StaticResource WebButton}" Visibility="{Binding PendingConfirmation, Converter={StaticResource InverseBoolToVis}}" ContentTemplate="{StaticResource ReturnIcon}" Content="Đổi ghế / loại vé" Margin="0,8,0,0" Command="{Binding SeatsCommand}"/>
                         <TextBlock Text="Hệ thống kiểm tra lại ghế, giá và tồn kho khi bạn xác nhận." Style="{StaticResource WebMutedText}" FontSize="12.5" Margin="0,14,0,0"/>
                     </StackPanel>

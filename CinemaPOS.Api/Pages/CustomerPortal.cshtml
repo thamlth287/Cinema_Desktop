@@ -367,8 +367,51 @@
                 </section>
             }
             <h3 id="audience-review-list">Chi tiết đánh giá</h3>
+            @if (Model.PublicReviews.Count > 0)
+            {
+                <form method="get" class="date-filter" action="#audience-review-list">
+                    <input type="hidden" name="movieId" value="@movie.Id">
+                    <input type="hidden" name="date" value="@date">
+                    <div>
+                        <label for="review-rating-filter">Lọc theo số sao</label>
+                        <select id="review-rating-filter" name="reviewRating">
+                            <option value="" selected="@(Model.ReviewRatingFilter is null)">Tất cả (@Model.PublicReviews.Count)</option>
+                            @for (int star = 5; star >= 1; star--)
+                            {
+                                var count = Model.PublicReviews.Count(r => r.Rating == star);
+                                <option value="@star" selected="@(Model.ReviewRatingFilter == star)">@star sao (@count)</option>
+                            }
+                        </select>
+                    </div>
+                    <div>
+                        <label for="hide-spoilers">
+                            <input id="hide-spoilers" type="checkbox" name="hideSpoilers" value="true" checked="@Model.HideSpoilerReviews">
+                            Ẩn bài tiết lộ nội dung (spoiler)
+                        </label>
+                    </div>
+                    <button class="button">Lọc đánh giá</button>
+                    @if (Model.ReviewRatingFilter != null || Model.HideSpoilerReviews)
+                    {
+                        <a class="button" href="@Url.Page("/CustomerPortal", new { movieId = movie.Id, date })#audience-review-list">Xóa lọc</a>
+                    }
+                </form>
+            }
+            @if (Model.MyReview is { } mine)
+            {
+                var myStatus = mine.Status switch
+                {
+                    "PendingModeration" => "Đang chờ AI/quản lý kiểm duyệt (chỉ mình bạn thấy lúc này)",
+                    "Hidden" => "Đã bị ẩn bởi hệ thống kiểm duyệt",
+                    _ => "Đã đăng công khai",
+                };
+                <article class="panel" aria-label="Đánh giá của bạn">
+                    <strong>Đánh giá của bạn · @mine.Rating / 5 sao · @myStatus</strong>
+                    <p>@mine.Content</p>
+                </article>
+            }
             @if (Model.PublicReviews.Count == 0) { <p>Chưa có đánh giá công khai.</p> }
-            @foreach (var review in Model.PublicReviews)
+            else if (Model.FilteredReviews.Count == 0) { <p>Không có đánh giá nào khớp bộ lọc hiện tại.</p> }
+            @foreach (var review in Model.FilteredReviews)
             {
                 <article id="review-@review.Id"><strong>@review.Rating / 5 sao</strong>
                     @if (review.IsSpoiler && review.Id != Model.RevealedReviewId)
@@ -376,12 +419,12 @@
                         @* AI-06 Blur-to-Reveal: nội dung spoiler KHÔNG có trong HTML cho tới khi khách chủ động bấm xem *@
                         <div class="spoiler">
                             <p class="spoiler-blur" aria-hidden="true">Nội dung đánh giá đã được ẩn để tránh tiết lộ tình tiết phim cho người chưa xem.</p>
-                            <a class="button" rel="nofollow" href="@Url.Page("/CustomerPortal", new { movieId = movie.Id, date, reveal = review.Id })#review-@review.Id">Xem đánh giá có tiết lộ nội dung</a>
+                            <a class="button" rel="nofollow" href="@Url.Page("/CustomerPortal", new { movieId = movie.Id, date, reveal = review.Id, reviewRating = Model.ReviewRatingFilter, hideSpoilers = Model.HideSpoilerReviews ? true : (bool?)null })#review-@review.Id">Xem đánh giá có tiết lộ nội dung</a>
                         </div>
                     }
                     else if (review.IsSpoiler)
                     {
-                        <p class="spoiler-note">Đánh giá này có tiết lộ nội dung phim. <a href="@Url.Page("/CustomerPortal", new { movieId = movie.Id, date })#review-@review.Id">Ẩn lại</a></p>
+                        <p class="spoiler-note">Đánh giá này có tiết lộ nội dung phim. <a href="@Url.Page("/CustomerPortal", new { movieId = movie.Id, date, reviewRating = Model.ReviewRatingFilter, hideSpoilers = Model.HideSpoilerReviews ? true : (bool?)null })#review-@review.Id">Ẩn lại</a></p>
                         <p>@review.Content</p>
                     }
                     else { <p>@review.Content</p> }

@@ -197,7 +197,12 @@ public sealed partial class ReviewItem(AppReviewDto review) : ObservableObject
     [RelayCommand] private void Reveal() => IsRevealed = true;
 }
 
-/// <summary>Chi tiết phim: thông tin, AI tóm tắt đánh giá, đánh giá khán giả (che spoiler), suất chiếu theo ngày, trailer, viết đánh giá.</summary>
+public sealed record StarFilterOption(int Stars, string Label)
+{
+    public override string ToString() => Label;
+}
+
+/// <summary>Chi tiết phim: thông tin, AI tóm tắt đánh giá, đánh giá khán giả (che spoiler, lọc sao/spoiler), suất chiếu theo ngày, trailer, viết đánh giá.</summary>
 public sealed partial class MovieViewModel(MainViewModel main, int movieId, DateOnly? date, bool focusSchedule = false) : PageViewModel(main)
 {
     /// <summary>Mở từ nút "Đặt vé": màn hình cuộn tới phần Lịch chiếu sau khi tải xong.</summary>
@@ -213,23 +218,78 @@ public sealed partial class MovieViewModel(MainViewModel main, int movieId, Date
     /// <summary>Đánh giá chia trang, mỗi trang 10 đánh giá; thanh phân trang « ‹ 1 2 3 › » bên dưới.</summary>
     public ObservableCollection<ReviewItem> Reviews { get; } = [];
     public ObservableCollection<PageButton> ReviewPages { get; } = [];
+    public ObservableCollection<StarFilterOption> StarFilterOptions { get; } = [];
     public const int ReviewPageSize = 10;
     private List<ReviewItem> allReviews = [];
+    private List<ReviewItem> filteredReviews = [];
+    [ObservableProperty] private StarFilterOption? selectedStarFilter;
+    [ObservableProperty] private bool hideSpoilers;
     [ObservableProperty] private int reviewPage = 1;
-    public int TotalReviews => allReviews.Count;
-    public int ReviewPageCount => Math.Max(1, (allReviews.Count + ReviewPageSize - 1) / ReviewPageSize);
+    public int AllReviewCount => allReviews.Count;
+    public int TotalReviews => filteredReviews.Count;
+    public int ReviewPageCount => Math.Max(1, (filteredReviews.Count + ReviewPageSize - 1) / ReviewPageSize);
     public bool HasReviewPages => ReviewPageCount > 1;
     public bool CanPrevReviews => ReviewPage > 1;
     public bool CanNextReviews => ReviewPage < ReviewPageCount;
+    public bool HasActiveReviewFilter => (SelectedStarFilter?.Stars ?? 0) > 0 || HideSpoilers;
+    public string EmptyReviewMessage => allReviews.Count == 0
+        ? "Chưa có đánh giá công khai."
+        : "Không có đánh giá nào khớp bộ lọc hiện tại.";
     /// <summary>"1 - 10 / 39 đánh giá"</summary>
-    public string ReviewRange => allReviews.Count == 0 ? ""
-        : $"{(ReviewPage - 1) * ReviewPageSize + 1} - {Math.Min(ReviewPage * ReviewPageSize, allReviews.Count)} / {allReviews.Count} đánh giá";
+    public string ReviewRange => filteredReviews.Count == 0 ? ""
+        : $"{(ReviewPage - 1) * ReviewPageSize + 1} - {Math.Min(ReviewPage * ReviewPageSize, filteredReviews.Count)} / {filteredReviews.Count} đánh giá";
+
+    public AppMyReviewDto? MyReview => Detail?.MyReview;
+    public string MyReviewStars => MyReview is { } r ? new string('★', r.Rating) + new string('☆', 5 - r.Rating) : "";
+    public bool IsMyReviewPending => MyReview?.Status == "PendingModeration";
+    public string MyReviewStatusLabel => MyReview?.Status switch
+    {
+        "PendingModeration" => "Đang chờ AI/quản lý kiểm duyệt (chỉ mình bạn thấy lúc này)",
+        "Hidden" => "Đã bị ẩn bởi hệ thống kiểm duyệt",
+        "Approved" => "Đã đăng công khai",
+        _ => "",
+    };
+
+    partial void OnSelectedStarFilterChanged(StarFilterOption? value) => ApplyReviewFilter();
+    partial void OnHideSpoilersChanged(bool value) => ApplyReviewFilter();
+
+    private void RebuildStarFilterOptions()
+    {
+        int currentStars = SelectedStarFilter?.Stars ?? 0;
+        StarFilterOptions.Clear();
+        StarFilterOptions.Add(new(0, $"Tất cả ({allReviews.Count})"));
+        for (int star = 5; star >= 1; star--)
+        {
+            int count = allReviews.Count(r => r.Review.Rating == star);
+            StarFilterOptions.Add(new(star, $"{star} sao ({count})"));
+        }
+        SelectedStarFilter = StarFilterOptions.FirstOrDefault(o => o.Stars == currentStars) ?? StarFilterOptions[0];
+    }
+
+    private void ApplyReviewFilter()
+    {
+        int stars = SelectedStarFilter?.Stars ?? 0;
+        filteredReviews = allReviews
+            .Where(r => (stars == 0 || r.Review.Rating == stars) && (!HideSpoilers || !r.Review.IsSpoiler))
+            .ToList();
+        ShowReviewPage(1);
+        OnPropertyChanged(nameof(HasActiveReviewFilter));
+        OnPropertyChanged(nameof(EmptyReviewMessage));
+        OnPropertyChanged(nameof(AllReviewCount));
+    }
+
+    [RelayCommand]
+    private void ClearReviewFilters()
+    {
+        HideSpoilers = false;
+        if (StarFilterOptions.Count > 0) SelectedStarFilter = StarFilterOptions[0];
+    }
 
     private void ShowReviewPage(int page)
     {
         ReviewPage = Math.Clamp(page, 1, ReviewPageCount);
         Reviews.Clear();
-        foreach (var r in allReviews.Skip((ReviewPage - 1) * ReviewPageSize).Take(ReviewPageSize)) Reviews.Add(r);
+        foreach (var r in filteredReviews.Skip((ReviewPage - 1) * ReviewPageSize).Take(ReviewPageSize)) Reviews.Add(r);
         // Hiện tối đa 5 số trang quanh trang đang xem
         int from = Math.Max(1, Math.Min(ReviewPage - 2, ReviewPageCount - 4));
         int to = Math.Min(ReviewPageCount, from + 4);
@@ -250,7 +310,8 @@ public sealed partial class MovieViewModel(MainViewModel main, int movieId, Date
     [RelayCommand] private void GoToReviews(PageButton page) => ShowReviewPage(page.Number);
     public IReadOnlyList<int> RatingChoices { get; } = [5, 4, 3, 2, 1];
 
-    [ObservableProperty] private AppMovieDetailDto? detail;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(MyReview), nameof(MyReviewStars), nameof(IsMyReviewPending), nameof(MyReviewStatusLabel))]
+    private AppMovieDetailDto? detail;
     [ObservableProperty] private bool noScreenings;
     [ObservableProperty] private int newRating = 5;
     [ObservableProperty] private string newContent = "";
@@ -261,9 +322,13 @@ public sealed partial class MovieViewModel(MainViewModel main, int movieId, Date
         Detail = await Api.MovieAsync(movieId, day);
         Show(Detail.Date);
         allReviews = Detail.Reviews.Select(r => new ReviewItem(r)).ToList();
-        ShowReviewPage(1);
+        RebuildStarFilterOptions();
+        ApplyReviewFilter();
         FillScreenings(Detail.Screenings);
     }
+
+    [RelayCommand]
+    private Task RefreshReviewsAsync() => Main.RunAsync(LoadAsync);
 
     private void FillScreenings(IEnumerable<AppScreeningDto> list)
     {
@@ -307,7 +372,19 @@ public sealed partial class MovieViewModel(MainViewModel main, int movieId, Date
         Main.ShowInfo(result.Value?.Message ?? "Đã nhận đánh giá của bạn.");
         NewContent = "";
         await LoadAsync();
+        if (IsMyReviewPending) _ = PollModerationAsync(Main.SessionToken);
     });
+
+    private async Task PollModerationAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(3), ct);
+            if (ct.IsCancellationRequested || Main.Current != this || !IsMyReviewPending) return;
+            await LoadAsync();
+        }
+        catch (Exception) { }
+    }
 }
 
 /// <summary>Lịch chiếu theo ngày của tất cả phim.</summary>

@@ -74,6 +74,17 @@ public static partial class ChatQuickReplies
             actions.Add(ChatAction.Ask("Gợi ý phim khác", "Gợi ý phim khác ngoài " + string.Join(", ", movies.Cards.Take(3).Select(c => c.Title))));
             return actions;
         }
+        if (tools.Contains("get_cinema_policies") || tools.Contains("search_my_bookings"))
+        {
+            actions.Add(ChatAction.Link("Mở Vé của tôi", "/khach/xem/ve"));
+            if (!tools.Contains("search_my_bookings"))
+                actions.Add(ChatAction.Ask("Kiểm tra vé của tôi", "Kiểm tra vé của tôi có hoàn được không?"));
+            if (!tools.Contains("get_cinema_policies"))
+                actions.Add(ChatAction.Ask("Chính sách hoàn vé", "Chính sách hoàn vé như thế nào?"));
+            actions.Add(ChatAction.Ask("Chính sách chuyển vé", "Chính sách chuyển vé như thế nào?"));
+            actions.Add(ChatAction.Ask("Hạng thành viên & điểm", "Chính sách thành viên và đổi điểm?"));
+            return actions;
+        }
         actions.AddRange(Starters.Take(4).Select(q => ChatAction.Ask(q.Label, q.Question)));
         return actions;
     }

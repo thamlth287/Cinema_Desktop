@@ -141,13 +141,13 @@
                             <TextBlock Text="{Binding Detail.SummaryOverall}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                             <TextBlock Text="{Binding Detail.SummaryNote}" TextWrapping="Wrap" Margin="0,4,0,0" FontSize="13"/>
                             <UniformGrid Rows="1">
-                                <StackPanel Margin="0,8,12,0" Visibility="{Binding Detail.SummaryPros, Converter={StaticResource NullToVis}}">
+                                <StackPanel Margin="0,8,12,0" Visibility="{Binding Detail.SummaryPros.Count, Converter={StaticResource CountToVis}}">
                                     <TextBlock Text="Điểm khen" FontWeight="SemiBold" Foreground="{DynamicResource WebOk}"/>
                                     <ItemsControl ItemsSource="{Binding Detail.SummaryPros}">
                                         <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat='• {0}'}" TextWrapping="Wrap" Margin="0,2,0,0"/></DataTemplate></ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                 </StackPanel>
-                                <StackPanel Margin="0,8,0,0" Visibility="{Binding Detail.SummaryCons, Converter={StaticResource NullToVis}}">
+                                <StackPanel Margin="0,8,0,0" Visibility="{Binding Detail.SummaryCons.Count, Converter={StaticResource CountToVis}}">
                                     <TextBlock Text="Điểm chê" FontWeight="SemiBold" Foreground="{DynamicResource Danger}"/>
                                     <ItemsControl ItemsSource="{Binding Detail.SummaryCons}">
                                         <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat='• {0}'}" TextWrapping="Wrap" Margin="0,2,0,0"/></DataTemplate></ItemsControl.ItemTemplate>
@@ -157,8 +157,39 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- Đánh giá của chính khách (hiện ngay cả khi đang chờ AI/quản lý duyệt) -->
+                    <Border Background="{DynamicResource SurfaceRaised}" BorderBrush="{DynamicResource WebBorder}" BorderThickness="1"
+                            CornerRadius="12" Padding="14,12" Margin="0,0,0,14"
+                            Visibility="{Binding MyReview, Converter={StaticResource NullToVis}}">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource WebButton}" Content="Kiểm tra lại"
+                                        Command="{Binding RefreshReviewsCommand}"
+                                        Visibility="{Binding IsMyReviewPending, Converter={StaticResource BoolToVis}}"/>
+                                <StackPanel>
+                                    <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource WebHeading}">
+                                        Đánh giá của bạn · <Run Text="{Binding MyReview.Rating, Mode=OneWay}"/> / 5 sao  <Run Text="{Binding MyReviewStars, Mode=OneWay}" Foreground="{StaticResource Amber}"/>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding MyReviewStatusLabel}" Style="{StaticResource WebMutedText}" FontSize="13" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBlock Text="{Binding MyReview.Content}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                        </StackPanel>
+                    </Border>
+
                     <TextBlock Text="Chi tiết đánh giá" Style="{StaticResource WebH3}"/>
-                    <TextBlock Text="Chưa có đánh giá công khai." Style="{StaticResource WebMutedText}" Margin="0,6,0,0">
+                    <!-- Thanh lọc đánh giá theo số sao và spoiler -->
+                    <WrapPanel Margin="0,10,0,4" Visibility="{Binding AllReviewCount, Converter={StaticResource CountToVis}}">
+                        <ComboBox Style="{StaticResource WebSelect}" ItemsSource="{Binding StarFilterOptions}"
+                                  SelectedItem="{Binding SelectedStarFilter, Mode=TwoWay}"
+                                  Width="168" Height="40" FontSize="14.5" Margin="0,0,12,8"/>
+                        <CheckBox Content="Ẩn bài tiết lộ nội dung (spoiler)" IsChecked="{Binding HideSpoilers, Mode=TwoWay}"
+                                  Foreground="{DynamicResource WebText}" FontSize="14.5" VerticalAlignment="Center" Margin="0,0,12,8"/>
+                        <Button Style="{StaticResource WebButton}" Content="Xóa lọc" Height="38" Margin="0,0,0,8"
+                                Command="{Binding ClearReviewFiltersCommand}"
+                                Visibility="{Binding HasActiveReviewFilter, Converter={StaticResource BoolToVis}}"/>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding EmptyReviewMessage}" Style="{StaticResource WebMutedText}" Margin="0,6,0,0">
                         <TextBlock.Visibility>
                             <Binding Path="Reviews.Count" Converter="{StaticResource CountToVis}" ConverterParameter="invert"/>
                         </TextBlock.Visibility>

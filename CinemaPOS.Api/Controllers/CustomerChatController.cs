@@ -82,11 +82,26 @@ public sealed class CustomerChatController(ChatConversationService chats, IAntif
             await Response.WriteAsync(JsonSerializer.Serialize(line, Ndjson) + "\n", ct);
             await Response.Body.FlushAsync(ct);
         }
-        await Send(new { type = "status", text = "Trợ lý đang đọc yêu cầu…" });
-        var clientKey = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "local";
-        var result = await chats.RunTurnAsync(customer, question, clientKey, p => Send(new { type = p.Kind, text = p.Text, blocks = p.Blocks }), ct);
-        if (result.Reply is { } reply) await Send(new { type = "message", message = View(reply) });
-        else await Send(new { type = "error", text = result.Notice });
+        try
+        {
+            await Send(new { type = "status", text = "Trợ lý đang đọc yêu cầu…" });
+            var clientKey = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "local";
+            var result = await chats.RunTurnAsync(customer, question, clientKey, p => Send(new { type = p.Kind, text = p.Text, blocks = p.Blocks }), ct);
+            if (result.Reply is { } reply) await Send(new { type = "message", message = View(reply) });
+            else await Send(new { type = "error", text = result.Notice });
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Khách dừng hoặc đóng màn hình chat giữa chừng: kết thúc êm, không ghi lỗi 500.
+        }
+        catch (Exception)
+        {
+            if (!ct.IsCancellationRequested)
+            {
+                try { await Send(new { type = "error", text = "Trợ lý gặp sự cố tạm thời. Bạn vui lòng thử lại sau." }); }
+                catch (OperationCanceledException) { }
+            }
+        }
         return new EmptyResult();
     }
 

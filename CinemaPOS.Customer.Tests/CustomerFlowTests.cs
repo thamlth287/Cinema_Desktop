@@ -649,4 +649,62 @@ public class CustomerFlowTests
         Assert.False(page.ContinueCommand.CanExecute(null));
         page.Leave();
     }
+
+    [Fact]
+    public async Task MovieViewModelFiltersReviewsByStarAndSpoilerAndShowsPendingOwnReview()
+    {
+        var main = Main();
+        var movie = new AppMovieDto(1, "Biệt Đội Ngân Hà", "Viễn tưởng", "T13", 120, "3D", "Mô tả", null, false, null, 4.0, 3);
+        var reviews = new List<AppReviewDto>
+        {
+            new(1, 5, "Rất hay", false, DateTime.Now),
+            new(2, 5, "Cảnh cuối bất ngờ", true, DateTime.Now),
+            new(3, 3, "Bình thường", false, DateTime.Now),
+        };
+        var mine = new AppMyReviewDto(4, 4, "Vừa xem xong", "PendingModeration", false, DateTime.Now);
+        responses.Add(new AppMovieDetailDto(movie, "Tóm tắt", ["Hay"], [], reviews, false, DateOnly.FromDateTime(DateTime.Today), [], null, mine));
+
+        var vm = new MovieViewModel(main, 1, DateOnly.FromDateTime(DateTime.Today));
+        await vm.LoadAsync();
+
+        Assert.Equal(3, vm.TotalReviews);
+        Assert.Equal(mine, vm.MyReview);
+        Assert.True(vm.IsMyReviewPending);
+        Assert.Contains("Đang chờ", vm.MyReviewStatusLabel);
+
+        vm.SelectedStarFilter = vm.StarFilterOptions.Single(o => o.Stars == 5);
+        Assert.Equal(2, vm.TotalReviews);
+
+        vm.HideSpoilers = true;
+        Assert.Single(vm.Reviews);
+        Assert.Equal(1, vm.Reviews[0].Review.Id);
+
+        vm.ClearReviewFiltersCommand.Execute(null);
+        Assert.Equal(3, vm.TotalReviews);
+        Assert.False(vm.HasActiveReviewFilter);
+    }
+
+    [Fact]
+    public async Task CheckoutBlocksDirectConfirmForQrUntilSimulatedQrPaymentCompletes()
+    {
+        var main = Main();
+        var page = new CheckoutViewModel(main, 1, null);
+        var quote = new AppQuoteDto(1, [new("A1", "Adult", 75000)], [], [], 0, 75000, "tok-qr", null,
+            PaymentMethods.QR, null, DateTime.UtcNow.AddMinutes(5));
+        responses.Add(quote);
+        await page.LoadAsync();
+
+        Assert.True(page.PayByQr);
+        Assert.True(page.CanConfirm);
+        Assert.False(page.CanDirectConfirm);
+        Assert.True(page.NeedsQrConfirmationHint);
+
+        // Chuyển sang Thẻ tín dụng thì cho phép xác nhận trực tiếp
+        responses.Add(quote with { Method = PaymentMethods.Credit });
+        page.PayByQr = false;
+        await Task.Delay(50);
+        Assert.True(page.CanDirectConfirm);
+        Assert.False(page.NeedsQrConfirmationHint);
+        page.Leave();
+    }
 }

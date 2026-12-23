@@ -205,6 +205,12 @@ public sealed class CustomerApi
     public Task<ApiResult<AppReceiptDto>> ConfirmAsync(int showtimeId, string quoteToken) =>
         PostAsync<AppReceiptDto>("khach/api/app/thanh-toan/xac-nhan", new AppConfirmRequest(showtimeId, quoteToken));
 
+    public Task<ApiResult<AppQrPaymentDto>> CreateQrPaymentAsync(int showtimeId, string quoteToken) =>
+        PostAsync<AppQrPaymentDto>("khach/api/app/thanh-toan/qr", new AppQrPaymentRequest(showtimeId, quoteToken));
+
+    public Task<AppQrPaymentStatusDto> QrPaymentStatusAsync(string code, CancellationToken ct) =>
+        GetAsync<AppQrPaymentStatusDto>($"khach/api/app/thanh-toan/qr/{Uri.EscapeDataString(code)}", ct);
+
     public async Task<AppTransactionHistoryDto> TransactionsAsync()
     {
         await EnsureSessionAsync();
@@ -358,6 +364,12 @@ public sealed class CustomerApi
             await Task.Delay(500, ct);
             response = await http.GetAsync(path, ct);
         }
+        if (response.StatusCode == HttpStatusCode.ServiceUnavailable && !ct.IsCancellationRequested)
+        {
+            response.Dispose();
+            await Task.Delay(500, ct);
+            response = await http.GetAsync(path, ct);
+        }
         if (response.StatusCode == HttpStatusCode.Unauthorized && await NeedsRetryAsync(response, ct))
         {
             response.Dispose();
@@ -402,6 +414,7 @@ public sealed class CustomerApi
             HttpStatusCode.NotFound => "Không tìm thấy dữ liệu (suất chiếu có thể đã ngừng bán).",
             HttpStatusCode.Unauthorized => "Phiên đã hết hạn. Vui lòng thử lại.",
             HttpStatusCode.TooManyRequests => "Thao tác quá nhanh, vui lòng thử lại sau ít phút.",
+            HttpStatusCode.ServiceUnavailable => "Máy chủ đang bận. Vui lòng thử lại sau vài giây.",
             _ => $"Máy chủ báo lỗi ({(int)response.StatusCode}).",
         };
         throw new CustomerApiException(message, response.StatusCode);

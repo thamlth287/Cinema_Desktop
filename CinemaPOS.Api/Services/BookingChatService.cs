@@ -18,7 +18,7 @@ public record ChatDraft(int[] SeatIds, Dictionary<int, int> Quantities, DateTime
 /// - Blocks/Brief: thẻ có cấu trúc (phim, suất, tóm tắt đơn…) cho widget.
 /// </summary>
 public sealed partial class BookingChatService(AppDbContext db, SeatHoldService holds, PricingService pricing, ProductService products,
-    IWebHostEnvironment? env = null)
+    IWebHostEnvironment? env = null, IConfiguration? config = null)
 {
     public const int MaxRangeDays = 7;
     private static readonly CultureInfo Vi = CultureInfo.GetCultureInfo("vi-VN");
@@ -32,6 +32,9 @@ public sealed partial class BookingChatService(AppDbContext db, SeatHoldService 
         {
             case "search_my_bookings":
                 result.Answer = await SearchBookingsAsync(result, a.BookingCode, cart, memberId, ct);
+                return result;
+            case "get_cinema_policies":
+                result.Answer = CinemaPolicies(result, a.Topic);
                 return result;
             case "get_movie_info":
                 result.Answer = await MovieInfoAsync(result, a, ct);
@@ -691,44 +694,232 @@ public sealed partial class BookingChatService(AppDbContext db, SeatHoldService 
             + "\nNhập mã ở bước xác nhận thanh toán; hệ thống kiểm tra điều kiện khi áp dụng.";
     }
 
+    private string CinemaPolicies(BookingChatMessage message, string? topic)
+    {
+        var gold = config?.GetValue("Membership:Gold", 5_000_000m) ?? 5_000_000m;
+        var diamond = config?.GetValue("Membership:Diamond", 15_000_000m) ?? 15_000_000m;
+        var pointDays = config?.GetValue("Membership:PointDays", 365) ?? 365;
+        var manualHold = config?.GetValue("CustomerPortal:HoldMinutes", 5) ?? 5;
+        var chatHold = config?.GetValue("BookingChat:HoldMinutes", 7) ?? 7;
+        var waitHold = config?.GetValue("Membership:HoldMinutes", 5) ?? 5;
+        var giftValues = config?.GetSection("Membership:GiftValues").Get<int[]>();
+        if (giftValues is not { Length: > 0 }) giftValues = [100_000, 200_000, 500_000, 1_000_000];
+        var giftsText = string.Join(", ", giftValues.Select(v => Money(v)));
+
+        var key = ChatText.Normalize(topic ?? "").Replace(' ', '_');
+        var cards = new List<ChatCard>();
+        var sections = new List<string>();
+
+        void AddRefund()
+        {
+            cards.Add(new("Chính sách hoàn vé online", "Hoàn toàn bộ đơn trước giờ chiếu tối thiểu 45 phút", null, null,
+            [
+                "Áp dụng cho đơn online đã thanh toán, còn ít nhất 45 phút trước giờ chiếu (giờ Việt Nam).",
+                "Điều kiện: chưa nhận vé hoặc bắp nước tại quầy, chưa check-in, chưa chuyển vé và không có yêu cầu hoàn đang chờ.",
+                "Cách hoàn: mở Vé của tôi → chọn đơn → bấm Hoàn vé → kiểm tra số tiền và xác nhận.",
+                "Sau khi hoàn: ghế được trả lại, mã QR mất hiệu lực, hoàn số dư thẻ quà tặng (nếu dùng) và thu hồi điểm tích lũy. Đơn tại quầy xử lý trực tiếp tại rạp.",
+            ], null, [ChatAction.Link("Mở Vé của tôi", "/khach/xem/ve"), ChatAction.Ask("Kiểm tra vé của mình", "Kiểm tra vé của tôi có hoàn được không?")]));
+            sections.Add(
+                "Hoàn vé online: cho phép hoàn toàn bộ đơn (gồm cả combo nếu có) khi còn ít nhất 45 phút trước giờ chiếu theo giờ Việt Nam, " +
+                "chưa nhận vé/bắp nước, chưa check-in, chưa chuyển vé và chưa có yêu cầu hoàn đang chờ. " +
+                "Thao tác: vào mục Vé của tôi → chọn đơn → bấm Hoàn vé và xác nhận (trợ lý không tự hoàn tiền thay khách). " +
+                "Khi hoàn thành công: ghế được nhả, mã nhận vé vô hiệu, số dư thẻ quà tặng được hoàn lại, điểm tích lũy của đơn bị thu hồi và yêu cầu hóa đơn VAT (nếu có) chuyển sang chờ xử lý hoàn tiền. " +
+                "Đơn mua tại quầy được xử lý theo quy trình nhân viên tại rạp.");
+        }
+
+        void AddTransfer()
+        {
+            cards.Add(new("Chuyển vé cho người khác", "Áp dụng 1 lần · còn hơn 45 phút trước giờ chiếu", null, null,
+            [
+                "Chỉ áp dụng cho đơn online đúng 1 vé, không kèm bắp nước, chưa in/nhận/check-in, chưa chuyển và chưa hoàn.",
+                "Mở Thành viên → Chuyển vé (hoặc từ Chi tiết giao dịch trong Vé của tôi), nhập mã thành viên / SĐT / email người nhận và xác nhận.",
+                "Người nhận mở mục Thành viên → Chuyển vé để bấm Nhận vé trước hạn.",
+                "Sau khi nhận: mã QR cũ mất hiệu lực; người nhận xem mã QR mới trong Vé của tôi.",
+            ], null, [ChatAction.Link("Mở Vé của tôi", "/khach/xem/ve")]));
+            sections.Add(
+                "Chuyển vé: áp dụng 1 lần cho đơn online gồm đúng 1 vé, không kèm bắp nước, chưa in/nhận vé, chưa check-in, còn hơn 45 phút trước giờ chiếu. " +
+                "Người gửi thao tác ở mục Thành viên → Chuyển vé (hoặc nút Chuyển vé trong chi tiết đơn). Người nhận xác nhận trong ứng dụng; mã QR cũ mất hiệu lực và người nhận xem QR mới trong Vé của tôi.");
+        }
+
+        void AddMembership()
+        {
+            cards.Add(new("Hạng thành viên & Điểm thưởng", $"Điểm có hạn {pointDays} ngày", null, null,
+            [
+                $"Hạng theo chi tiêu 12 tháng: Bạc (×1), Vàng từ {Money(gold)} (×1,5), Kim cương từ {Money(diamond)} (×2).",
+                "Đổi điểm lấy voucher dùng 1 lần (hạn 30 ngày): 50 điểm → 10.000 ₫ · 100 điểm → 25.000 ₫ · 200 điểm → 60.000 ₫.",
+                "Mở mục Thành viên trên thanh đầu trang để xem chi tiêu, từng lô điểm sắp hết hạn và đổi quà.",
+            ], null, null));
+            sections.Add(
+                $"Thành viên & điểm thưởng: xét hạng theo chi tiêu 12 tháng gồm Bạc (×1), Vàng từ {Money(gold)} (×1,5) và Kim cương từ {Money(diamond)} (×2). " +
+                $"Điểm thưởng có hạn {pointDays} ngày. Đổi điểm lấy voucher dùng 1 lần trong 30 ngày tại mục Thành viên: 50 điểm lấy voucher 10.000 ₫, 100 điểm lấy 25.000 ₫, 200 điểm lấy 60.000 ₫.");
+        }
+
+        void AddGiftCard()
+        {
+            cards.Add(new("Thẻ quà tặng (Gift Card)", "Hạn sử dụng 12 tháng", null, null,
+            [
+                $"Các mệnh giá hỗ trợ: {giftsText}.",
+                "Người gửi mua thẻ trong mục Thành viên → Thẻ quà tặng và gửi mã kích hoạt (chỉ hiện 1 lần) cho người nhận.",
+                "Người nhận kích hoạt để nhận mã GC- và nhập tại bước thanh toán; phần tiền thiếu có thể trả thêm bằng QR hoặc thẻ.",
+            ], null, null));
+            sections.Add(
+                $"Thẻ quà tặng: mệnh giá {giftsText}, hạn 12 tháng. Người gửi tạo thẻ tại mục Thành viên → Thẻ quà tặng rồi chuyển mã kích hoạt cho người nhận. " +
+                "Người nhận kích hoạt để lấy mã GC- và nhập ở bước thanh toán; phần còn thiếu thanh toán thêm bằng QR hoặc thẻ.");
+        }
+
+        void AddWaitlist()
+        {
+            cards.Add(new("Danh sách chờ khi suất hết vé", $"Kiểm tra mỗi 30 giây · giữ ghế {waitHold} phút", null, null,
+            [
+                "Mở sơ đồ ghế ngay cả khi suất hết vé, chọn số ghế liền nhau cần chờ (từ 1 đến 6 ghế) rồi đăng ký.",
+                $"Hệ thống kiểm tra tự động mỗi 30 giây theo thứ tự đăng ký trước (FIFO). Khi có chỗ, ghế được giữ {waitHold} phút và gửi thông báo.",
+                "Vào Thành viên → Danh sách chờ và bấm Nhận ghế trước khi hết hạn giữ.",
+            ], null, null));
+            sections.Add(
+                $"Danh sách chờ ghế: khi suất hết vé, thành viên có thể đăng ký chờ từ 1 đến 6 ghế liền nhau ngay trên sơ đồ ghế. " +
+                $"Hệ thống quét mỗi 30 giây theo thứ tự đăng ký trước (FIFO); khi có ghế trống sẽ giữ {waitHold} phút và gửi thông báo để bạn vào Thành viên → Danh sách chờ bấm Nhận ghế.");
+        }
+
+        void AddInvoice()
+        {
+            cards.Add(new("Yêu cầu hóa đơn VAT", "Mục Thành viên → Hóa đơn", null, null,
+            [
+                "Áp dụng cho đơn đã thanh toán của tài khoản thành viên.",
+                "Chọn Hóa đơn VAT từ chi tiết biên nhận hoặc trong mục Thành viên → Hóa đơn, điền thông tin cá nhân/doanh nghiệp, mã số thuế và email.",
+                "Biên nhận trong ứng dụng không thay thế hóa đơn VAT; nếu đơn được hoàn tiền, yêu cầu hóa đơn sẽ chuyển sang Chờ xử lý hoàn tiền.",
+            ], null, [ChatAction.Link("Mở Vé của tôi", "/khach/xem/ve")]));
+            sections.Add(
+                "Hóa đơn VAT: thành viên mở chi tiết đơn trong Vé của tôi rồi chọn Hóa đơn VAT (hoặc vào Thành viên → Hóa đơn) để gửi yêu cầu cá nhân/doanh nghiệp. " +
+                "Biên nhận trong ứng dụng không thay thế hóa đơn VAT.");
+        }
+
+        void AddTicketTypes()
+        {
+            cards.Add(new("Loại vé, giữ ghế & nhận vé", $"Giữ ghế {manualHold} phút thủ công · {chatHold} phút qua trợ lý", null, null,
+            [
+                "Loại vé: Adult (người lớn), U22 (học sinh/sinh viên dưới 22 tuổi), Children (trẻ em), Couple & Couple U22 (ghế đôi hàng H, bán theo cặp 2 ghế).",
+                "Vé U22 và trẻ em cần xuất trình giấy tờ hợp lệ khi nhận vé/vào phòng chiếu; suất có nhãn tuổi (T13/T16/T18) kiểm tra độ tuổi theo quy định.",
+                $"Thời gian giữ ghế: {manualHold} phút khi chọn trên sơ đồ, {chatHold} phút khi trợ lý giữ giúp. Thanh toán qua QR, thẻ tín dụng hoặc thẻ quà tặng.",
+                "Sau khi thanh toán, mở mã QR trong Vé của tôi để quét tại quầy hoặc máy quét nhận vé.",
+            ], null, null));
+            sections.Add(
+                $"Loại vé & giữ ghế: gồm Adult, U22 (dưới 22 tuổi/HSSV, cần mang giấy tờ khi nhận vé), Children (trẻ em) và Couple / Couple U22 (ghế đôi theo cặp). " +
+                $"Thời gian giữ ghế là {manualHold} phút khi chọn thủ công và {chatHold} phút khi đặt qua trợ lý. " +
+                "Thanh toán hỗ trợ QR, thẻ tín dụng và thẻ quà tặng (mã GC-). Sau khi đặt, dùng mã QR trong Vé của tôi để nhận vé tại rạp.");
+        }
+
+        void AddSupport()
+        {
+            cards.Add(new("Hỗ trợ & báo đồ thất lạc", "Mục Thành viên → Hỗ trợ", null, null,
+            [
+                "Vào Thành viên → Hỗ trợ để gửi yêu cầu hỗ trợ hoặc báo đồ thất lạc (ghi rõ rạp, phòng, suất chiếu và mô tả vật phẩm).",
+                "Bạn có thể theo dõi trạng thái xử lý và gửi tin nhắn bổ sung trực tiếp trên phiếu SUP.",
+            ], null, null));
+            sections.Add(
+                "Hỗ trợ & báo mất đồ: đăng nhập thành viên rồi vào Thành viên → Hỗ trợ để tạo phiếu hỗ trợ hoặc báo đồ thất lạc (cung cấp rạp, phòng, suất chiếu và mô tả). " +
+                "Bạn có thể theo dõi tiến độ và bổ sung thông tin ngay trên phiếu.");
+        }
+
+        switch (key)
+        {
+            case "refund" or "hoan_ve" or "huy_ve" or "hoan_tien": AddRefund(); break;
+            case "transfer" or "chuyen_ve" or "tang_ve": AddTransfer(); break;
+            case "membership" or "thanh_vien" or "diem" or "tich_diem" or "doi_diem": AddMembership(); break;
+            case "gift_card" or "giftcard" or "the_qua_tang": AddGiftCard(); break;
+            case "waitlist" or "cho_ghe" or "danh_sach_cho": AddWaitlist(); break;
+            case "invoice" or "vat" or "hoa_don": AddInvoice(); break;
+            case "ticket_types" or "payment" or "ve" or "giu_ghe" or "thanh_toan" or "u22": AddTicketTypes(); break;
+            case "support" or "ho_tro" or "mat_do" or "that_lac": AddSupport(); break;
+            default:
+                AddRefund();
+                AddTransfer();
+                AddMembership();
+                AddTicketTypes();
+                break;
+        }
+
+        message.Blocks.Add(new("list", cards, cards.Count == 1 ? cards[0].Title : "Chính sách & dịch vụ CinemaHub"));
+        message.Brief = cards.Count == 1 ? $"{cards[0].Title}:" : "Các chính sách chính của CinemaHub:";
+        return string.Join("\n\n", sections);
+    }
+
     private async Task<string> SearchBookingsAsync(BookingChatMessage message, string? bookingCode, Guid cart, int? memberId, CancellationToken ct)
     {
-        var owned = db.CustomerBookings(cart, memberId);
+        var orderIds = await db.CustomerOrderIdsAsync(cart, memberId, ct);
+        if (orderIds.Count == 0)
+            return string.IsNullOrWhiteSpace(bookingCode)
+                ? memberId is null ? "Chưa có vé nào trong phiên này. Thành viên đăng nhập để xem toàn bộ vé đã mua." : "Bạn chưa có vé nào."
+                : "Không tìm thấy đơn đặt vé của bạn với mã này.";
+
+        IQueryable<Order> query = db.Orders.AsNoTracking().Where(o => orderIds.Contains(o.Id));
         if (!string.IsNullOrWhiteSpace(bookingCode))
         {
             var code = bookingCode.Trim().ToUpperInvariant();
-            owned = owned.Where(b => b.BookingCode == code || b.Order.OrderCode == code);
+            query = query.Where(o => o.OrderCode == code
+                || db.OnlineBookings.Any(b => b.OrderId == o.Id && b.BookingCode == code));
         }
-        var orders = await db.Orders.Where(o => owned.Any(b => b.OrderId == o.Id)).OrderByDescending(o => o.CreatedAtUtc).Take(5)
+        var orders = await query.OrderByDescending(o => o.CreatedAtUtc).ThenByDescending(o => o.Id).Take(5)
             .Include(o => o.Items).Include(o => o.Tickets).ThenInclude(t => t.Seats)
-            .AsNoTracking().AsSplitQuery().ToListAsync(ct);
+            .AsSplitQuery().ToListAsync(ct);
         if (orders.Count == 0)
             return string.IsNullOrWhiteSpace(bookingCode)
                 ? memberId is null ? "Chưa có vé nào trong phiên này. Thành viên đăng nhập để xem toàn bộ vé đã mua." : "Bạn chưa có vé nào."
                 : "Không tìm thấy đơn đặt vé của bạn với mã này.";
+
+        var foundIds = orders.Select(o => o.Id).ToArray();
         var showIds = orders.SelectMany(o => o.Tickets).Select(t => t.ShowtimeId).Distinct().ToArray();
-        var shows = await db.Showtimes.Where(s => showIds.Contains(s.Id)).Select(s => new { s.Id, s.StartAt, s.Movie.Title }).ToDictionaryAsync(s => s.Id, ct);
+        var shows = showIds.Length == 0 ? [] : await db.Showtimes.AsNoTracking().Where(s => showIds.Contains(s.Id))
+            .Select(s => new { s.Id, s.StartAt, s.Movie.Title }).ToDictionaryAsync(s => s.Id, ct);
         var seatIds = orders.SelectMany(o => o.Tickets).SelectMany(t => t.Seats).Select(s => s.SeatId).Distinct().ToArray();
-        var seatNames = await db.Seats.Where(s => seatIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Row + s.Number, ct);
-        var orderIds = orders.Select(o => o.Id).ToList();
-        var codes = await owned.Where(b => orderIds.Contains(b.OrderId)).ToDictionaryAsync(b => b.OrderId, b => b.BookingCode, ct);
+        var seatNames = seatIds.Length == 0 ? [] : await db.Seats.AsNoTracking().Where(s => seatIds.Contains(s.Id))
+            .ToDictionaryAsync(s => s.Id, s => s.Row + s.Number, ct);
+        var codes = await db.OnlineBookings.AsNoTracking().Where(b => foundIds.Contains(b.OrderId))
+            .ToDictionaryAsync(b => b.OrderId, b => b.BookingCode, ct);
+        var refundableIds = (await RefundService.RefundableOnline(db, DateTime.UtcNow)
+            .Where(o => foundIds.Contains(o.Id)).Select(o => o.Id).ToListAsync(ct)).ToHashSet();
+
+        static string StatusVi(string status) => status switch
+        {
+            OrderStatus.Paid => "Đã thanh toán",
+            OrderStatus.Refunded => "Đã hoàn tiền",
+            OrderStatus.PartiallyRefunded => "Đã hoàn một phần",
+            _ => status,
+        };
+
         var cards = new List<ChatCard>();
         var text = new List<string>();
         foreach (var order in orders)
         {
             var orderShows = order.Tickets.Select(t => t.ShowtimeId).Distinct().Where(shows.ContainsKey).Select(id => shows[id]).OrderBy(s => s.StartAt).ToList();
             var seats = order.Tickets.SelectMany(t => t.Seats).Select(s => seatNames.GetValueOrDefault(s.SeatId)).Where(x => x != null).Order().ToList();
+            var code = codes.GetValueOrDefault(order.Id);
+            var first = orderShows.FirstOrDefault();
+            var canRefund = refundableIds.Contains(order.Id);
+            var refundNote = canRefund && first is not null
+                ? $"Có thể hoàn online trước {(first.StartAt + SeedData.VnOffset).AddMinutes(-45):HH:mm dd/MM/yyyy} tại mục Vé của tôi."
+                : order.Status == OrderStatus.Refunded ? "Đơn đã được hoàn tiền."
+                : order.Channel == "POS" ? "Đơn mua tại quầy (hoàn vé xử lý tại rạp)."
+                : "Không còn đủ điều kiện hoàn online (cần còn ít nhất 45 phút trước giờ chiếu, chưa nhận vé/bắp nước và chưa check-in).";
+
             var lines = new List<string>();
             if (seats.Count > 0) lines.Add("Ghế: " + string.Join(", ", seats));
             lines.AddRange(order.Items.Where(i => i.Kind == OrderItemKind.Product).Select(i => $"{i.Quantity} × {i.Description}"));
-            lines.Add($"Mã nhận vé: {codes.GetValueOrDefault(order.Id)} · {order.Status}");
-            var first = orderShows.FirstOrDefault();
+            lines.Add(code is not null
+                ? $"Mã nhận vé: {code} · {StatusVi(order.Status)}"
+                : $"Mã đơn: {order.OrderCode} · {StatusVi(order.Status)}");
+            lines.Add(refundNote);
+
+            var cardActions = new List<ChatAction>();
+            if (first is not null && code is not null)
+                cardActions.Add(ChatAction.Link("Xem vé", $"/khach/gio/{first.Id}?handler=Booking&orderId={order.Id}"));
+            cardActions.Add(ChatAction.Link("Mở Vé của tôi", "/khach/xem/ve"));
+
             cards.Add(new(first?.Title ?? "Đơn " + order.OrderCode, first is null ? null : Day(first.StartAt + SeedData.VnOffset), null, null, lines,
-                Money(order.NetAmount), first is null ? null : [ChatAction.Link("Xem vé", $"/khach/gio/{first.Id}?handler=Booking&orderId={order.Id}")]));
+                Money(order.NetAmount), cardActions));
             text.AddRange(orderShows.Select(s => $"{s.Title} · {(s.StartAt + SeedData.VnOffset):dd/MM HH:mm}"));
             if (seats.Count > 0) text.Add("Ghế: " + string.Join(", ", seats));
             text.AddRange(order.Items.Where(i => i.Kind == OrderItemKind.Product).Select(i => $"{i.Quantity} × {i.Description}"));
-            text.Add($"Đơn #{order.OrderCode} · {Money(order.NetAmount)} · {order.Status}");
+            text.Add($"Đơn #{order.OrderCode} · {Money(order.NetAmount)} · {StatusVi(order.Status)} · {refundNote}");
         }
         message.Blocks.Add(new("list", cards, "Vé của bạn"));
         message.Brief = orders.Count == 1 ? "Đơn của bạn:" : "Các đơn gần đây của bạn:";
@@ -740,12 +931,20 @@ public sealed partial class BookingChatService(AppDbContext db, SeatHoldService 
     private static readonly string[] PromoWords = ["khuyen mai", "uu dai", "ma giam", "voucher", "coupon", "giam gia"];
     private static readonly string[] ComboWords = ["combo", "bap", "nuoc", "do an"];
     private static readonly string[] PriceWords = ["gia ve", "bao nhieu tien", "gia bao nhieu", "bang gia"];
+    private static readonly string[] RefundWords = ["hoan ve", "huy ve", "tra ve", "hoan tien", "hoan don", "huy don"];
+    private static readonly string[] TransferWords = ["chuyen ve", "tang ve", "nhuong ve"];
+    private static readonly string[] MemberWords = ["tich diem", "doi diem", "hang thanh vien", "diem thuong", "len hang"];
+    private static readonly string[] GiftWords = ["the qua tang", "gift card", "ma gc"];
+    private static readonly string[] WaitlistWords = ["danh sach cho", "cho ghe", "het ve"];
+    private static readonly string[] InvoiceWords = ["hoa don", "vat", "xuat hoa don"];
+    private static readonly string[] SupportWords = ["mat do", "that lac", "quen do", "ho tro", "khieu nai"];
+    private static readonly string[] TicketPolicyWords = ["u22", "giu ghe", "quet qr", "nhan ve", "chinh sach"];
 
     /// <summary>
-    /// Khi LLM không phản hồi: tìm theo từ khóa trên dữ liệu thật (tên phim gần đúng, khuyến mãi, combo, giá, phim sắp chiếu)
-    /// để khách vẫn xem được lịch và đặt vé bằng nút bấm.
+    /// Khi LLM không phản hồi: tìm theo từ khóa trên dữ liệu thật (tên phim gần đúng, khuyến mãi, combo, giá, phim sắp chiếu, chính sách hoàn vé & dịch vụ)
+    /// để khách vẫn xem được lịch, chính sách và đặt vé bằng nút bấm.
     /// </summary>
-    public async Task<BookingChatMessage> FallbackSearchAsync(string question, Guid cart, CancellationToken ct)
+    public async Task<BookingChatMessage> FallbackSearchAsync(string question, Guid cart, CancellationToken ct, int? memberId = null)
     {
         var text = " " + ChatFastRoute.NormalizeTime(question) + " ";
         bool Has(string[] words) => words.Any(w => text.Contains(" " + w + " ") || text.Contains(" " + w));
@@ -753,7 +952,15 @@ public sealed partial class BookingChatService(AppDbContext db, SeatHoldService 
         var movies = await LoadMoviesAsync(ct);
         var named = movies.Where(m => ChatText.Score(m.Title, question) >= 0.75).ToList();
         string? filters = null;
-        if (named.Count > 0 || Has(["lich chieu", "con suat", "co phim gi", "tim suat"]))
+        if (Has(RefundWords)) call = new("get_cinema_policies", new(Topic: "refund"));
+        else if (Has(TransferWords)) call = new("get_cinema_policies", new(Topic: "transfer"));
+        else if (Has(MemberWords)) call = new("get_cinema_policies", new(Topic: "membership"));
+        else if (Has(GiftWords)) call = new("get_cinema_policies", new(Topic: "gift_card"));
+        else if (Has(WaitlistWords)) call = new("get_cinema_policies", new(Topic: "waitlist"));
+        else if (Has(InvoiceWords)) call = new("get_cinema_policies", new(Topic: "invoice"));
+        else if (Has(SupportWords)) call = new("get_cinema_policies", new(Topic: "support"));
+        else if (Has(TicketPolicyWords)) call = new("get_cinema_policies", new(Topic: "ticket_types"));
+        else if (named.Count > 0 || Has(["lich chieu", "con suat", "co phim gi", "tim suat"]))
         {
             BookingChatMessage Ask(string answer) => new() { Tool = "fallback_search", Answer = answer };
             var today = DateOnly.FromDateTime(DateTime.UtcNow + SeedData.VnOffset);
@@ -798,7 +1005,7 @@ public sealed partial class BookingChatService(AppDbContext db, SeatHoldService 
         else if (text.Contains(" rap ") || text.Contains(" dia chi")) call = new("get_cinemas", new());
         else if (text.Contains(" ve cua toi") || text.Contains(" don cua toi") || text.Contains(" ma dat ve")) call = new("search_my_bookings", new());
         else call = new("get_movie_info", new());
-        var result = await ExecuteAsync(call, cart, DateTime.UtcNow.AddMinutes(15), ct);
+        var result = await ExecuteAsync(call, cart, DateTime.UtcNow.AddMinutes(15), ct, memberId);
         if (!string.IsNullOrEmpty(filters))
         {
             result.Answer = filters + "\n" + result.Answer;

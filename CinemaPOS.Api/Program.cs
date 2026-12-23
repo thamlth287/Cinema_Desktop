@@ -113,6 +113,7 @@ builder.Services.AddScoped<MemberAccountService>();
 // Quên mật khẩu (OTP qua số điện thoại) và đổi mật khẩu cho thành viên. Kênh gửi OTP chọn bằng PasswordReset:Sender:
 // "Dev" = miễn phí, không gửi SMS (mã ghi ra log, app hiện mã khi chạy Development); "Telegram" = Telegram Gateway.
 builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<QrPaymentSessionStore>();
 var passwordReset = builder.Configuration.GetSection("PasswordReset").Get<PasswordResetOptions>() ?? new PasswordResetOptions();
 builder.Services.AddSingleton(passwordReset);
 if (string.Equals(passwordReset.Sender, "Telegram", StringComparison.OrdinalIgnoreCase))
@@ -169,6 +170,7 @@ if (app.Environment.IsDevelopment())
 if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 
+app.UseApiExceptionHandling();
 app.UseResponseCompression();
 app.UseAuthentication();   // đọc token → biết ai đang gọi
 app.UseAuthorization();    // kiểm tra quyền theo [Authorize]
