@@ -33,15 +33,14 @@
                             ToolTip="{Binding Title, StringFormat='Xem chi tiết {0}'}">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
-                                <Border Height="360" SizeChanged="FitPoster" CornerRadius="12" Background="{StaticResource PosterBase}" ClipToBounds="True">
+                                <Border Height="160" SizeChanged="FitPoster" CornerRadius="12" Background="{DynamicResource PosterBase}" ClipToBounds="True">
                                     <Grid>
-                                        <TextBlock Text="{Binding Title}" Foreground="{StaticResource HeaderHint}" FontWeight="SemiBold" Margin="14"
+                                        <TextBlock Text="{Binding Title}" Foreground="{DynamicResource HeaderHint}" FontWeight="SemiBold" Margin="14"
                                                    VerticalAlignment="Center" TextAlignment="Center"/>
-                                        <Image x:Name="Art" Source="{Binding Poster, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill"
+                                        <Image x:Name="Art" Source="{Binding Poster, Converter={StaticResource ImageUrl}, ConverterParameter=wide}" Stretch="UniformToFill"
                                                RenderTransformOrigin="0.5,0.5">
                                             <Image.RenderTransform><ScaleTransform/></Image.RenderTransform>
                                         </Image>
-                                        <Border Background="{StaticResource FilmShadeBrush}" Opacity=".46" IsHitTestVisible="False"/>
                                     </Grid>
                                 </Border>
                                 <ControlTemplate.Triggers>
@@ -71,19 +70,15 @@
                             </ControlTemplate>
                         </Button.Template>
                     </Button>
-                    <StackPanel Margin="14,12,14,14">
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding Format}" Margin="10,0,0,0" MaxWidth="84"
-                                       Foreground="{DynamicResource WebBlue}" FontWeight="SemiBold" TextWrapping="NoWrap"
-                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Format}"/>
-                            <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource WebText}"
-                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
-                        </DockPanel>
-                        <TextBlock Text="{Binding Genre}" Style="{StaticResource WebMutedText}" FontSize="13.5" Margin="0,2,0,0"
+                    <StackPanel Margin="16,14,16,16">
+                        <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource WebText}"
+                                   TextWrapping="Wrap" LineHeight="22" Height="44" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
+                        <TextBlock Text="{Binding Format}" Foreground="{DynamicResource WebMuted}" Margin="0,6,0,0"/>
+                        <TextBlock Text="{Binding Genre}" Style="{StaticResource WebMutedText}" FontSize="13.5" Margin="0,6,0,0"
                                    TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Style="{StaticResource WebMutedText}" FontSize="12.5" Margin="0,4,0,0">
+                        <TextBlock Style="{StaticResource WebMutedText}" FontSize="12.5" Margin="0,6,0,0">
                             <Run Text="{Binding AgeRating, Mode=OneWay}"/> · <Run Text="{Binding DurationMinutes, Mode=OneWay}"/> phút
-                            <Run Text="{Binding Rating, Mode=OneWay, StringFormat=' · ★ {0:0.0}', TargetNullValue=''}" Foreground="{DynamicResource WebWarn}"/>
+                            <Run Text="{Binding Rating, Mode=OneWay, StringFormat=' · ★ {0:0.0}', TargetNullValue=''}" Foreground="{DynamicResource WebMuted}"/>
                         </TextBlock>
                         <UniformGrid Columns="2" Margin="0,12,0,0">
                             <Button Style="{StaticResource WebButton}" Content="Chi tiết" Margin="0,0,4,0"
@@ -109,17 +104,17 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Width" Value="44"/>
             <Setter Property="Height" Value="44"/>
-            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Foreground" Value="{DynamicResource HeaderTitle}"/>
             <Setter Property="FontSize" Value="28"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" CornerRadius="22" Background="{StaticResource ControlGlass}" BorderBrush="{StaticResource Hairline}" BorderThickness="1">
+                        <Border x:Name="Bd" CornerRadius="22" Background="{DynamicResource ControlGlass}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource ControlHover}"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlHover}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -131,7 +126,7 @@
     <ScrollViewer local:SmoothScroll.Enabled="True" x:Name="Scroller" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="26,4,26,36" MaxWidth="1440">
 
-            <Border Padding="0,0,0,4">
+            <Border Padding="22,20" Background="{DynamicResource CardGlass}" BorderBrush="{DynamicResource Edge}" BorderThickness="1" CornerRadius="14" Margin="0,10,0,14">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -156,33 +151,27 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <Image Grid.ColumnSpan="2" Grid.RowSpan="2" Height="346" Stretch="UniformToFill" Source="/Assets/Images/Backgrounds/earth-horizon-bg.jpg"
-                           OpacityMask="{StaticResource FadeEdges}" Opacity=".83" IsHitTestVisible="False"/>
-                    <Grid Grid.Column="1" Height="342" OpacityMask="{StaticResource FadeEdges}" IsHitTestVisible="False">
-                        <Image Source="{Binding Hero.Movie.Poster, Converter={StaticResource ImageUrl}, ConverterParameter=wide}" Stretch="UniformToFill"
-                               OpacityMask="{StaticResource ArtMask}" Opacity=".63"/>
-                    </Grid>
                     <StackPanel x:Name="FeatureCopy" VerticalAlignment="Center" Margin="12,0,28,0">
                         <StackPanel Orientation="Horizontal">
 
-                            <TextBlock Text="PHIM NỔI BẬT" Foreground="{StaticResource Ice}" FontWeight="Bold" FontSize="13"/>
+                            <TextBlock Text="PHIM NỔI BẬT" Foreground="{DynamicResource Ice}" FontWeight="Bold" FontSize="13"/>
                         </StackPanel>
-                        <TextBlock Text="{Binding Hero.Movie.Title}" FontSize="38" FontWeight="Bold" Foreground="White"
+                        <TextBlock Text="{Binding Hero.Movie.Title}" FontSize="38" FontWeight="Bold" Foreground="{DynamicResource HeaderTitle}"
                                    TextWrapping="Wrap" LineHeight="50" MaxHeight="100" TextTrimming="CharacterEllipsis"
                                    ToolTip="{Binding Hero.Movie.Title}" Margin="0,12,0,8"/>
-                        <TextBlock Foreground="{StaticResource FeatureCopy}" FontSize="15" TextWrapping="Wrap">
+                        <TextBlock Foreground="{DynamicResource FeatureCopy}" FontSize="15" TextWrapping="Wrap">
                             <Run Text="{Binding Hero.Movie.AgeRating, Mode=OneWay}"/>  ·  <Run Text="{Binding Hero.Movie.Format, Mode=OneWay}"/> · <Run Text="{Binding Hero.Movie.Genre, Mode=OneWay}"/>  ·  <Run Text="{Binding Hero.Movie.DurationMinutes, Mode=OneWay}"/> phút
                         </TextBlock>
-                        <TextBlock Margin="0,12,0,0" Foreground="White" FontWeight="SemiBold"
+                        <TextBlock Margin="0,12,0,0" Foreground="{DynamicResource HeaderTitle}" FontWeight="SemiBold"
                                    Visibility="{Binding Hero.Movie.NextShowLocal, Converter={StaticResource NullToVis}}"
                                    Text="{Binding Hero.Movie.NextShowLocal, StringFormat='Suất gần nhất  ·  {0:HH:mm  dd/MM}'}"/>
                         <TextBlock Text="{Binding Hero.Movie.Description}" MaxWidth="535" HorizontalAlignment="Left" Margin="0,10,0,0"
-                                   FontSize="15" LineHeight="21" MaxHeight="42" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Foreground="{StaticResource FeatureCopy}"/>
+                                   FontSize="15" LineHeight="21" MaxHeight="42" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource FeatureCopy}"/>
                         <WrapPanel Margin="0,16,0,0">
                             <Button Style="{StaticResource WebPrimary}" Content="Đặt vé ngay" ContentTemplate="{StaticResource PlayIcon}" Padding="24,12" FontSize="16" Margin="0,0,12,4"
                                     Command="{Binding BookCommand}" CommandParameter="{Binding Hero.Movie}"
                                     Visibility="{Binding Hero.Movie.NextShowLocal, Converter={StaticResource NullToVis}}"/>
-                            <Button Style="{StaticResource GlassButton}" Background="{StaticResource ControlGlass}" BorderBrush="{StaticResource Hairline}" Content="Xem trailer" Padding="18,12" Margin="0,0,10,4"
+                            <Button Style="{StaticResource GlassButton}" Background="{DynamicResource ControlGlass}" BorderBrush="{DynamicResource Hairline}" Content="Xem trailer" Padding="18,12" Margin="0,0,10,4"
                                     Command="{Binding PreviewCommand}" CommandParameter="{Binding Hero.Movie}"
                                     Visibility="{Binding Hero.Movie.HasTrailer, FallbackValue=Collapsed, Converter={StaticResource BoolToVis}}"/>
                             <Button Style="{StaticResource GlassButton}" Content="Chi tiết phim  →" Padding="20,12" FontSize="15" Margin="0,0,0,4"
@@ -191,11 +180,10 @@
                     </StackPanel>
                     <Border Grid.Column="1" CornerRadius="16" Padding="0,4,0,0">
                         <StackPanel x:Name="Gallery" VerticalAlignment="Center">
-                            <Grid x:Name="PosterStage" Height="290" Width="194" Margin="0,0,0,4">
-                                <Border CornerRadius="12" BorderThickness="1" BorderBrush="{StaticResource Hairline}">
-                                    <Border.Effect><DropShadowEffect Color="Black" Opacity=".46" ShadowDepth="6" BlurRadius="20"/></Border.Effect>
+                            <Grid x:Name="PosterStage" Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={x:Static local:Ratio.SixteenNine}}" MaxWidth="760" Margin="0,0,0,12">
+                                <Border CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource Hairline}">
                                     <Border.Background>
-                                        <ImageBrush ImageSource="{Binding Hero.Movie.Poster, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill"/>
+                                        <ImageBrush ImageSource="{Binding Hero.Movie.Poster, Converter={StaticResource ImageUrl}, ConverterParameter=wide}" Stretch="UniformToFill"/>
                                     </Border.Background>
                                 </Border>
                                 <Grid>
@@ -222,7 +210,7 @@
                                             Visibility="{Binding HasManySlides, Converter={StaticResource BoolToVis}}"/>
                                 </Grid>
                             </Grid>
-                            <Border HorizontalAlignment="Center" CornerRadius="28" Padding="4" Margin="0,1,0,0" Background="{StaticResource ControlBar}">
+                            <Border HorizontalAlignment="Center" CornerRadius="28" Padding="4" Margin="0,1,0,0" Background="{DynamicResource ControlBar}">
                             <WrapPanel HorizontalAlignment="Center">
                                 <Button Style="{StaticResource FilmArrow}" ContentTemplate="{StaticResource BackIcon}" Content="Quay lại" ToolTip="Phim trước" AutomationProperties.Name="Phim trước"
                                         Command="{Binding PrevSlideCommand}" Visibility="{Binding HasManySlides, Converter={StaticResource BoolToVis}}"/>
@@ -239,12 +227,12 @@
                                                     <Button.Template>
                                                         <ControlTemplate TargetType="Button">
                                                             <Grid Background="Transparent">
-                                                                <Border x:Name="Dot" Width="7" Height="7" CornerRadius="4" Background="{StaticResource ControlDot}"/>
+                                                                <Border x:Name="Dot" Width="7" Height="7" CornerRadius="4" Background="{DynamicResource ControlDot}"/>
                                                             </Grid>
                                                             <ControlTemplate.Triggers>
                                                                 <DataTrigger Binding="{Binding IsActive}" Value="True">
                                                                     <Setter TargetName="Dot" Property="Width" Value="17"/>
-                                                                    <Setter TargetName="Dot" Property="Background" Value="{StaticResource ControlActive}"/>
+                                                                    <Setter TargetName="Dot" Property="Background" Value="{DynamicResource ControlActive}"/>
                                                                 </DataTrigger>
                                                             </ControlTemplate.Triggers>
                                                         </ControlTemplate>
@@ -253,8 +241,8 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <Border Width="1" Background="{StaticResource PanelDim}" Margin="2,6"/>
-                                    <Button x:Name="PauseSlides" Tag="{Binding HeroPaused, NotifyOnTargetUpdated=True}" Width="44" Height="44" Cursor="Hand" Content="" AutomationProperties.Name="Tạm dừng hoặc tiếp tục trình chiếu" Foreground="White" Command="{Binding TogglePauseCommand}">
+                                    <Border Width="1" Background="{DynamicResource PanelDim}" Margin="2,6"/>
+                                    <Button x:Name="PauseSlides" Tag="{Binding HeroPaused, NotifyOnTargetUpdated=True}" Width="44" Height="44" Cursor="Hand" Content="" AutomationProperties.Name="Tạm dừng hoặc tiếp tục trình chiếu" Foreground="{DynamicResource HeaderTitle}" Command="{Binding TogglePauseCommand}">
                                         <Button.Style>
                                             <Style TargetType="Button">
                                                 <Setter Property="ContentTemplate" Value="{StaticResource PauseIcon}"/>
@@ -286,7 +274,7 @@
                 </Grid>
             </Border>
 
-            <Grid SizeChanged="ArrangeQuickCards" Margin="0,4,0,0" Visibility="{Binding QuickDay, Converter={StaticResource NullToVis}}">
+            <Grid SizeChanged="ArrangeQuickCards" Margin="0,6,0,0" Visibility="{Binding QuickDay, Converter={StaticResource NullToVis}}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="BookingWidth" Width="53*"/>
                     <ColumnDefinition x:Name="ComboWidth" Width="28*"/>
@@ -295,19 +283,19 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
-                <Border Style="{StaticResource GlassPanel}" Padding="12" Margin="0,0,10,8">
+                <Border Style="{StaticResource GlassPanel}" Padding="18,16" Margin="0,0,12,10">
                     <StackPanel>
-                        <TextBlock Text="01    ĐẶT VÉ NHANH" Style="{StaticResource WebH3}" FontSize="15"/>
+                        <TextBlock Text="Đặt vé nhanh" Style="{StaticResource WebH3}" FontSize="15"/>
                         <WrapPanel Margin="0,10,0,6">
-                            <ComboBox AutomationProperties.Name="Ngày chiếu" Tag="Chọn ngày" Style="{StaticResource WebSelect}" Width="132" Margin="0,0,6,4"
+                            <ComboBox AutomationProperties.Name="Ngày chiếu" Tag="Chọn ngày" Style="{StaticResource WebSelect}" Width="158" Margin="0,0,10,8"
                                       ItemsSource="{Binding QuickDays}" SelectedItem="{Binding QuickDay}">
                                 <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Date, StringFormat={}{0:dd/MM/yyyy}}"/></DataTemplate></ComboBox.ItemTemplate>
                             </ComboBox>
-                            <ComboBox AutomationProperties.Name="Phim" Tag="Chọn phim" Style="{StaticResource WebSelect}" Width="150" Margin="0,0,6,4"
+                            <ComboBox AutomationProperties.Name="Phim" Tag="Chọn phim" Style="{StaticResource WebSelect}" Width="228" Margin="0,0,10,8"
                                       ItemsSource="{Binding QuickMovies}" SelectedItem="{Binding QuickMovie}"/>
-                            <ComboBox AutomationProperties.Name="Rạp" Tag="Chọn rạp" Style="{StaticResource WebSelect}" Width="145" Margin="0,0,6,4"
+                            <ComboBox AutomationProperties.Name="Rạp" Tag="Chọn rạp" Style="{StaticResource WebSelect}" Width="228" Margin="0,0,10,8"
                                       ItemsSource="{Binding QuickCinemas}" SelectedItem="{Binding QuickCinema}"/>
-                            <ComboBox AutomationProperties.Name="Suất chiếu" Tag="Chọn suất" Style="{StaticResource WebSelect}" Width="132" Margin="0,0,0,4"
+                            <ComboBox AutomationProperties.Name="Suất chiếu" Tag="Chọn suất" Style="{StaticResource WebSelect}" Width="158" Margin="0,0,10,8"
                                       ItemsSource="{Binding QuickShows}" SelectedItem="{Binding QuickShow}">
                                 <ComboBox.ItemTemplate><DataTemplate>
                                     <TextBlock><Run Text="{Binding StartLocal, Mode=OneWay, StringFormat={}{0:HH:mm}}"/> · <Run Text="{Binding Room, Mode=OneWay}"/></TextBlock>
@@ -317,12 +305,11 @@
                         <TextBlock Text="{Binding QuickHint}" Style="{StaticResource WebMutedText}" TextWrapping="Wrap" MaxWidth="650" HorizontalAlignment="Left"/>
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource GlassPanel}" Padding="12" Margin="0,0,10,8" x:Name="ComboCard" Grid.Column="1">
+                <Border Style="{StaticResource GlassPanel}" Padding="18,16" Margin="0,0,12,10" x:Name="ComboCard" Grid.Column="1">
                     <StackPanel>
-                        <TextBlock Text="02    COMBO BẮP NƯỚC" Style="{StaticResource WebH3}" FontSize="15"/>
-                        <DockPanel Margin="0,8,0,6">
+                        <TextBlock Text="Combo bắp nước" Style="{StaticResource WebH3}" FontSize="15"/>
+                        <DockPanel Margin="0,12,0,10">
                             <Button DockPanel.Dock="Right" Content="Bỏ" Visibility="{Binding QuickProduct, Converter={StaticResource NullToVis}}" ToolTip="Bỏ combo" Style="{StaticResource WebButton}" Command="{Binding RemoveComboCommand}" Margin="6,0,0,0"/>
-                            <Image Width="48" Height="48" Stretch="UniformToFill" Margin="0,0,8,0" Source="/Assets/Images/Movies/hanh_tinh_bap_rang_trailer.jpg"/>
                             <ComboBox Tag="Chọn combo" AutomationProperties.Name="Combo tại rạp" ItemsSource="{Binding QuickCombos}" SelectedItem="{Binding QuickProduct}" Style="{StaticResource WebSelect}">
                                 <ComboBox.ItemTemplate><DataTemplate>
                                     <TextBlock><Run Text="{Binding Name, Mode=OneWay}"/> · <Run Text="{Binding Price, Mode=OneWay, Converter={StaticResource Money}}"/></TextBlock>
@@ -332,9 +319,9 @@
                         <TextBlock Text="{Binding ComboHint}" Style="{StaticResource WebMutedText}" TextWrapping="Wrap"/>
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource GlassPanel}" Padding="12" Margin="0,0,0,8" x:Name="AskCard" Grid.Column="2">
+                <Border Style="{StaticResource GlassPanel}" Padding="18,16" Margin="0,0,0,10" x:Name="AskCard" Grid.Column="2">
                     <StackPanel>
-                        <TextBlock Text="03    TRỢ LÝ AI" Style="{StaticResource WebH3}" FontSize="15"/>
+                        <TextBlock Text="Trợ lý AI" Style="{StaticResource WebH3}" FontSize="15"/>
                         <Button Style="{StaticResource WebButton}" Content="Hỏi trợ lý  →" HorizontalAlignment="Left" Command="{Binding QuickAskCommand}" Margin="0,10"/>
                         <TextBlock Style="{StaticResource WebMutedText}" Text="Gợi ý phim, ghế và combo" FontSize="13" TextWrapping="Wrap"/>
                     </StackPanel>
@@ -422,7 +409,7 @@
                         </DockPanel>
                         <StackPanel DataContext="{Binding QuickRoom}">
                             <TextBlock Text="{Binding Map.MovieTitle}" TextWrapping="Wrap" Margin="0,8" Style="{StaticResource WebMutedText}"/>
-                            <Path Data="M0,14 Q160,-8 320,14" Stroke="{StaticResource Starlight}" StrokeThickness="2" HorizontalAlignment="Center" Margin="0,8"/>
+                            <Path Data="M0,14 Q160,-8 320,14" Stroke="{DynamicResource Starlight}" StrokeThickness="2" HorizontalAlignment="Center" Margin="0,8"/>
                             <TextBlock Text="MÀN HÌNH" FontSize="12" HorizontalAlignment="Center" Margin="0,2,0,12"/>
                             <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                                 <ItemsControl ItemsSource="{Binding Rows}" HorizontalAlignment="Center">
@@ -430,11 +417,11 @@
                                         <ItemsControl ItemsSource="{Binding Seats}">
                                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                             <ItemsControl.ItemTemplate><DataTemplate>
-                                                <Button Width="30" Height="28" Margin="2" Padding="0" FontSize="11" Content="{Binding Label}"
+                                                <Button Width="36" Height="34" Margin="3" Padding="0" FontSize="12" Content="{Binding Label}"
                                                         IsEnabled="{Binding CanClick}" ToolTip="{Binding Tooltip}" AutomationProperties.Name="{Binding Tooltip}"
                                                         Command="{Binding DataContext.QuickRoom.ToggleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                                     <Button.Template><ControlTemplate TargetType="Button">
-                                                        <Border x:Name="Cell" CornerRadius="5" BorderBrush="{StaticResource Starlight}" BorderThickness="1">
+                                                        <Border x:Name="Cell" CornerRadius="5" BorderBrush="{DynamicResource Edge}" BorderThickness="1">
                                                             <Border.Background><MultiBinding Converter="{StaticResource SeatBrush}">
                                                                 <Binding Path="Seat.Status"/><Binding Path="Seat.SeatType"/><Binding Path="IsCouple"/>
                                                             </MultiBinding></Border.Background>

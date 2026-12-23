@@ -34,11 +34,14 @@ public partial class MainWindow : Window
     private void ToggleTheme(object sender, RoutedEventArgs e) =>
         ApplyTheme(!Resources.MergedDictionaries.Contains(light));
 
-    private void ApplyTheme(bool useLight)
+    internal void ApplyTheme(bool useLight)
     {
-        NightSky.Visibility = useLight ? Visibility.Collapsed : Visibility.Visible;
-        if (useLight) Resources.MergedDictionaries.Add(light);
-        else Resources.MergedDictionaries.Remove(light);
+        // Fluent native controls and the title bar must follow the same mode as our tokens.
+#pragma warning disable WPF0001
+        ThemeMode = useLight ? System.Windows.ThemeMode.Light : System.Windows.ThemeMode.Dark;
+#pragma warning restore WPF0001
+        if (useLight && !Resources.MergedDictionaries.Contains(light)) Resources.MergedDictionaries.Add(light);
+        else if (!useLight) Resources.MergedDictionaries.Remove(light);
         ThemeButton.Content = ThemeButton.ToolTip = useLight ? "Chuyển sang giao diện tối" : "Chuyển sang giao diện sáng";
         ThemeButton.ContentTemplate = (DataTemplate)FindResource(useLight ? "MoonIcon" : "SunIcon");
     }
@@ -66,7 +69,7 @@ public partial class MainWindow : Window
         double width = ActualWidth > 0 ? ActualWidth : Width;
         double height = ActualHeight > 0 ? ActualHeight : Height;
         double scale = DesignScale * Math.Min(1, Math.Min(width / DesignWidth, height / DesignHeight));
-        UiScale.ScaleX = UiScale.ScaleY = Math.Max(.66, scale);
+        UiScale.ScaleX = UiScale.ScaleY = Math.Max(.82, scale);
     }
 
     private void PageChanged(object sender, DataTransferEventArgs e)
@@ -174,8 +177,8 @@ public partial class MainWindow : Window
 
     private ViewModels.MainViewModel? Main => DataContext as ViewModels.MainViewModel;
 
-    // Giao diện thiết kế cho cửa sổ 1360×860 ở tỉ lệ 0.88.
-    private const double DesignWidth = 1360, DesignHeight = 860, DesignScale = 0.88;
+    // Giao diện thiết kế cho cửa sổ 1360×860 ở tỉ lệ 0.94.
+    private const double DesignWidth = 1360, DesignHeight = 860, DesignScale = 0.94;
 
     /// <summary>
     /// Mở cửa sổ vừa vùng làm việc của màn hình (không tính thanh tác vụ): rộng tối đa 92%, không vượt 1600×1000.

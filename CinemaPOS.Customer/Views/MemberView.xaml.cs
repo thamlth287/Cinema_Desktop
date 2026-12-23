@@ -121,7 +121,7 @@ public partial class MemberView : UserControl
 
     private TextBlock Label(string text, bool title = false) => new()
     {
-        Text = Display(text), Style = StyleOf(title ? "WebH3" : "WebMutedText"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10)
+        Text = Display(text), Style = StyleOf(title ? "WebH3" : "WebMutedText"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12)
     };
 
     private void Render()
@@ -137,7 +137,7 @@ public partial class MemberView : UserControl
             var button = ActionButton(tab, false, (_, _) => { group = tab; Render(); });
             button.Style = StyleOf("SectionTab");
             button.Tag = tab == group ? "selected" : null;
-            button.Margin = new Thickness(0,0,6,0);
+            button.Margin = new Thickness(0,0,8,8);
             Tabs.Children.Add(button);
         }
         var rows = data.Rows.Where(r => r.Group == group)
@@ -223,7 +223,7 @@ public partial class MemberView : UserControl
                     rule.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Line");
                     copy.Children.Add(rule);
                 }
-                var card = new Border { Style = StyleOf("GlassCard"), Padding = new Thickness(16,14,12,6),
+                var card = new Border { Style = StyleOf("GlassCard"), Padding = new Thickness(20,18,16,12),
                     Margin = new Thickness(0,0,10,10), Child = layout };
                 if (section.Key == "Hạn sử dụng điểm")
                 {

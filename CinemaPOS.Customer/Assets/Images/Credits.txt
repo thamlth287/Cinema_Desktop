@@ -190,3 +190,31 @@ Image URL: https://images.unsplash.com/photo-1573405122783-4f0387d37733
 Backdrops/tram_cuoi_mua_tuyet_trailer.jpg
 A red train traveling through a snow covered forest photo – Free Wallpaper Image on Unsplash (https://unsplash.com/photos/a-red-train-traveling-through-a-snow-covered-forest-o1-VbJf396c)
 Image URL: https://images.unsplash.com/photo-1683997377256-a9a213fd7fcf
+
+V9 — Backgrounds/earth-soft-bg.jpg
+NASA Earth Observatory / NASA JSC Gateway to Astronaut Photography of Earth
+Astronaut photograph ISS046-E-33886 (2016)
+https://eol.jsc.nasa.gov/SearchPhotos/photo.pl?frame=33886&mission=ISS046&roll=E
+Image: https://eol.jsc.nasa.gov/DatabaseImages/ESC/large/ISS046/ISS046-E-33886.JPG
+
+V9 — Replacement landscape photos (supersede V8 backdrop credits for these paths)
+
+Backdrops/mua_gio_tren_san_thuong_trailer.jpg
+https://unsplash.com/photos/a-cloudy-sky-over-a-city-with-buildings-BedpsLT0JLY
+Image URL: https://images.unsplash.com/photo-1719849204554-1ca62cadac1a
+
+Backdrops/hanh_tinh_bap_rang_trailer.jpg
+https://unsplash.com/photos/popcorns-on-clear-glass-bowl-ny-lHmsHYHk
+Image URL: https://images.unsplash.com/photo-1505686994434-e3cc5abf1330
+
+Backdrops/tiem_anh_cuoi_hem_trailer.jpg
+https://unsplash.com/photos/grayscale-photography-of-vintage-black-camera-2LkYVKP6UIw
+Image URL: https://images.unsplash.com/photo-1518353053542-7ea33d942319
+
+Backdrops/mua_he_o_pho_co_trailer.jpg
+https://unsplash.com/s/photos/hanoi-old-quarter
+Image URL: https://images.unsplash.com/photo-1508383696188-90b183ebdd47
+
+Backdrops/biet_doi_ngan_ha_trailer.jpg
+https://blog.google/company-news/outreach-and-initiatives/arts-culture/celebrating-20-years-human-life-iss-nasa/
+Image URL: https://storage.googleapis.com/gweb-uniblog-publish-prod/images/image-FgGQlAzVqF3YIA-large.width-1300.jpg

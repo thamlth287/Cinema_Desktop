@@ -7,8 +7,8 @@
         <StackPanel Margin="32,24,32,48" MaxWidth="1360">
             <Border Style="{StaticResource GalaxyBanner}">
                 <StackPanel HorizontalAlignment="Left">
-                    <TextBlock Text="Lịch chiếu" Style="{StaticResource WebH1}" Foreground="White"/>
-                    <TextBlock Text="Chọn ngày và rạp để tìm suất phù hợp." Foreground="{StaticResource FeatureCopy}" Margin="0,4,0,0"/>
+                    <TextBlock Text="Lịch chiếu" Style="{StaticResource WebH1}" Foreground="{DynamicResource WebTitle}"/>
+                    <TextBlock Text="Chọn ngày và rạp để tìm suất phù hợp." Foreground="{DynamicResource FeatureCopy}" Margin="0,4,0,0"/>
                 </StackPanel>
             </Border>
 
@@ -71,22 +71,23 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Border Style="{StaticResource GlassPanel}" Padding="18,18,6,6" Margin="0,0,0,20">
-                            <Grid>
+                            <Grid SizeChanged="ArrangeMovie">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="5*"/>
                                 </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                                 <Button VerticalAlignment="Top" Cursor="Hand" Margin="0,0,22,12" ToolTip="{Binding Title, StringFormat='Chi tiết {0}'}"
                                         Command="{Binding DataContext.MovieCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
-                                            <Border Width="148" Height="222" CornerRadius="12" Background="{DynamicResource Soft}" ClipToBounds="True">
+                                            <Border Width="232" Height="130.5" CornerRadius="12" Background="{DynamicResource Soft}" ClipToBounds="True">
                                                 <Grid ClipToBounds="True">
                                                     <TextBlock Text="Ảnh đang cập nhật" Foreground="{DynamicResource WebMuted}"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     <Border CornerRadius="13">
                                                         <Border.Background>
-                                                            <ImageBrush ImageSource="{Binding Poster, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill"/>
+                                                            <ImageBrush ImageSource="{Binding Poster, Converter={StaticResource ImageUrl}, ConverterParameter=wide}" Stretch="UniformToFill"/>
                                                         </Border.Background>
                                                     </Border>
                                                 </Grid>

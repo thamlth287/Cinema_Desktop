@@ -17,7 +17,7 @@
         <StackPanel Margin="24,12,24,20" MaxWidth="1536">
             <WrapPanel Margin="0,0,0,8">
                 <TextBlock Text="●   01   Suất chiếu     ›" Foreground="{DynamicResource WebBlue}" VerticalAlignment="Center"/>
-                <Border Background="{StaticResource Fog}" BorderBrush="{StaticResource Starlight}" BorderThickness="1" CornerRadius="8" Margin="12,0" Padding="10,5">
+                <Border Background="{DynamicResource Fog}" BorderBrush="{DynamicResource Starlight}" BorderThickness="1" CornerRadius="8" Margin="12,0" Padding="10,5">
                     <TextBlock Text="02   Chọn ghế" FontWeight="Bold" Foreground="{DynamicResource WebText}"/>
                 </Border>
                 <TextBlock Text="›     03   Bắp nước     ›     04   Thanh toán" Foreground="{DynamicResource WebMuted}" VerticalAlignment="Center"/>
@@ -129,7 +129,7 @@
                                                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                                             <ItemsControl.ItemTemplate>
                                                                 <DataTemplate>
-                                                                    <Button Width="34" Height="30" Content="{Binding Label}" FontSize="12" FontWeight="SemiBold"
+                                                                    <Button Width="40" Height="36" Content="{Binding Label}" FontSize="12" FontWeight="SemiBold"
                                                                             ToolTip="{Binding Tooltip}" IsEnabled="{Binding CanClick}"
                                                                             ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding Tooltip}"
                                                                             MouseEnter="HighlightNumber" MouseLeave="ClearHighlight"
@@ -149,7 +149,7 @@
                                                                             <ControlTemplate TargetType="Button">
                                                                                 <Grid>
                                                                                     <Border x:Name="Ring" CornerRadius="7" BorderBrush="{DynamicResource WebBlue}" BorderThickness="0" Margin="-2"/>
-                                                                                    <Border x:Name="Bd" CornerRadius="5" BorderThickness="2">
+                                                                                    <Border x:Name="Bd" CornerRadius="6" BorderThickness="1">
                                                                                         <Border.Background>
                                                                                             <MultiBinding Converter="{StaticResource SeatBrush}">
                                                                                                 <Binding Path="Seat.Status"/>
@@ -163,10 +163,9 @@
                                                                                             </MultiBinding>
                                                                                         </Border.BorderBrush>
                                                                                             <Grid>
-                                                                                            <Border x:Name="VipLine" Height="2" Background="{StaticResource Amber}" VerticalAlignment="Top" Margin="7,1" Visibility="Collapsed"/>
+                                                                                            <Border x:Name="VipLine" Height="2" Background="{StaticResource VipSeatBorder}" VerticalAlignment="Top" Margin="7,1" Visibility="Collapsed"/>
                                                                                             <Path x:Name="Unavailable" Stroke="White" StrokeThickness="1.5" Opacity=".65" Data="M 0,24 L 32,0" Stretch="Fill" Margin="4" Visibility="Collapsed"/>
-                                                                                            <Border VerticalAlignment="Bottom" Height="2" CornerRadius="1" Background="{StaticResource Hairline}" Margin="3,0,3,1"/>
-                                                                                            <Rectangle x:Name="LockEdge" Visibility="Collapsed" RadiusX="4" RadiusY="4" Stroke="{StaticResource RadioLine}" StrokeDashArray="2,2"/>
+                                                                                            <Rectangle x:Name="LockEdge" Visibility="Collapsed" RadiusX="4" RadiusY="4" Stroke="{DynamicResource RadioLine}" StrokeDashArray="2,2"/>
                                                                                             <TextBlock x:Name="Marker" FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Bottom" Foreground="White" Margin="0,0,2,0"/>
                                                                                             <ContentPresenter x:Name="SeatNumber" TextElement.Foreground="White" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                                                                         </Grid>
@@ -305,7 +304,7 @@
                                             <Setter Property="Foreground" Value="{DynamicResource WebOk}"/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding MessageIsError}" Value="True">
-                                                    <Setter Property="Foreground" Value="{StaticResource DangerText}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource DangerText}"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>

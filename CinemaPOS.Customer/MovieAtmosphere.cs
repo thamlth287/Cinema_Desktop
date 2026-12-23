@@ -27,8 +27,7 @@ internal static class MovieAtmosphere
         {
             var frame = new Rect(0, 0, 800, 500);
             dc.DrawRectangle(new ImageBrush(background) { Stretch = Stretch.UniformToFill }, null, frame);
-            dc.DrawRectangle(new SolidColorBrush(GalaxyTokens.Accent(mood)) { Opacity = .15 }, null, frame);
-            dc.DrawRectangle(new SolidColorBrush(GalaxyTokens.Shadow) { Opacity = .66 }, null, frame);
+            dc.DrawRectangle(new SolidColorBrush(GalaxyTokens.Shadow) { Opacity = .30 }, null, frame);
         }
         var result = new DrawingBrush(art) { Stretch = Stretch.UniformToFill };
         result.Freeze();

@@ -5,22 +5,22 @@
     <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="28,14,28,32" MaxWidth="1280">
         <StackPanel DockPanel.Dock="Top">
-            <Border Style="{StaticResource GalaxyBanner}" Padding="18,10">
+            <Border Style="{StaticResource GalaxyBanner}" Padding="20,16">
             <StackPanel>
             <DockPanel>
                 <Button DockPanel.Dock="Right" Style="{StaticResource WebButton}" Content="Tải lại" Click="Refresh"/>
-                <TextBlock Text="Dịch vụ thành viên" Style="{StaticResource WebH1}" TextWrapping="Wrap" Foreground="White" FontSize="28"/>
+                <TextBlock Text="Dịch vụ thành viên" Style="{StaticResource WebH1}" TextWrapping="Wrap" Foreground="{DynamicResource WebTitle}" FontSize="28"/>
             </DockPanel>
-            <TextBlock x:Name="Summary" TextWrapping="Wrap" Margin="0,8,0,0" FontWeight="SemiBold" Foreground="{StaticResource FeatureCopy}"/>
+            <TextBlock x:Name="Summary" TextWrapping="Wrap" Margin="0,8,0,0" FontWeight="SemiBold" Foreground="{DynamicResource FeatureCopy}"/>
             </StackPanel>
             </Border>
-            <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Line}" Margin="0,0,0,6">
+            <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Line}" Margin="0,0,0,12">
                 <WrapPanel x:Name="Tabs"/>
             </Border>
-            <TextBlock x:Name="Status" Margin="0,0,0,6" TextWrapping="Wrap" Foreground="{DynamicResource WebWarn}" AutomationProperties.LiveSetting="Polite"/>
+            <TextBlock x:Name="Status" Margin="0,0,0,12" TextWrapping="Wrap" Foreground="{DynamicResource WebWarn}" AutomationProperties.LiveSetting="Polite"/>
         </StackPanel>
 
-            <StackPanel x:Name="List" Margin="0,8,12,0"/>
+            <StackPanel x:Name="List" Margin="0,12,0,0"/>
     </StackPanel>
     </ScrollViewer>
 </UserControl>

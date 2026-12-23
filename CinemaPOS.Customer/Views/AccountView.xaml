@@ -8,7 +8,7 @@
             <TextBlock Text="Đang xử lý yêu cầu tài khoản…" Margin="0,0,0,8"
                        Visibility="{Binding Working, Converter={StaticResource BoolToVis}}"/>
             <DockPanel>
-                <Button DockPanel.Dock="Right" Style="{StaticResource WebButton}" ContentTemplate="{StaticResource CloseIcon}" Content="Đóng" Padding="10,2" MinHeight="30" Command="{Binding CloseCommand}"/>
+                <Button DockPanel.Dock="Right" Style="{StaticResource WebButton}" ContentTemplate="{StaticResource CloseIcon}" Content="Đóng" Padding="12,8" MinHeight="44" Command="{Binding CloseCommand}"/>
                 <TextBlock Text="Tài khoản thành viên" Style="{StaticResource H2}" Margin="0" VerticalAlignment="Center"/>
             </DockPanel>
             <!-- Chọn đăng nhập / đăng ký -->

@@ -31,8 +31,8 @@
                                 <Setter Property="Cursor" Value="Arrow"/>
                             </Trigger>
                             <Trigger Property="Tag" Value="active">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource PageActive}"/>
-                                <Setter Property="Foreground" Value="White"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PageActive}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource WebText}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -55,12 +55,12 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <Border x:Name="Atmosphere" Grid.Column="1" CornerRadius="18" Padding="26,32" Background="{x:Static local:Galaxy.Horizon}"
+                    <Border x:Name="Atmosphere" Grid.Column="1" CornerRadius="12" Padding="0" Background="{x:Static local:Galaxy.Horizon}"
                             DataContextChanged="FilmChanged" VerticalAlignment="Center">
-                        <Grid x:Name="Media" Height="286">
-                            <Border x:Name="PosterFrame" Width="186" Height="279" HorizontalAlignment="Center" CornerRadius="12" BorderThickness="2" BorderBrush="{StaticResource Ice}">
+                        <Grid x:Name="Media" Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={x:Static local:Ratio.SixteenNine}}">
+                            <Border x:Name="PosterFrame" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource Line}">
                                 <Border.Background>
-                                    <ImageBrush ImageSource="{Binding Poster, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill"/>
+                                    <ImageBrush ImageSource="{Binding Poster, Converter={StaticResource ImageUrl}, ConverterParameter=wide}" Stretch="UniformToFill"/>
                                 </Border.Background>
                             </Border>
                         </Grid>
@@ -103,7 +103,7 @@
                     <WrapPanel>
                         <DatePicker Style="{StaticResource WebDatePicker}" Language="vi-VN" local:DatePickerPast.Block="True"
                                     SelectedDate="{Binding PickedDate, Mode=TwoWay}" DisplayDate="{Binding Today, Mode=OneTime}"/>
-                        <Button Style="{StaticResource WebPrimary}" Content="Xem suất chiếu" Margin="16,0,0,0" MinHeight="50" Padding="24,0"
+                        <Button Style="{StaticResource WebPrimary}" Content="Xem suất chiếu" Margin="12,0,0,8" MinHeight="50" Padding="24,0"
                                 FontSize="16.5" Command="{Binding ShowScreeningsCommand}"/>
                     </WrapPanel>
                 </StackPanel>

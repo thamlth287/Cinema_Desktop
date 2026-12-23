@@ -13,9 +13,9 @@
                     Command="{Binding RetryLogoutCommand}" HorizontalAlignment="Center"/>
         </StackPanel>
     <Grid Visibility="{Binding LogoutLocked, Converter={StaticResource InverseBoolToVis}}">
-        <!-- Thu nhỏ toàn bộ giao diện cho vừa màn hình. Mặc định 0.88; MainWindow.xaml.cs giảm thêm trên màn hình nhỏ. -->
+        <!-- Thu nhỏ toàn bộ giao diện cho vừa màn hình. Mặc định 0.94; MainWindow.xaml.cs giảm thêm trên màn hình nhỏ. -->
         <Grid.LayoutTransform>
-            <ScaleTransform x:Name="UiScale" ScaleX="0.88" ScaleY="0.88"/>
+            <ScaleTransform x:Name="UiScale" ScaleX="0.94" ScaleY="0.94"/>
         </Grid.LayoutTransform>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -25,7 +25,7 @@
 
         <!-- Header tối, bên trong là khung menu kính bo tròn: logo · menu · tài khoản · trợ lý -->
         <Grid SizeChanged="ResizeHeader">
-            <Border x:Name="CompactNav" Visibility="Collapsed" Background="{StaticResource Topbar}" Padding="10">
+            <Border x:Name="CompactNav" Visibility="Collapsed" Background="{DynamicResource Topbar}" Padding="10">
                 <WrapPanel HorizontalAlignment="Center">
                     <Button Style="{StaticResource GlassButton}" Content="Quay lại" Command="{Binding BackCommand}" Margin="3" Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVis}}"/>
                     <Button Style="{StaticResource GlassButton}" Content="Sáng / tối" Click="ToggleTheme" Margin="3"/>
@@ -35,7 +35,7 @@
                     <Button Style="{StaticResource WebPrimary}" Content="Lịch chiếu" Command="{Binding ScheduleCommand}" Margin="3"/>
                 </WrapPanel>
             </Border>
-            <Border x:Name="FullNav" Padding="24,8" Background="{StaticResource Topbar}" BorderThickness="0,0,0,1" BorderBrush="{StaticResource Divider}">
+            <Border x:Name="FullNav" Padding="24,8" Background="{DynamicResource Topbar}" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Divider}">
                 <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Center">
                 <Grid MinWidth="1170">
                     <Grid.ColumnDefinitions>
@@ -45,7 +45,7 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Style="{StaticResource GlassButton}" ContentTemplate="{StaticResource BackIcon}" Content="Quay lại" FontSize="20" Padding="12,0,12,3" Margin="0,0,14,0"
+                        <Button Style="{StaticResource GlassButton}" ContentTemplate="{StaticResource BackIcon}" Content="Quay lại" FontSize="20" Padding="12,8" Margin="0,0,14,0"
                                 ToolTip="Quay lại" Command="{Binding BackCommand}"
                                 Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVis}}"/>
                         <ContentControl VerticalAlignment="Center">
@@ -59,8 +59,8 @@
                                 <Path Fill="White" Data="M18,15 L28,21 18,27 Z"/>
                                 <Ellipse Width="7" Height="7" Fill="{StaticResource OrbitLight}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,5,1,0"/>
                             </Grid>
-                            <TextBlock VerticalAlignment="Center" FontSize="25" FontWeight="Bold" Foreground="White" TextWrapping="NoWrap">
-                                <Run Text="Cinema"/><Run Text="Hub" Foreground="{StaticResource LogoText}"/>
+                            <TextBlock VerticalAlignment="Center" FontSize="25" FontWeight="Bold" Foreground="{DynamicResource HeaderTitle}" TextWrapping="NoWrap">
+                                <Run Text="Cinema"/><Run Text="Hub" Foreground="{DynamicResource LogoText}"/>
                             </TextBlock>
                             </StackPanel>
                         </ContentControl>
@@ -75,9 +75,9 @@
                                     <Style TargetType="Button" BasedOn="{StaticResource GlassNavButton}">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Section}" Value="home">
-                                                <Setter Property="BorderBrush" Value="{StaticResource Starlight}"/>
+                                                <Setter Property="BorderBrush" Value="{DynamicResource Starlight}"/>
                                                 <Setter Property="FontWeight" Value="SemiBold"/>
-                                                <Setter Property="Foreground" Value="White"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource HeaderTitle}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -88,9 +88,9 @@
                                     <Style TargetType="Button" BasedOn="{StaticResource GlassNavButton}">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Section}" Value="schedule">
-                                                <Setter Property="BorderBrush" Value="{StaticResource Starlight}"/>
+                                                <Setter Property="BorderBrush" Value="{DynamicResource Starlight}"/>
                                                 <Setter Property="FontWeight" Value="SemiBold"/>
-                                                <Setter Property="Foreground" Value="White"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource HeaderTitle}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -101,9 +101,9 @@
                                     <Style TargetType="Button" BasedOn="{StaticResource GlassNavButton}">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Section}" Value="tickets">
-                                                <Setter Property="BorderBrush" Value="{StaticResource Starlight}"/>
+                                                <Setter Property="BorderBrush" Value="{DynamicResource Starlight}"/>
                                                 <Setter Property="FontWeight" Value="SemiBold"/>
-                                                <Setter Property="Foreground" Value="White"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource HeaderTitle}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -116,10 +116,10 @@
                         <Button x:Name="ThemeButton" Click="ToggleTheme" Style="{StaticResource GlassButton}"
                                 Padding="9,6" Margin="0,0,8,0"/>
                         <Button Style="{StaticResource GlassButton}" Click="OpenCommands" Margin="0,0,12,0" Padding="10,5"
-                                Width="208" Background="{StaticResource Fog}" BorderBrush="{StaticResource Edge}" ToolTip="Tìm phim và mở lệnh nhanh">
+                                Width="208" Background="{DynamicResource Fog}" BorderBrush="{DynamicResource Edge}" ToolTip="Tìm phim và mở lệnh nhanh">
                             <DockPanel>
-                                <Path Stroke="{StaticResource HeaderCopy}" StrokeThickness="1.6" Data="M14,8 A6,6 0 1 1 2,8 A6,6 0 1 1 14,8 M12,12 L17,17" Margin="0,0,10,0"/>
-                                <TextBlock DockPanel.Dock="Right" Text="Ctrl+K" Foreground="{StaticResource HeaderCaption}" FontSize="12" Margin="30,2,0,0"/>
+                                <Path Stroke="{DynamicResource HeaderCopy}" StrokeThickness="1.6" Data="M14,8 A6,6 0 1 1 2,8 A6,6 0 1 1 14,8 M12,12 L17,17" Margin="0,0,10,0"/>
+                                <TextBlock DockPanel.Dock="Right" Text="Ctrl+K" Foreground="{DynamicResource HeaderCaption}" FontSize="12" Margin="30,2,0,0"/>
                                 <TextBlock Text="Tìm phim…" VerticalAlignment="Center"/>
                             </DockPanel>
                         </Button>
@@ -129,18 +129,18 @@
                             <ToggleButton x:Name="ProfileToggle" Background="Transparent" BorderThickness="0" Cursor="Hand" Padding="12,8">
                                 <ToggleButton.Template>
                                     <ControlTemplate TargetType="ToggleButton">
-                                        <Border Background="{StaticResource ControlGlass}" CornerRadius="10" Padding="14,9" BorderThickness="0,0,0,2" x:Name="ProfileEdge">
+                                        <Border Background="{DynamicResource ControlGlass}" CornerRadius="10" Padding="14,9" BorderThickness="0,0,0,2" x:Name="ProfileEdge">
                                             <ContentPresenter/>
                                         </Border>
                                         <ControlTemplate.Triggers>
-                                            <DataTrigger Binding="{Binding Section}" Value="member"><Setter TargetName="ProfileEdge" Property="BorderBrush" Value="{StaticResource Starlight}"/></DataTrigger>
-                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ProfileEdge" Property="Background" Value="{StaticResource Hover}"/></Trigger>
+                                            <DataTrigger Binding="{Binding Section}" Value="member"><Setter TargetName="ProfileEdge" Property="BorderBrush" Value="{DynamicResource Starlight}"/></DataTrigger>
+                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ProfileEdge" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </ToggleButton.Template>
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{Binding CustomerLabel}" Foreground="White" TextTrimming="CharacterEllipsis" MaxWidth="150"/>
-                                    <TextBlock Text="  ⌄" Foreground="{StaticResource Ice}"/>
+                                    <TextBlock Text="{Binding CustomerLabel}" Foreground="{DynamicResource HeaderTitle}" TextTrimming="CharacterEllipsis" MaxWidth="150"/>
+                                    <TextBlock Text="  ⌄" Foreground="{DynamicResource Ice}"/>
                                 </StackPanel>
                             </ToggleButton>
                             <Popup PlacementTarget="{Binding ElementName=ProfileToggle}" Placement="Bottom" StaysOpen="False"
@@ -169,20 +169,20 @@
                 Visibility="{Binding Notice, Converter={StaticResource NullToVis}}">
             <Border.Style>
                 <Style TargetType="Border">
-                    <Setter Property="Background" Value="{StaticResource NoticeOk}"/>
-                    <Setter Property="BorderBrush" Value="{StaticResource NoticeOkLine}"/>
+                    <Setter Property="Background" Value="{DynamicResource NoticeOk}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource NoticeOkLine}"/>
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding NoticeIsError}" Value="True">
-                            <Setter Property="Background" Value="{StaticResource NoticeError}"/>
-                            <Setter Property="BorderBrush" Value="{StaticResource NoticeErrorLine}"/>
+                            <Setter Property="Background" Value="{DynamicResource NoticeError}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource NoticeErrorLine}"/>
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>
             </Border.Style>
             <DockPanel>
-                <Button DockPanel.Dock="Right" ContentTemplate="{StaticResource CloseIcon}" Content="Đóng" Style="{StaticResource WebLink}" Foreground="{StaticResource HeaderTitle}" FontSize="14"
+                <Button DockPanel.Dock="Right" ContentTemplate="{StaticResource CloseIcon}" Content="Đóng" Style="{StaticResource WebLink}" Foreground="{DynamicResource HeaderTitle}" FontSize="14"
                         VerticalAlignment="Center" Command="{Binding CloseNoticeCommand}"/>
-                <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{StaticResource HeaderTitle}"/>
+                <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource HeaderTitle}"/>
             </DockPanel>
         </Border>
 
@@ -258,14 +258,16 @@
         </Grid>
     </Grid>
         <Grid x:Name="NightSky" Panel.ZIndex="-1" IsHitTestVisible="False" ClipToBounds="True">
-            <Image Source="/Assets/Images/Backgrounds/space-deep-bg.jpg" Stretch="UniformToFill" Opacity=".88"/>
-            <Image Source="/Assets/Images/Backgrounds/earth-horizon-bg.jpg" VerticalAlignment="Top"
-                   Height="490" Stretch="UniformToFill" Opacity=".25" OpacityMask="{StaticResource FadeEdges}"/>
-            <Rectangle Fill="{StaticResource SkyWash}"/>
+            <Image Source="/Assets/Images/Backgrounds/earth-soft-bg.jpg" Stretch="UniformToFill" Opacity=".94"
+                   RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False">
+                <Image.Effect><BlurEffect Radius="3" RenderingBias="Quality"/></Image.Effect>
+                <Image.CacheMode><BitmapCache/></Image.CacheMode>
+            </Image>
+            <Rectangle Fill="{DynamicResource SkyWash}"/>
         </Grid>
-        <Border Visibility="{Binding IdleWarning, Converter={StaticResource BoolToVis}}" Background="{StaticResource WarningBar}"
+        <Border Visibility="{Binding IdleWarning, Converter={StaticResource BoolToVis}}" Background="{DynamicResource WarningBar}"
                 Padding="16" VerticalAlignment="Top" HorizontalAlignment="Center" IsHitTestVisible="False">
-            <TextBlock Foreground="White" Text="Sắp tự đăng xuất. Chạm màn hình hoặc nhấn phím để tiếp tục." FontWeight="Bold"/>
+            <TextBlock Foreground="{DynamicResource WarningText}" Text="Sắp tự đăng xuất. Chạm màn hình hoặc nhấn phím để tiếp tục." FontWeight="Bold"/>
         </Border>
     </Grid>
 </Window>

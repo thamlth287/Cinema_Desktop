@@ -15,13 +15,13 @@
     <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0">
         <DockPanel>
             <!-- Đầu khung -->
-            <Border DockPanel.Dock="Top" Background="{StaticResource HeaderBrush}" Padding="14,10">
+            <Border DockPanel.Dock="Top" Background="{DynamicResource HeaderBrush}" Padding="14,10">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource NavButton}" FontSize="12.5" Content="Cuộc trò chuyện mới"
                             IsEnabled="{Binding IsSending, Converter={x:Static local:InvertBool.Instance}}" Command="{Binding NewCommand}"/>
                     <StackPanel>
-                        <TextBlock Text="Trợ lý đặt vé" Foreground="White" FontWeight="Bold" FontSize="16"/>
-                        <TextBlock Text="Gợi ý phim · tìm suất · giữ ghế · lập đơn" Foreground="{StaticResource HeaderCaption}" FontSize="12"/>
+                        <TextBlock Text="Trợ lý đặt vé" Foreground="{DynamicResource HeaderTitle}" FontWeight="Bold" FontSize="16"/>
+                        <TextBlock Text="Gợi ý phim · tìm suất · giữ ghế · lập đơn" Foreground="{DynamicResource HeaderCaption}" FontSize="12"/>
                     </StackPanel>
                 </DockPanel>
             </Border>
@@ -64,9 +64,9 @@
                             <DataTemplate>
                                 <StackPanel Margin="0,0,0,12">
                                     <!-- Câu khách hỏi -->
-                                    <Border Background="{StaticResource ChatQuestion}" CornerRadius="12,12,2,12" Padding="10,7"
+                                    <Border Background="{DynamicResource ChatQuestion}" CornerRadius="12,12,2,12" Padding="14,10"
                                             HorizontalAlignment="Right" MaxWidth="320" Margin="40,0,0,6">
-                                        <TextBlock Text="{Binding Question}" Foreground="White"/>
+                                        <TextBlock Text="{Binding Question}" Foreground="{DynamicResource HeaderTitle}"/>
                                     </Border>
                                     <!-- Trạng thái khi đang xử lý -->
                                     <TextBlock Text="{Binding Status}" Style="{StaticResource MutedText}" FontStyle="Italic"
@@ -98,10 +98,10 @@
                                                             <DataTemplate>
                                                                 <Border Style="{StaticResource Card}" Padding="10" Margin="0,0,0,6">
                                                                     <DockPanel>
-                                                                        <Border DockPanel.Dock="Left" Width="64" Height="92" CornerRadius="8" Margin="0,0,10,0"
+                                                                        <Border DockPanel.Dock="Left" Width="112" Height="63" CornerRadius="8" Margin="0,0,10,0"
                                                                                 Background="{StaticResource Screen}" ClipToBounds="True"
                                                                                 Visibility="{Binding Image, Converter={StaticResource NullToVis}}">
-                                                                            <Image Source="{Binding Image, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill"/>
+                                                                            <Image Source="{Binding Image, Converter={StaticResource ImageUrl}, ConverterParameter=wide}" Stretch="UniformToFill"/>
                                                                         </Border>
                                                                         <StackPanel>
                                                                             <TextBlock Text="{Binding Title}" FontWeight="Bold" Foreground="{DynamicResource Deep}"/>

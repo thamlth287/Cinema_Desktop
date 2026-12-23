@@ -38,8 +38,8 @@ public partial class HomeView : UserControl
         CopyColumn.Width = compact ? new GridLength(0) : new GridLength(3.8, GridUnitType.Star);
         Grid.SetColumn(FeatureCopy, compact ? 1 : 0);
         Grid.SetRow(FeatureCopy, compact ? 1 : 0);
-        FeatureCopy.Background = compact ? (Brush)FindResource("ControlBar") : null;
-        FeatureCopy.Margin = compact ? new Thickness(0,16,0,0) : new Thickness(12,0,28,0);
+        FeatureCopy.Background = null;
+        FeatureCopy.Margin = compact ? new Thickness(0,20,0,0) : new Thickness(12,0,28,0);
     }
 
     private void ArrangeQuickCards(object sender, SizeChangedEventArgs e)
@@ -58,14 +58,14 @@ public partial class HomeView : UserControl
     private void FitColumns(object sender, SizeChangedEventArgs e)
     {
         if (e.WidthChanged && sender is System.Windows.Controls.Primitives.UniformGrid grid)
-            grid.Columns = e.NewSize.Width >= 1280 ? 4 : e.NewSize.Width >= 820 ? 3 : e.NewSize.Width >= 510 ? 2 : 1;
+            grid.Columns = e.NewSize.Width >= 1220 ? 4 : e.NewSize.Width >= 850 ? 3 : e.NewSize.Width >= 540 ? 2 : 1;
     }
 
     private void FitPoster(object sender, SizeChangedEventArgs e)
     {
         var poster = (Border)sender;
         if (e.WidthChanged && e.NewSize.Width > 0)
-            poster.Height = e.NewSize.Width * 1.5;
+            poster.Height = e.NewSize.Width * 9.0 / 16.0;
         poster.Clip = new RectangleGeometry(new Rect(e.NewSize), 12, 12);
     }
 }

@@ -11,13 +11,13 @@
             </Grid.RowDefinitions>
             <Border Background="{StaticResource Screen}" Padding="16,10">
                 <DockPanel>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource NavButton}" ContentTemplate="{StaticResource CloseIcon}" Content="Đóng" Command="{Binding CloseCommand}"/>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource NavButton}" Foreground="White" ContentTemplate="{StaticResource CloseIcon}" Content="Đóng" Command="{Binding CloseCommand}"/>
                     <TextBlock Text="{Binding Title, StringFormat='Trailer · {0}'}" Foreground="White" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </DockPanel>
             </Border>
             <MediaElement x:Name="Player" Grid.Row="1" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform"
                           MediaOpened="Player_MediaOpened" MediaFailed="Player_MediaFailed" MediaEnded="Player_MediaEnded"/>
-            <TextBlock x:Name="StatusText" Grid.Row="1" Text="Đang tải trailer…" Foreground="{StaticResource HeaderCaption}" FontSize="16"
+            <TextBlock x:Name="StatusText" Grid.Row="1" Text="Đang tải trailer…" Foreground="White" FontSize="16"
                        HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Margin="40"/>
             <Border Grid.Row="2" Background="{StaticResource Screen}" Padding="12,8">
                 <StackPanel Orientation="Horizontal">

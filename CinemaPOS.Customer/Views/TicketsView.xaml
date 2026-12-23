@@ -7,8 +7,8 @@
         <StackPanel Margin="32,24,32,48" MaxWidth="1200">
             <Border Style="{StaticResource GalaxyBanner}">
                 <StackPanel HorizontalAlignment="Left">
-                    <TextBlock Text="Vé của tôi" Style="{StaticResource WebH1}" Foreground="White"/>
-                    <TextBlock Text="Lịch sử giao dịch và hoàn vé" Foreground="{StaticResource FeatureCopy}" Margin="0,4,0,0"/>
+                    <TextBlock Text="Vé của tôi" Style="{StaticResource WebH1}" Foreground="{DynamicResource WebTitle}"/>
+                    <TextBlock Text="Lịch sử giao dịch và hoàn vé" Foreground="{DynamicResource FeatureCopy}" Margin="0,4,0,0"/>
                 </StackPanel>
             </Border>
             <TextBlock Style="{StaticResource WebMutedText}" Margin="0,0,0,20"

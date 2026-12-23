@@ -7,8 +7,8 @@
         <StackPanel x:Name="TicketSheet" Margin="32,24,32,48" MaxWidth="1140">
             <Border Style="{StaticResource GalaxyBanner}">
                 <StackPanel>
-                    <TextBlock Text="{Binding Title}" Style="{StaticResource WebH1}" Foreground="White"/>
-                    <TextBlock Text="{Binding Status}" Foreground="{StaticResource FeatureCopy}" Margin="0,4,0,0"/>
+                    <TextBlock Text="{Binding Title}" Style="{StaticResource WebH1}" Foreground="{DynamicResource WebTitle}"/>
+                    <TextBlock Text="{Binding Status}" Foreground="{DynamicResource FeatureCopy}" Margin="0,4,0,0"/>
                 </StackPanel>
             </Border>
 
@@ -57,12 +57,12 @@
             <ItemsControl ItemsSource="{Binding Tickets}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Style="{StaticResource GlassPanel}" Margin="0,0,0,12" Padding="20,14" BorderBrush="{StaticResource CardStripe}" BorderThickness="5,1,1,1">
+                        <Border Style="{StaticResource GlassPanel}" Margin="0,0,0,12" Padding="20,14" BorderBrush="{DynamicResource CardStripe}" BorderThickness="5,1,1,1">
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding Price, Converter={StaticResource Money}}" FontWeight="SemiBold" VerticalAlignment="Center"
                                            Margin="12,0,0,0"/>
                                 <Line DockPanel.Dock="Right" X1="0" X2="0" Y1="0" Y2="1" Stretch="Fill"
-                                      Stroke="{StaticResource TearLine}" StrokeDashArray="3,4" Margin="14,0,4,0"/>
+                                      Stroke="{DynamicResource TearLine}" StrokeDashArray="3,4" Margin="14,0,4,0"/>
                                 <StackPanel>
                                     <TextBlock FontWeight="SemiBold" FontSize="16" Foreground="{DynamicResource WebHeading}">
                                         <Run Text="{Binding MovieTitle, Mode=OneWay}"/> · <Run Text="{Binding Format, Mode=OneWay}"/>

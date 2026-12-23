@@ -434,6 +434,15 @@ public class CustomerFlowTests
                 var app = new App();
                 app.InitializeComponent();
                 var window = new MainWindow { DataContext = Main() };
+                var darkSurface = ((System.Windows.Media.SolidColorBrush)window.FindResource("Surface")).Color;
+                var darkText = ((System.Windows.Media.SolidColorBrush)window.FindResource("HeaderTitle")).Color;
+                window.ApplyTheme(true);
+                Assert.NotEqual(darkSurface, ((System.Windows.Media.SolidColorBrush)window.FindResource("Surface")).Color);
+                Assert.NotEqual(darkText, ((System.Windows.Media.SolidColorBrush)window.FindResource("HeaderTitle")).Color);
+                Assert.Equal(System.Windows.Visibility.Visible, ((System.Windows.Controls.Grid)window.FindName("NightSky")).Visibility);
+                window.ApplyTheme(false);
+                Assert.Equal(darkSurface, ((System.Windows.Media.SolidColorBrush)window.FindResource("Surface")).Color);
+                Assert.Equal(darkText, ((System.Windows.Media.SolidColorBrush)window.FindResource("HeaderTitle")).Color);
                 var root = Assert.IsType<System.Windows.Controls.Grid>(window.Content);
                 var content = Assert.IsType<System.Windows.Controls.Grid>(root.Children[1]);
                 var main = (MainViewModel)window.DataContext;
@@ -512,8 +521,11 @@ public class CustomerFlowTests
                         var decodedArt = Assert.IsType<System.Windows.Media.Imaging.BitmapImage>(
                             images.Convert(path, typeof(System.Windows.Media.ImageSource), kind, System.Globalization.CultureInfo.InvariantCulture));
                         Assert.True(decodedArt.PixelHeight > 0 && decodedArt.PixelWidth > 0, file);
+                        if (kind == "wide") Assert.True(decodedArt.PixelWidth > decodedArt.PixelHeight, file);
                     }
                 }
+                var background = new System.Windows.Media.Imaging.BitmapImage(Galaxy.Earth);
+                Assert.True(background.PixelWidth >= 1500 && background.PixelHeight >= 1000);
                 var uri = Galaxy.LocalPhoto(poster);
                 Assert.NotNull(uri);
                 var decoded = new System.Windows.Media.Imaging.BitmapImage(uri);
@@ -545,7 +557,8 @@ public class CustomerFlowTests
                     }
                     Assert.Equal(1, System.Windows.Controls.Grid.GetColumn(quickCards));
                     var stage = Assert.IsType<System.Windows.Controls.Grid>(films.FindName("PosterStage"));
-                    Assert.InRange(stage.ActualHeight, 290, 330);
+                    Assert.True(stage.ActualWidth > 0);
+                    Assert.InRange(stage.ActualHeight, stage.ActualWidth * 9 / 16 - 2, stage.ActualWidth * 9 / 16 + 2);
                     var bill = Assert.IsType<System.Windows.Controls.Border>(seats.FindName("BillPanel"));
                     Assert.Equal(1, System.Windows.Controls.Grid.GetColumn(bill));
                 }
@@ -558,7 +571,7 @@ public class CustomerFlowTests
         }) { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        await loaded.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        await loaded.Task.WaitAsync(TimeSpan.FromSeconds(30));
     }
 
     [Fact]

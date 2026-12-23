@@ -33,7 +33,7 @@ public static class Galaxy
 
     internal static IEnumerable<string> PhotoNames => Photos;
 
-    public static readonly Uri Earth = new("pack://application:,,,/CinemaPOS.Customer;component/Assets/Images/Backgrounds/earth-horizon-bg.jpg");
+    public static readonly Uri Earth = new("pack://application:,,,/CinemaPOS.Customer;component/Assets/Images/Backgrounds/earth-soft-bg.jpg");
     public static Brush Horizon { get; } = new ImageBrush(new BitmapImage(Earth)) { Stretch = Stretch.UniformToFill };
 
     public static Uri? LocalPhoto(string? path, bool wide = false)

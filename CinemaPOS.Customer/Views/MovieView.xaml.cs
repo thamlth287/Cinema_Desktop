@@ -55,13 +55,6 @@ public partial class MovieView : UserControl
         if (e.NewValue is not AppMovieDto movie) return;
         var mood = MovieAtmosphere.Classify(movie.Genre);
         Atmosphere.Background = MovieAtmosphere.Draw(movie, mood);
-        PosterFrame.BorderBrush = new SolidColorBrush(GalaxyTokens.Accent(mood));
-        PosterFrame.CornerRadius = new CornerRadius(mood switch
-        {
-            FilmMood.Family => 24,
-            FilmMood.Action => 5,
-            _ => 14
-        });
-        FilmTitle.FontWeight = mood == FilmMood.Romance ? FontWeights.Normal : FontWeights.SemiBold;
+        PosterFrame.SetResourceReference(Border.BorderBrushProperty, "Line");
     }
 }
