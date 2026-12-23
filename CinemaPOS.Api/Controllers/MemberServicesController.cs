@@ -303,7 +303,7 @@ public sealed class MemberServicesController(AppDbContext db, IConfiguration set
                     {
                         var card = await db.GiftCards.AsNoTracking().SingleAsync(g => g.Id == a.ReferenceId);
                         state = !card.IsActive ? "Đã khóa" : card.ExpiresAtUtc <= now ? "Hết hạn" : card.Balance == 0 ? "Đã dùng hết" : $"{card.Balance:N0} đ";
-                        if (card.IsActive && !(card.ExpiresAtUtc <= now) && card.Balance > 0)
+                        if (card.IsActive && card.ExpiresAtUtc > now && card.Balance > 0)
                         {
                             giftCode = card.Code;
                             giftLabel = $"Thẻ quà tặng · {card.Balance:N0} đ · {card.Code[^4..]}";

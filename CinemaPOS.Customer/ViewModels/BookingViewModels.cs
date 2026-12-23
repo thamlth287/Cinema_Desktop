@@ -165,10 +165,12 @@ public sealed partial class SeatsViewModel : PageViewModel
         }
     }
 
+    public ProductDto? QuickCombo { get; set; }
+
     private bool CanContinue() => !Busy && CanCheckout && Map?.HoldExpiresUtc > Api.UtcNow;
 
     [RelayCommand(CanExecute = nameof(CanContinue))]
-    private Task ContinueAsync() => CanContinue() ? Main.OpenCheckoutAsync(showtimeId) : Task.CompletedTask;
+    private Task ContinueAsync() => CanContinue() ? Main.OpenCheckoutAsync(showtimeId, combo: QuickCombo) : Task.CompletedTask;
 
     [RelayCommand] private Task RefreshSeatsAsync() => Main.RunAsync(LoadAsync);
     public int[] GroupSizes { get; } = [1, 2, 3, 4, 5, 6];
@@ -232,8 +234,9 @@ public sealed partial class CheckoutViewModel : PageViewModel
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private DateTime? holdExpires;
 
-    public CheckoutViewModel(MainViewModel main, int showtimeId, Guid? draft) : base(main)
+    public CheckoutViewModel(MainViewModel main, int showtimeId, Guid? draft, ProductDto? combo = null) : base(main)
     {
+        if (combo != null && draft == null) Combos.Add(new ComboItem(combo, 1));
         this.showtimeId = showtimeId;
         this.draft = draft;
         timer.Tick += (_, _) => Tick();

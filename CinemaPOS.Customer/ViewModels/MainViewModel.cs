@@ -148,8 +148,8 @@ public sealed partial class MainViewModel : ObservableObject
     // đăng nhập xong thì đi tiếp đúng màn hình đang định mở.
     public Task OpenSeatsAsync(int showtimeId, int groupSize = 2) =>
         RequireMemberAsync(() => NavigateAsync(new SeatsViewModel(this, showtimeId) { GroupSize = groupSize }));
-    public Task OpenCheckoutAsync(int showtimeId, Guid? draft = null) =>
-        RequireMemberAsync(() => NavigateAsync(new CheckoutViewModel(this, showtimeId, draft)));
+    public Task OpenCheckoutAsync(int showtimeId, Guid? draft = null, ProductDto? combo = null) =>
+        RequireMemberAsync(() => NavigateAsync(new CheckoutViewModel(this, showtimeId, draft, combo)));
     public Task OpenReceiptAsync(AppReceiptDto receipt, bool push = true) =>
         NavigateAsync(new ReceiptViewModel(this, receipt), push);
 

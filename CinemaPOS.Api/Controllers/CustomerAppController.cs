@@ -225,6 +225,15 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
         await db.CustomerCinemas(includeDemo: true)
             .Select(c => new AppCinemaDto(c.Id, c.IsDemo ? c.Name + " (demo)" : c.Name)).ToListAsync(ct);
 
+    [HttpGet("suat/{showtimeId:int}/combo")]
+    public async Task<IActionResult> QuickCombos(int showtimeId, [FromServices] ProductService products)
+    {
+        var cinema = await db.Showtimes.Where(s => s.Id == showtimeId && !s.Room.Cinema.IsDemo)
+            .Select(s => (int?)s.CinemaId).SingleOrDefaultAsync(HttpContext.RequestAborted);
+        if (cinema is not int id) return NotFound();
+        return Ok((await products.GetForCinemaAsync(id)).Where(p => p.IsCombo && p.Available > 0));
+    }
+
     [HttpGet("lich")]
     public async Task<IActionResult> Schedule(DateOnly? date, int? cinemaId)
     {
