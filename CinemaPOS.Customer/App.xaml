@@ -7,13 +7,13 @@
     <!-- Không dùng StartupUri: cửa sổ được tạo trong App.xaml.cs sau khi đọc cấu hình -->
     <Application.Resources>
         <SolidColorBrush x:Key="WarningText" Color="#F5DCB2"/>
-        <SolidColorBrush x:Key="TitleBar" Color="#24364B"/>
-        <SolidColorBrush x:Key="TrackInk" Color="#72889F"/>
-        <SolidColorBrush x:Key="Fog" Color="#34495D"/>
+        <SolidColorBrush x:Key="TitleBar" Color="#091832"/>
+        <SolidColorBrush x:Key="TrackInk" Color="#639AD4"/>
+        <SolidColorBrush x:Key="Fog" Color="#142D52"/>
         <LinearGradientBrush x:Key="SkyWash" StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#BA24364A" Offset="0"/>
-            <GradientStop Color="#99293D53" Offset=".45"/>
-            <GradientStop Color="#DC223246" Offset="1"/>
+            <GradientStop Color="#B40A1D40" Offset="0"/>
+            <GradientStop Color="#88142E54" Offset=".45"/>
+            <GradientStop Color="#E00B1B37" Offset="1"/>
         </LinearGradientBrush>
         <LinearGradientBrush x:Key="FadeEdges" StartPoint="0,0" EndPoint="0,1">
             <GradientStop Color="Transparent" Offset="0"/>
@@ -64,41 +64,41 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
-        <SolidColorBrush x:Key="Topbar" Color="#28394D"/>
-        <SolidColorBrush x:Key="Divider" Color="#486075"/>
-        <SolidColorBrush x:Key="OrbitCore" Color="#32639C"/>
-        <SolidColorBrush x:Key="OrbitLight" Color="#B6D3F1"/>
-        <SolidColorBrush x:Key="LogoText" Color="#ADD1F4"/>
-        <SolidColorBrush x:Key="ActiveNav" Color="#3F5B78"/>
-        <SolidColorBrush x:Key="Assistant" Color="#365D8A"/>
+        <SolidColorBrush x:Key="Topbar" Color="#0C2040"/>
+        <SolidColorBrush x:Key="Divider" Color="#294E80"/>
+        <SolidColorBrush x:Key="OrbitCore" Color="#1D4ED8"/>
+        <SolidColorBrush x:Key="OrbitLight" Color="#84DAFF"/>
+        <SolidColorBrush x:Key="LogoText" Color="#9FDEFA"/>
+        <SolidColorBrush x:Key="ActiveNav" Color="#205799"/>
+        <SolidColorBrush x:Key="Assistant" Color="#204FC8"/>
         <SolidColorBrush x:Key="Screen" Color="#050A15"/>
-        <SolidColorBrush x:Key="PosterBase" Color="#2A3D51"/>
-        <SolidColorBrush x:Key="PosterShade" Color="#40243344"/>
-        <SolidColorBrush x:Key="Amber" Color="#EFC78B"/>
-        <SolidColorBrush x:Key="PanelDim" Color="#536A81"/>
+        <SolidColorBrush x:Key="PosterBase" Color="#10284A"/>
+        <SolidColorBrush x:Key="PosterShade" Color="#66101D2C"/>
+        <SolidColorBrush x:Key="Amber" Color="#FEBE56"/>
+        <SolidColorBrush x:Key="PanelDim" Color="#315581"/>
         <SolidColorBrush x:Key="OverlayDim" Color="#88050B17"/>
         <SolidColorBrush x:Key="ShortcutDim" Color="#CF050A14"/>
         <SolidColorBrush x:Key="DialogDim" Color="#D90B1A2E"/>
         <SolidColorBrush x:Key="WarningBar" Color="#514333"/>
-        <SolidColorBrush x:Key="ChatQuestion" Color="#405D7C"/>
+        <SolidColorBrush x:Key="ChatQuestion" Color="#194FAC"/>
         <SolidColorBrush x:Key="Hairline" Color="#596E84"/>
-        <SolidColorBrush x:Key="ControlGlass" Color="#35495F"/>
-        <SolidColorBrush x:Key="ControlHover" Color="#425B75"/>
-        <SolidColorBrush x:Key="ControlBar" Color="#2C4055"/>
-        <SolidColorBrush x:Key="ControlDot" Color="#8497A9"/>
-        <SolidColorBrush x:Key="ControlActive" Color="#B9DAFC"/>
-        <SolidColorBrush x:Key="FeatureCopy" Color="#D0DCE8"/>
-        <SolidColorBrush x:Key="FeatureLine" Color="#9EC7F0"/>
-        <SolidColorBrush x:Key="HeaderCopy" Color="#DCE6F0"/>
-        <SolidColorBrush x:Key="HeaderCaption" Color="#BDCFE0"/>
-        <SolidColorBrush x:Key="HeaderTitle" Color="#F2F6FA"/>
-        <SolidColorBrush x:Key="HeaderHint" Color="#DFE8F2"/>
-        <SolidColorBrush x:Key="CoverText" Color="#A6C4DD"/>
-        <SolidColorBrush x:Key="ComboBase" Color="#3B5066"/>
-        <SolidColorBrush x:Key="PageActive" Color="#3F5B78"/>
-        <SolidColorBrush x:Key="CardStripe" Color="#668DB5"/>
-        <SolidColorBrush x:Key="TearLine" Color="#89A7C4"/>
-        <SolidColorBrush x:Key="RadioLine" Color="#96AFC5"/>
+        <SolidColorBrush x:Key="ControlGlass" Color="#19365F"/>
+        <SolidColorBrush x:Key="ControlHover" Color="#214E80"/>
+        <SolidColorBrush x:Key="ControlBar" Color="#10284A"/>
+        <SolidColorBrush x:Key="ControlDot" Color="#6F9DD0"/>
+        <SolidColorBrush x:Key="ControlActive" Color="#97ECFF"/>
+        <SolidColorBrush x:Key="FeatureCopy" Color="#D3E4FA"/>
+        <SolidColorBrush x:Key="FeatureLine" Color="#38BDF8"/>
+        <SolidColorBrush x:Key="HeaderCopy" Color="#DCEAFA"/>
+        <SolidColorBrush x:Key="HeaderCaption" Color="#B9D3EC"/>
+        <SolidColorBrush x:Key="HeaderTitle" Color="#F8FAFC"/>
+        <SolidColorBrush x:Key="HeaderHint" Color="#E5EEF4"/>
+        <SolidColorBrush x:Key="CoverText" Color="#B9D3EC"/>
+        <SolidColorBrush x:Key="ComboBase" Color="#1C3B66"/>
+        <SolidColorBrush x:Key="PageActive" Color="#205799"/>
+        <SolidColorBrush x:Key="CardStripe" Color="#397BD2"/>
+        <SolidColorBrush x:Key="TearLine" Color="#8AB9F1"/>
+        <SolidColorBrush x:Key="RadioLine" Color="#9AB3C9"/>
         <SolidColorBrush x:Key="FocusSeat" Color="#B0F9FF"/>
         <SolidColorBrush x:Key="SeatTrim" Color="#A3D8F3FF"/>
         <SolidColorBrush x:Key="NoticeOk" Color="#304B47"/>
@@ -106,21 +106,21 @@
         <SolidColorBrush x:Key="NoticeError" Color="#503A43"/>
         <SolidColorBrush x:Key="NoticeErrorLine" Color="#F0B9BC"/>
         <SolidColorBrush x:Key="DangerText" Color="#FFC1C5"/>
-        <SolidColorBrush x:Key="LoginEdge" Color="#6685A2"/>
-        <SolidColorBrush x:Key="CardGlass" Color="#2C3E52"/>
-        <SolidColorBrush x:Key="Starlight" Color="#9ABDE0"/>
-        <SolidColorBrush x:Key="VipSeatBorder" Color="#799EC9"/>
-        <SolidColorBrush x:Key="CoupleSeatBorder" Color="#A5AEC6"/>
-        <SolidColorBrush x:Key="Hover" Color="#405972"/>
+        <SolidColorBrush x:Key="LoginEdge" Color="#487DB4"/>
+        <SolidColorBrush x:Key="CardGlass" Color="#132C50"/>
+        <SolidColorBrush x:Key="Starlight" Color="#38BDF8"/>
+        <SolidColorBrush x:Key="VipSeatBorder" Color="#669CFF"/>
+        <SolidColorBrush x:Key="CoupleSeatBorder" Color="#818CF8"/>
+        <SolidColorBrush x:Key="Hover" Color="#1D4979"/>
         <SolidColorBrush x:Key="ErrorPanel" Color="#503943"/>
         <!-- Surfaces and accents shared by browsing, seats and checkout. -->
-        <Color x:Key="Midnight">#223246</Color>
-        <Color x:Key="Slate">#293B50</Color>
-        <Color x:Key="Raised">#34495E</Color>
-        <SolidColorBrush x:Key="Surface" Color="#293B50"/>
+        <Color x:Key="Midnight">#0B1B37</Color>
+        <Color x:Key="Slate">#142D50</Color>
+        <Color x:Key="Raised">#1E406D</Color>
+        <SolidColorBrush x:Key="Surface" Color="#142D50"/>
         <SolidColorBrush x:Key="SurfaceRaised" Color="{StaticResource Raised}"/>
-        <SolidColorBrush x:Key="Edge" Color="#496177"/>
-        <SolidColorBrush x:Key="Ice" Color="#B7D4EF"/>
+        <SolidColorBrush x:Key="Edge" Color="#305989"/>
+        <SolidColorBrush x:Key="Ice" Color="#81DAFF"/>
         <CornerRadius x:Key="PanelRadius">12</CornerRadius>
         <Thickness x:Key="PanelPadding">24,20</Thickness>
         <Style x:Key="{x:Static SystemParameters.FocusVisualStyleKey}">
@@ -132,16 +132,16 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Color x:Key="NavyColor">#EFF4F8</Color>
-        <SolidColorBrush x:Key="Navy" Color="#EFF4F8"/>
-        <SolidColorBrush x:Key="Blue" Color="#A9D0F9"/>
-        <SolidColorBrush x:Key="Deep" Color="#EFF4F8"/>
-        <SolidColorBrush x:Key="Soft" Color="#34495E"/>
-        <SolidColorBrush x:Key="Line" Color="#50677C"/>
-        <SolidColorBrush x:Key="Muted" Color="#C5D2E0"/>
-        <SolidColorBrush x:Key="Page" Color="#223246"/>
+        <Color x:Key="NavyColor">#F8FAFC</Color>
+        <SolidColorBrush x:Key="Navy" Color="#F8FAFC"/>
+        <SolidColorBrush x:Key="Blue" Color="#79D4FF"/>
+        <SolidColorBrush x:Key="Deep" Color="#F8FAFC"/>
+        <SolidColorBrush x:Key="Soft" Color="#1B3B64"/>
+        <SolidColorBrush x:Key="Line" Color="#3A6291"/>
+        <SolidColorBrush x:Key="Muted" Color="#BDD3EA"/>
+        <SolidColorBrush x:Key="Page" Color="#0B1B37"/>
         <SolidColorBrush x:Key="Danger" Color="#FFC1C5"/>
-        <SolidColorBrush x:Key="HeaderBrush" Color="#304359"/>
+        <SolidColorBrush x:Key="HeaderBrush" Color="#102849"/>
 
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
         <local:InverseBoolToVisibilityConverter x:Key="InverseBoolToVis"/>
@@ -230,24 +230,24 @@
             <Setter Property="BorderBrush" Value="{DynamicResource Edge}"/>
         </Style>
 
-        <SolidColorBrush x:Key="WebBlue" Color="#A9D0F9"/>
-        <SolidColorBrush x:Key="WebBlueDark" Color="#254E81"/>
-        <SolidColorBrush x:Key="WebHeading" Color="#F0F4F8"/>
-        <SolidColorBrush x:Key="WebTitle" Color="#F4F7FA"/>
-        <SolidColorBrush x:Key="WebText" Color="#EEF3F8"/>
-        <SolidColorBrush x:Key="WebMuted" Color="#C1CFDD"/>
-        <SolidColorBrush x:Key="WebBorder" Color="#50677C"/>
-        <SolidColorBrush x:Key="WebOk" Color="#B1DFC9"/>
-        <SolidColorBrush x:Key="WebWarn" Color="#F4D39A"/>
-        <SolidColorBrush x:Key="WebSoldOut" Color="#FFC1C5"/>
+        <SolidColorBrush x:Key="WebBlue" Color="#79D4FF"/>
+        <SolidColorBrush x:Key="WebBlueDark" Color="#2458D6"/>
+        <SolidColorBrush x:Key="WebHeading" Color="#F8FAFC"/>
+        <SolidColorBrush x:Key="WebTitle" Color="#F8FAFC"/>
+        <SolidColorBrush x:Key="WebText" Color="#F8FAFC"/>
+        <SolidColorBrush x:Key="WebMuted" Color="#BDD3EA"/>
+        <SolidColorBrush x:Key="WebBorder" Color="#3A6291"/>
+        <SolidColorBrush x:Key="WebOk" Color="#8DE7C8"/>
+        <SolidColorBrush x:Key="WebWarn" Color="#FFCB72"/>
+        <SolidColorBrush x:Key="WebSoldOut" Color="#FFA6B5"/>
 
-        <SolidColorBrush x:Key="WebHeaderBrush" Color="#304359"/>
+        <SolidColorBrush x:Key="WebHeaderBrush" Color="#102849"/>
         <SolidColorBrush x:Key="WebHeaderGlowBlue" Color="#00334455"/>
         <SolidColorBrush x:Key="WebHeaderGlowIndigo" Color="#00334455"/>
-        <SolidColorBrush x:Key="GlassBarBrush" Color="#34495E"/>
+        <SolidColorBrush x:Key="GlassBarBrush" Color="#19365F"/>
         <LinearGradientBrush x:Key="LoginBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#2D5C93" Offset="0"/>
-            <GradientStop Color="#315F97" Offset="1"/>
+            <GradientStop Color="#1D4ED8" Offset="0"/>
+            <GradientStop Color="#204FC8" Offset="1"/>
         </LinearGradientBrush>
         <LinearGradientBrush x:Key="FilmShadeBrush" StartPoint="0,1" EndPoint="0,0">
             <GradientStop Color="#E809151E" Offset="0"/>
@@ -258,8 +258,8 @@
         <DropShadowEffect x:Key="CardShadow" Color="#2A5082" Direction="270" ShadowDepth="5" BlurRadius="20" Opacity="0.12"/>
         <DropShadowEffect x:Key="PanelShadow" Color="#264670" Direction="270" ShadowDepth="6" BlurRadius="24" Opacity="0.11"/>
         <!-- Viền thay bóng đổ cho thẻ và khối nội dung trong vùng cuộn -->
-        <SolidColorBrush x:Key="CardEdgeBrush" Color="#496177"/>
-        <SolidColorBrush x:Key="PanelEdgeBrush" Color="#50677C"/>
+        <SolidColorBrush x:Key="CardEdgeBrush" Color="#305989"/>
+        <SolidColorBrush x:Key="PanelEdgeBrush" Color="#3A6291"/>
 
         <!-- Nút trong khung menu kính -->
         <Style x:Key="GlassNavButton" TargetType="Button">

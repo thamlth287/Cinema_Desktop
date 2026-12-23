@@ -32,6 +32,19 @@ def contrast(source):
 
     for label in ("WebText", "WebMuted", "WebHeading", "WebTitle", "WebBlue", "WebWarn"):
         check(label, tokens[label].get("Color"), tokens["Surface"].get("Color"))
+    # Theme changes must preserve readable text on interactive controls,
+    # selected tabs, navigation, chat bubbles and tinted reading surfaces.
+    for fg, bg in (
+        ("HeaderTitle", "Topbar"), ("HeaderCopy", "Topbar"),
+        ("HeaderCaption", "ControlGlass"), ("HeaderTitle", "ChatQuestion"),
+        ("FeatureCopy", "CardGlass"), ("LogoText", "Topbar"),
+        ("WebText", "ActiveNav"), ("WebText", "Soft"),
+        ("WebMuted", "Soft"), ("WebBlue", "Soft"),
+        ("WebText", "Hover"), ("WebBlue", "Hover"),
+        ("WarningText", "WarningBar"),
+    ):
+        if fg in tokens and bg in tokens:
+            check(f"{fg} on {bg}", tokens[fg].get("Color"), tokens[bg].get("Color"))
     if "LoginBrush" in tokens:
         for stop in tokens["LoginBrush"]:
             check("WebPrimary", "FFFFFF", stop.get("Color"))
