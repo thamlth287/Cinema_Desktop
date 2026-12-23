@@ -13,6 +13,7 @@ BASE = "http://127.0.0.1:5298"
 
 def verify(page):
     errors = []
+    page.emulate_media(reduced_motion="reduce")
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("response", lambda res: print(res.status, res.url) if res.request.resource_type in ("document", "fetch") else None)
     page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(BASE + "/") else route.abort())
@@ -33,6 +34,10 @@ def verify(page):
     expect(page.locator("#dang-ky")).to_be_visible()
     page.set_viewport_size({"width": 1366, "height": 850})
     nav.get_by_text("Bắp & nước").click()
+    # HN01 has stock in the demo dataset. Exercise the cinema filter first.
+    page.locator("#cinema").select_option(label="Bỏng Ngô Hà Đông")
+    page.locator(".date-filter button").click()
+    page.wait_for_function("location.search.includes('cinemaId=')")
     quantity = page.locator("#combo-picker [data-product]").first
     quantity.fill("1")
     page.locator("#combo-picker button").click()
@@ -51,12 +56,13 @@ def verify(page):
         input.dispatchEvent(new Event('change', { bubbles: true }));
     }""")
     page.locator(".date-filter button").click()
-    page.wait_for_url("**/lich?date=*")
-    page.locator('button[name="showtimeId"]').first.click()
+    page.wait_for_function("location.search.includes('date=')")
+    page.locator('.times button[name="showtimeId"], .times a[href*="/khach/ghe/"]').first.click()
     seats = page.locator('#seat-map button[data-status="Available"]')
     seats.first.click()
     held = page.locator('#seat-map button[data-status="HeldByMe"]')
     expect(held.first).to_be_visible()
+    expect(held.first).to_have_css("background-color", "rgb(21, 90, 202)")
     assert held.first.evaluate("n => getComputedStyle(n).backgroundColor") != seats.first.evaluate(
         "n => getComputedStyle(n).backgroundColor")
     held.first.click()
