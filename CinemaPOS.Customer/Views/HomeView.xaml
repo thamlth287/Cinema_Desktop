@@ -133,7 +133,7 @@
     <ScrollViewer local:SmoothScroll.Enabled="True" x:Name="Scroller" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="32,24,32,40" MaxWidth="1440">
 
-            <Border CornerRadius="26" Background="{x:Static local:Galaxy.Horizon}" Padding="28,28,28,36">
+            <Border CornerRadius="14" Background="{StaticResource HeaderBrush}" Padding="28,28,28,36">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Visibility" Value="Collapsed"/>

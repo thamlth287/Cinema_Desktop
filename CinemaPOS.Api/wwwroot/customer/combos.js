@@ -1,4 +1,4 @@
-(() => {
+function prepareCombos() {
     const form = document.querySelector("#combo-picker, #combo-cart");
     const receipt = document.querySelector("[data-combo-paid]");
     if (!form && !receipt) return;
@@ -73,4 +73,5 @@
         const quantities = Object.fromEntries(inputs.map(input => [input.dataset.product, input.valueAsNumber]));
         try { sessionStorage.setItem(key, JSON.stringify(quantities)); } catch { /* The server still receives the form. */ }
     });
-})();
+}
+prepareCombos();

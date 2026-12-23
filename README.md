@@ -8,7 +8,13 @@
 
 [Chạy nhanh](#chạy-nhanh) · [Desktop Customer](#desktop-customer) · [Trợ lý AI](#trợ-lý-ai) · [Kiến trúc](#kiến-trúc) · [Cấu hình](#cấu-hình) · [API](#api) · [Kiểm thử](#kiểm-thử) · [Xử lý sự cố](#xử-lý-sự-cố)
 
-## Dịch vụ thành viên trên v5
+## Giao diện v6
+
+Ứng dụng Windows mở với giao diện sáng. Nút mặt trăng chuyển sang nền tối. Dịch vụ thành viên, biểu mẫu và bước xác nhận dùng chung vùng nội dung. Nút Quay lại đưa bạn về màn hình trước.
+
+Trên web, truy cập `/khach`. Phim, Lịch chiếu, Bắp & nước và Vé của tôi thay đổi nội dung tại chỗ. Các đường dẫn vẫn mở trực tiếp được khi không có JavaScript. Chọn ghế và thanh toán tiếp tục dùng trang giao dịch riêng để máy chủ kiểm tra lại phiên và giỏ hàng.
+
+## Dịch vụ thành viên
 
 Đăng nhập rồi mở **Thành viên** trên thanh đầu trang hoặc **Menu** trên màn hình hẹp. Khi có tin chưa đọc, nút chuyển thành **Thông báo**. Màn hình dùng chung cho điểm thưởng, tin nhắn, danh sách chờ, quà tặng, chuyển vé, hóa đơn và hỗ trợ.
 

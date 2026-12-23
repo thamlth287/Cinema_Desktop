@@ -1,12 +1,12 @@
 :root {
     color-scheme: light;
-    font-family: system-ui, sans-serif;
-    background: #fafbf9;
-    color: #304353;
-    --muted: #526474;
-    --blue: #345f81;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    background: #f3f7fc;
+    color: #193551;
+    --muted: #435e79;
+    --blue: #155aca;
     --panel: #fff;
-    --border: #d7e1e6;
+    --border: #d4e0ef;
 }
 
 .chat {
@@ -142,7 +142,7 @@ header {
     border: 1px solid #686982;
     border-radius: 10px;
     background: var(--panel);
-    color: #304353;
+    color: #193551;
     text-decoration: none;
     font-weight: 700;
     cursor: pointer;
@@ -159,7 +159,7 @@ header {
 }
 
     .primary:hover {
-        background: #294c69;
+        background: var(--blue-hover);
     }
 
 main {
@@ -322,7 +322,7 @@ input {
     border-radius: 8px;
     border: 1px solid #686982;
     background: white;
-    color: #304353;
+    color: #193551;
     padding: 8px 12px;
 }
 
@@ -677,14 +677,15 @@ select {
     }
 }
 
-/* CinemaHub: light, quiet editorial layout; shared booking styles remain intact. */
+/* Shared palette for the customer portal. */
 .customer-portal {
-    --blue: #3d6c91;
-    --muted: #657585;
-    --border: #e2e8eb;
-}
-
-.customer-portal {
+    --navy: #102f58;
+    --blue: #155aca;
+    --blue-hover: #1049a9;
+    --sky: #eaf2fc;
+    --teal: #08745e;
+    --muted: #435e79;
+    --border: #d4e0ef;
     line-height: 1.65;
     font-size: 15px;
     -webkit-font-smoothing: antialiased;
@@ -709,13 +710,13 @@ select {
     .customer-portal .customer-nav a {
         font-size: .92rem;
         font-weight: 500;
-        color: #526474;
+        color: #435e79;
     }
 
     .customer-portal .button {
         min-height: 40px;
         padding: 7px 14px;
-        border: 1px solid #d9e3e9;
+        border: 1px solid var(--border);
         border-radius: 9px;
         font-size: .88rem;
         font-weight: 600;
@@ -729,11 +730,11 @@ select {
     }
 
     .customer-portal .button:not(.primary):not(:disabled):hover {
-        background: #edf3f7;
+        background: var(--sky);
     }
 
     .customer-portal input, .customer-portal select, .customer-portal textarea {
-        border-color: #d1dde5;
+        border-color: var(--border);
         font: inherit;
     }
 
@@ -773,7 +774,7 @@ select {
     margin-bottom: 38px;
     border-radius: 22px;
     overflow: hidden;
-    background: #16232d;
+    background: var(--navy);
 }
 
 .film-slide {
@@ -1083,7 +1084,7 @@ select {
 }
 
     .customer-portal .button.portal-assistant:hover {
-        background: #315b7d;
+        background: var(--blue-hover);
     }
 
 .portal-footer {
@@ -1270,11 +1271,11 @@ select {
 /* CinemaHub combo-v5: scoped to homepage; no changes to checkout or other pages. */
 .snack-promo {
     overflow: hidden;
-    background: radial-gradient(ellipse at 76% 45%, #f7c976 0%, #da9148 38%, #6d3327 100%);
+    background: linear-gradient(115deg, #102f58, #225899 55%, #549ac2);
 }
 
     .snack-promo::after {
-        background: linear-gradient(90deg,#392216ef 0%,#392216bf 27%,#39221630 60%,transparent 85%);
+        background: linear-gradient(90deg,#102f58 0%,#102f58bf 27%,transparent 80%);
     }
 
 .snack-promo-visual {
@@ -1407,16 +1408,16 @@ select {
     isolation: isolate;
     aspect-ratio: 4/3;
     overflow: hidden;
-    background: radial-gradient(ellipse at 55% 80%,#ffde96,#f6b969);
+    background: radial-gradient(ellipse at 55% 80%,#fef3d5,#f9d99c);
     text-decoration: none;
 }
 
     .snack-art.couple {
-        background: radial-gradient(ellipse at 55% 80%,#ffd5c1,#d68d84);
+        background: radial-gradient(ellipse at 55% 80%,#e0edff,#a5c9f8);
     }
 
     .snack-art.family {
-        background: radial-gradient(ellipse at 55% 80%,#e9e8b2,#a4be92);
+        background: radial-gradient(ellipse at 55% 80%,#e1f7f1,#addacf);
     }
 
 .snack-art-label {
@@ -1581,155 +1582,87 @@ body.customer-portal header {
     position: sticky;
     top: 0;
     z-index: 30;
-    padding: 16px 0;
-    background: radial-gradient( ellipse at 10% 0%, rgba(59, 130, 246, 0.35), transparent 50% ), radial-gradient( ellipse at 90% 100%, rgba(99, 102, 241, 0.28), transparent 45% ), linear-gradient( 120deg, #071629 0%, #102e50 50%, #0a1d38 100% );
-    border-bottom: none;
+    background: var(--navy);
+    border-bottom: 1px solid #264c79;
 }
-
-/* Khung menu chính bo tròn */
 body.customer-portal .topbar {
-    position: relative;
     width: min(1600px, calc(100% - 48px));
-    min-height: 72px;
-    margin-inline: auto;
-    padding: 12px 24px;
+    min-height: 76px;
+    padding-block: 12px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 18px;
-    border: 1px solid rgba(173, 216, 255, 0.22);
-    border-radius: 22px;
-    background: linear-gradient( 120deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.04) );
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    gap: 12px 24px;
 }
-
-    /* ================= LOGO ================= */
-
-    body.customer-portal .topbar .brand {
-        color: #ffffff;
-        font-family: "Segoe UI", Arial, sans-serif;
-        font-size: 1.55rem;
-        font-weight: 750;
-        letter-spacing: -0.045em;
-        text-decoration: none;
-        white-space: nowrap;
-    }
-
-        body.customer-portal .topbar .brand span {
-            color: #7dd3fc;
-        }
-
-/* ================= MENU ================= */
-
+body.customer-portal .topbar .brand {
+    color: white;
+    font-size: 1.55rem;
+    font-weight: 750;
+    letter-spacing: -.04em;
+    text-decoration: none;
+}
+body.customer-portal .topbar .brand span { color: #9fdefa; }
 body.customer-portal .customer-nav {
     display: flex;
     align-items: center;
     justify-content: center;
     flex-wrap: wrap;
     gap: 4px;
-    padding: 5px;
-    background: rgba(255, 255, 255, 0.045);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 15px;
 }
-
-    body.customer-portal .customer-nav a {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 40px;
-        padding: 8px 16px;
-        border-radius: 10px;
-        color: #dceafa;
-        font-family: "Segoe UI", Arial, sans-serif;
-        font-size: 0.92rem;
-        font-weight: 500;
-        text-decoration: none;
-        white-space: nowrap;
-        transition: background 0.2s ease, color 0.2s ease;
-    }
-
-        /* Hiệu ứng khi di chuột vào menu */
-        body.customer-portal .customer-nav a:hover {
-            color: #ffffff;
-            background: rgba(125, 211, 252, 0.15);
-            text-decoration: none;
-        }
-
-        /* Menu đang được chọn nếu có aria-current */
-        body.customer-portal .customer-nav a[aria-current="page"] {
-            color: #ffffff;
-            background: rgba(96, 165, 250, 0.23);
-        }
-
-/* ================= TÀI KHOẢN ================= */
-
-body.customer-portal .topbar .actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-}
-
-body.customer-portal .topbar .session {
-    color: #dceafa;
-    font-size: 0.85rem;
-    font-weight: 500;
-}
-
-/* Các nút trong thanh menu */
+body.customer-portal .customer-nav a,
 body.customer-portal .topbar .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     min-height: 42px;
-    padding: 9px 16px;
-    border: 1px solid rgba(255, 255, 255, 0.17);
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.06);
-    color: #edf6ff;
-    font-size: 0.88rem;
+    padding: 8px 16px;
+    border-radius: 8px;
+    color: #e5effc;
+    background: transparent;
     font-weight: 600;
+    font-size: .94rem;
+    text-decoration: none;
     white-space: nowrap;
-    box-shadow: none;
-    transition: background 0.2s ease, border-color 0.2s ease;
+    transition: background-color .16s, color .16s;
 }
-
-    body.customer-portal .topbar .button:not(.primary):not(:disabled):hover {
-        background: rgba(255, 255, 255, 0.14);
-        border-color: rgba(255, 255, 255, 0.35);
-        color: #ffffff;
-    }
-
-/* Nút đăng nhập nổi bật */
-body.customer-portal .topbar a.button[href*="dang-nhap"] {
-    background: linear-gradient( 135deg, #4389cd, #285da3 );
-    border-color: rgba(125, 211, 252, 0.25);
-    color: #ffffff;
+body.customer-portal .topbar .button { border: 1px solid #7395ba; }
+body.customer-portal .customer-nav a:hover,
+body.customer-portal .topbar .button:not(.primary):not(:disabled):hover {
+    color: white;
+    background: #204674;
 }
-
-    body.customer-portal .topbar a.button[href*="dang-nhap"]:hover {
-        background: linear-gradient( 135deg, #569ee4, #3278c3 );
-        color: #ffffff;
-    }
-
-/* Form kết thúc phiên */
-body.customer-portal .topbar form {
-    margin: 0;
+body.customer-portal .customer-nav a[aria-current="page"] {
+    background: #205799;
+    box-shadow: inset 0 -3px #9fdefa;
+    color: white;
 }
-
-/* Focus bàn phím */
-body.customer-portal .topbar :focus-visible {
-    outline: 2px solid #7dd3fc;
-    outline-offset: 3px;
+body.customer-portal .topbar .actions { gap: 10px; }
+body.customer-portal .topbar .session {
+    max-width: 18ch;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #eef6ff;
+}
+body.customer-portal .topbar form { margin: 0; }
+body.customer-portal .topbar :focus-visible { outline: 3px solid #9fdefa; outline-offset: 3px; }
+body.customer-portal .topbar a.button[href*="tai-khoan"] {
+    color: var(--navy);
+    border-color: transparent;
+    background: #eaf4ff;
+}
+body.customer-portal .topbar a.button[href*="tai-khoan"]:hover {
+    background: #c8e6ff;
+    color: var(--navy);
 }
 
 /* ================= NỘI DUNG ================= */
 
 /* Giữ phần phim và combo bên dưới nền sáng */
 body.customer-portal {
-    background: #f4f8fd;
-    color: #304353;
+    background: #f3f7fc;
+    color: #193551;
 }
 
     body.customer-portal .movie,
@@ -1816,7 +1749,7 @@ body.customer-portal {
 /* ============== TIÊU ĐỀ ============== */
 
 body.customer-portal h2 {
-    color: #254c73;
+    color: var(--navy);
     letter-spacing: -0.025em;
 }
 
@@ -1824,10 +1757,10 @@ body.customer-portal h2 {
 
 body.customer-portal .movie-shelf .movie,
 body.customer-portal .snack-card {
-    background: rgba(255, 255, 255, 0.78);
-    border: 1px solid rgba(255, 255, 255, 0.8);
-    border-radius: 16px;
-    box-shadow: 0 6px 20px rgba(42, 80, 130, 0.10);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 3px 12px rgb(23 60 106 / 5%);
 }
 
 body.customer-portal .movie-shelf .movie-info {
@@ -1853,16 +1786,16 @@ body.customer-portal.customer-inner h1 {
 }
 
 .customer-inner .panel {
-    background: rgba(255, 255, 255, .88);
-    border: 1px solid rgba(255, 255, 255, .92);
-    border-radius: 20px;
-    box-shadow: 0 8px 24px rgba(38, 70, 112, .10);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 3px 12px rgb(23 60 106 / 5%);
 }
 
 .customer-inner .date-filter {
     padding: 16px 20px;
-    background: rgba(255, 255, 255, .72);
-    border: 1px solid #ffffffb0;
+    background: var(--sky);
+    border: 1px solid var(--border);
     border-radius: 16px;
     margin-bottom: 16px;
 }
@@ -1930,7 +1863,7 @@ body.customer-portal.customer-inner h1 {
 }
 
 .customer-portal .times .seat-availability {
-    color: #235b48;
+    color: var(--teal);
     font-size: .85rem;
     font-weight: 650;
     margin-top: 3px;
@@ -1939,41 +1872,36 @@ body.customer-portal.customer-inner h1 {
     .customer-portal .times .seat-availability.sold-out {
         color: #9d3542;
     }
-/* Seat colours, shared by the real map and its legend. */
+/* The legend and the interactive seats share status colors. */
 .customer-portal .seat-panel [data-status="Available"] {
-    background: #c93849;
-    border: 2px solid #ae283a;
-    color: #fff;
+    background: #e3efff;
+    border: 1px solid #86acdb;
+    color: #143c70;
 }
-
 .customer-portal .seat-panel [data-status="Sold"] {
-    background: #252931;
-    border: 2px solid #252931;
-    color: #fff;
+    background: #43566d;
+    border: 1px solid #43566d;
+    color: white;
+    text-decoration: line-through;
 }
-
 .customer-portal .seat-panel [data-status="HeldByMe"] {
-    background: linear-gradient(145deg, #a7273c, #201b25);
-    border: 2px solid #721d32;
-    color: #fff;
-    box-shadow: inset 0 0 0 2px #f2a1aa;
+    background: var(--blue);
+    border: 2px solid #0c4096;
+    color: white;
 }
-
 .customer-portal .seat-panel [data-status="Held"] {
-    background: repeating-linear-gradient(135deg, #53647b 0 6px, #697d95 6px 12px);
-    border: 2px dashed #2e4056;
-    color: #fff;
+    background: #fff2d6;
+    border: 1px dashed #996316;
+    color: #744609;
 }
-
 .customer-portal .seat-panel [data-status="Blocked"] {
-    background: #252931;
-    border: 2px solid #252931;
-    color: #fff;
-    text-decoration: none;
+    background: #dfe6ee;
+    border: 1px solid #cad6e2;
+    color: #4a5b71;
+    text-decoration: line-through;
 }
-
 .customer-portal .seat-panel .seat {
-    border-radius: 10px 10px 5px 5px;
+    border-radius: 6px;
     font-weight: 650;
     min-width: 44px;
     min-height: 44px;
@@ -2037,11 +1965,11 @@ body.customer-portal.customer-inner h1 {
 }
 
     .explore-combo-art.couple {
-        background: radial-gradient(ellipse at 50% 30%, #fff0e8, #e7a4aa);
+        background: radial-gradient(ellipse at 50% 30%, #e3f0ff, #a5c9f8);
     }
 
     .explore-combo-art.family {
-        background: radial-gradient(ellipse at 50% 30%, #f5f5df, #a7c9b0);
+        background: radial-gradient(ellipse at 50% 30%, #e1f7f1, #addacf);
     }
 
     .explore-combo-art svg {
@@ -2128,10 +2056,10 @@ body.customer-portal.customer-inner h1 {
 
 .customer-portal .seat-combos,
 .customer-portal .seat-bill {
-    background: rgba(250, 253, 255, .94);
-    border-radius: 20px;
-    border-color: #ffffffb0;
-    box-shadow: 0 10px 28px #315d8820;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 3px 12px rgb(23 60 106 / 5%);
 }
 
 .customer-portal .seat-combos {
@@ -2314,7 +2242,7 @@ body.customer-portal.customer-inner h1 {
    ========================================== */
 
 .assistant-root {
-    --as-blue: #345f81;
+    --as-blue: #155aca;
     --as-deep: #23496b;
     --as-line: #d5e3f2;
     --as-soft: #eef4fb;
@@ -2345,7 +2273,7 @@ body.customer-portal.customer-inner h1 {
 }
 
     .assistant-toggle:hover {
-        background: #315b7d;
+        background: var(--blue-hover);
     }
 
     .assistant-toggle:focus-visible,
@@ -2392,8 +2320,8 @@ body.customer-portal.customer-inner h1 {
     overflow: hidden;
     border: 1px solid #ffffffa0;
     border-radius: 20px;
-    background: #f4f8fd;
-    color: #304353;
+    background: #f3f7fc;
+    color: #193551;
     box-shadow: 0 20px 70px #14365c45, 0 4px 12px #14365c20;
     animation: assistant-open .2s ease;
 }
@@ -2408,7 +2336,7 @@ body.customer-portal.customer-inner h1 {
     flex-shrink: 0;
     gap: 8px;
     padding: 12px 10px 12px 14px;
-    background: #102744;
+    background: var(--navy);
     color: #fff;
 }
 
@@ -2867,4 +2795,55 @@ a.assistant-card-action[href*="draft="] {
         animation: none;
     }
 
+}
+
+/* Inline account forms and browsing transitions */
+.customer-portal :is(#main, #schedule-title, #phim, #tai-khoan) { scroll-margin-top: 100px; }
+.customer-portal .account-area {
+    max-width: 540px;
+    margin: 0 auto 28px;
+    padding: clamp(16px, 3vw, 30px);
+}
+.account-area .login { margin: 0; }
+.account-switch {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 20px;
+}
+.account-switch button {
+    flex: 1;
+    font: inherit;
+    font-weight: 600;
+    color: var(--muted);
+    background: transparent;
+    border: none;
+    border-bottom: 3px solid transparent;
+    padding: 10px;
+    cursor: pointer;
+}
+.account-switch button[aria-pressed="true"] {
+    color: var(--blue);
+    border-bottom-color: currentColor;
+}
+.customer-portal main :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.customer-portal main[aria-busy="true"] { cursor: progress; }
+.customer-portal .button.primary:not(:disabled):hover { background: var(--blue-hover); color: white; }
+.customer-portal .bill-grand-total, .customer-portal .checkout-combo-price { color: var(--blue-hover); }
+.customer-portal .date-filter { align-items: end; }
+.customer-portal .times li { background: #fff; border-color: var(--border); }
+.customer-portal .times li:focus-within { border-color: var(--blue); }
+@media (prefers-reduced-motion: no-preference) {
+    .customer-portal main { animation: enter-page .18s ease-out; }
+    .customer-portal .button, .customer-portal .seat { transition: background-color .15s, border-color .15s; }
+    @keyframes enter-page { from { opacity: .65; transform: translateY(4px); } }
+}
+@media (max-width: 1000px) {
+    .customer-portal :is(#main, #schedule-title, #phim, #tai-khoan) { scroll-margin-top: 160px; }
+}
+@media (max-width: 650px) {
+    body.customer-portal .topbar { padding: 0; }
+    body.customer-portal .customer-nav { flex-wrap: nowrap; padding: 0; }
+    body.customer-portal .customer-nav a { padding-inline: 4px; font-size: clamp(.72rem, 3.1vw, .89rem); }
+    body.customer-portal .topbar .session { max-width: 10ch; }
+    .customer-portal :is(#main, #schedule-title, #phim, #tai-khoan) { scroll-margin-top: 10px; }
 }

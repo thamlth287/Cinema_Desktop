@@ -32,10 +32,9 @@ public partial class SeatsView : UserControl
 
     private void WaitForSeats(object sender, RoutedEventArgs e)
     {
-        if (DataContext is SeatsViewModel { Map: { } map } vm && Window.GetWindow(this) is MainWindow window &&
-            MessageBox.Show(window, $"Chờ {vm.GroupSize} ghế liền nhau cho {map.MovieTitle} lúc {map.StartLocal:HH:mm dd/MM}?",
-                "Danh sách chờ", MessageBoxButton.OKCancel) == MessageBoxResult.OK)
-            window.ShowServices("Danh sách chờ", action: new("Chờ ghế", map.ShowtimeId, Quantity: vm.GroupSize));
+        if (DataContext is SeatsViewModel { Map: { } map } vm && Window.GetWindow(this) is MainWindow window)
+            window.ShowServices("Danh sách chờ", action: new("Chờ ghế", map.ShowtimeId,
+                $"Chờ {vm.GroupSize} ghế liền nhau cho {map.MovieTitle} lúc {map.StartLocal:HH:mm dd/MM}?", Quantity: vm.GroupSize));
     }
 
     private void Reflow(object sender, SizeChangedEventArgs e)

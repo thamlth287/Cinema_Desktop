@@ -1,7 +1,41 @@
+@using Microsoft.AspNetCore.Authentication
+@using CinemaPOS.Api.Pages
 @addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@{
+    var section = ViewContext.RouteData.Values["section"]?.ToString()
+        ?? (ViewContext.RouteData.Values["page"]?.ToString() switch
+        {
+            "/CustomerPortal" => "phim",
+            "/CustomerSeats" => "lich",
+            "/CustomerCheckout" => "ve",
+            _ => ""
+        });
+    var customer = (await Context.AuthenticateAsync(CustomerPortalModel.Scheme)).Principal;
+    var member = customer?.HasClaim("customer_type", "member") == true;
+    var loginUrl = Url.Page("/CustomerPortal", new {
+        movieId = ViewContext.RouteData.Values["movieId"]?.ToString() ?? "",
+        date = Context.Request.Query["date"].ToString(), login = true
+    });
+}
 <nav class="customer-nav" aria-label="Khám phá CinemaHub">
-    <a asp-page="/CustomerPortal" asp-route-movieId="" asp-fragment="phim">Phim</a>
-    <a asp-page="/CustomerExplore" asp-route-section="lich">Lịch chiếu</a>
-    <a asp-page="/CustomerExplore" asp-route-section="bap">Bắp &amp; nước</a>
-    <a asp-page="/CustomerExplore" asp-route-section="ve">Vé của tôi</a>
+    <a asp-page="/CustomerPortal" asp-route-movieId="" asp-fragment="phim" aria-current="@(section == "phim" ? "page" : null)">Phim</a>
+    <a asp-page="/CustomerExplore" asp-route-section="lich" aria-current="@(section == "lich" ? "page" : null)">Lịch chiếu</a>
+    <a asp-page="/CustomerExplore" asp-route-section="bap" aria-current="@(section == "bap" ? "page" : null)">Bắp &amp; nước</a>
+    <a asp-page="/CustomerExplore" asp-route-section="ve" aria-current="@(section == "ve" ? "page" : null)">Vé của tôi</a>
 </nav>
+<div class="actions">
+    @if (member)
+    {
+        <span class="session">@customer?.Identity?.Name</span>
+    }
+    else
+    {
+        <a class="button" href="@(loginUrl)#tai-khoan">Đăng nhập</a>
+    }
+    @if (customer?.Identity?.IsAuthenticated == true)
+    {
+        <form method="post" asp-page="/CustomerPortal" asp-page-handler="Logout" asp-route-movieId="">
+            <button class="button" type="submit">@(member ? "Đăng xuất" : "Kết thúc phiên")</button>
+        </form>
+    }
+</div>

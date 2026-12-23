@@ -5,34 +5,31 @@ using CinemaPOS.Shared.Dtos;
 
 namespace CinemaPOS.Customer.Views;
 
-public partial class MemberWindow : Window
+public partial class MemberView : UserControl
 {
-    private readonly MainViewModel main;
-    private readonly int order;
-    private string group;
+    private MemberPageViewModel Page => (MemberPageViewModel)DataContext;
+    private MainViewModel main => Page.Host;
+    private string group { get => Page.Group; set => Page.Group = value; }
     private MemberDashboard? data;
     private bool busy;
-    public int? ShowId { get; private set; }
+    private int revision;
 
-    public MemberWindow(MainViewModel model, Window owner, string section, int orderId = 0, MemberAction? initial = null)
+    public MemberView()
     {
-        Owner = owner;
-        main = model;
-        group = section;
-        order = orderId;
         InitializeComponent();
-        Width = Math.Min(Width, SystemParameters.WorkArea.Width);
-        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
-        foreach (var dictionary in owner.Resources.MergedDictionaries) Resources.MergedDictionaries.Add(dictionary);
-        Loaded += async (_, _) => await Send(initial ?? new("Tải lại"));
-        PreviewKeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape && !busy) Close(); };
-        Closing += (_, e) => e.Cancel = busy;
-    }
-
-    internal void EndSession()
-    {
-        busy = false;
-        Close();
+        Loaded += async (_, _) =>
+        {
+            if (Page.Pending is { } pending)
+            {
+                Summary.Text = "Danh sách chờ";
+                List.Children.Clear();
+                List.Children.Add(Label(pending.Text, true));
+                List.Children.Add(ActionButton("Xác nhận chờ ghế", true, async (_, _) => await Send(pending)));
+                List.Children.Add(ActionButton("Quay lại", false, (_, _) => main.BackCommand.Execute(null)));
+            }
+            else await Send(new("Tải lại"));
+        };
+        Unloaded += (_, _) => revision++;
     }
 
     private async void Refresh(object sender, RoutedEventArgs e) => await Send(new("Tải lại"));
@@ -40,20 +37,27 @@ public partial class MemberWindow : Window
     private async Task Send(MemberAction request)
     {
         if (busy) return;
+        var page = Page;
+        var current = ++revision;
         busy = true;
         IsEnabled = false;
         Status.Text = "Đang cập nhật…";
         try
         {
             var result = await main.Api.MemberAsync(request);
-            if (!IsVisible || !main.IsMember) return;
+            if (current != revision || !IsVisible || !page.Host.IsMember || page.Host.Current != page) return;
             if (!result.Ok || result.Value == null)
             {
                 Status.Text = result.Message ?? "Không thể xử lý. Hãy tải lại.";
                 return;
             }
             data = result.Value;
-            ShowId = data.ShowId;
+            page.Pending = null;
+            if (data.ShowId is int show)
+            {
+                await page.Host.OpenSeatsAsync(show);
+                return;
+            }
             Render();
             if (data.Message is { } note)
             {
@@ -69,7 +73,7 @@ public partial class MemberWindow : Window
         {
             IsEnabled = true;
             busy = false;
-            if (IsVisible && (ShowId != null || !main.IsMember)) Close();
+
         }
     }
 
@@ -96,7 +100,7 @@ public partial class MemberWindow : Window
         Scroll.ScrollToTop();
         foreach (var tab in new[] { "Điểm thưởng", "Thông báo", "Danh sách chờ", "Thẻ quà tặng", "Chuyển vé", "Hóa đơn", "Hỗ trợ" })
             Tabs.Children.Add(ActionButton(tab, tab == group, (_, _) => { group = tab; Render(); }));
-        foreach (var row in data.Rows.Where(r => r.Group == group).OrderByDescending(r => order != 0 && r.Id == order))
+        foreach (var row in data.Rows.Where(r => r.Group == group).OrderByDescending(r => Page.Order != 0 && r.Id == Page.Order))
         {
             var panel = new StackPanel();
             panel.Children.Add(Label(row.Title, true));
@@ -110,7 +114,7 @@ public partial class MemberWindow : Window
             foreach (var action in row.Actions)
                 buttons.Children.Add(ActionButton(action, buttons.Children.Count == 0, (_, _) => Edit(row, action)));
             panel.Children.Add(buttons);
-            List.Children.Add(new Border { Style = StyleOf("GlassPanel"), Padding = new Thickness(18), Margin = new Thickness(0, 0, 0, 12), Child = panel });
+            List.Children.Add(new Border { BorderBrush = (System.Windows.Media.Brush)FindResource("Line"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(4, 16, 4, 8), Child = panel });
         }
         if (List.Children.Count == 0) List.Children.Add(Label(group switch
         {
@@ -173,9 +177,24 @@ public partial class MemberWindow : Window
             case "Bổ sung":
             case "Đánh giá": Field("text", "Nội dung", true); break;
         }
+        void Review(MemberAction request, string summary)
+        {
+            var form = List.Children.Cast<UIElement>().ToArray();
+            List.Children.Clear();
+            Scroll.ScrollToTop();
+            List.Children.Add(Label(row.Title, true));
+            List.Children.Add(Label(row.Body));
+            List.Children.Add(Label(summary, true));
+            List.Children.Add(ActionButton("Xác nhận " + action.ToLowerInvariant(), true, async (_, _) => await Send(request)));
+            List.Children.Add(ActionButton("Sửa thông tin", false, (_, _) =>
+            {
+                List.Children.Clear();
+                foreach (var element in form) List.Children.Add(element);
+            }));
+        }
         var id = Guid.NewGuid();
         var buttons = new WrapPanel();
-        buttons.Children.Add(ActionButton(action == "Mua thẻ" ? "Thanh toán mô phỏng" : "Xác nhận", true, async (_, _) =>
+        buttons.Children.Add(ActionButton(action is "Mua thẻ" or "Chuyển vé" or "Yêu cầu VAT" ? "Kiểm tra thông tin" : "Xác nhận", true, async (_, _) =>
         {
             var request = new MemberAction(action, row.Id, Read("text"), Read("contact"), Read("name"), Read("address"), Read("tax"),
                 Category: category.SelectedItem as string ?? Read("category"), RequestId: id);
@@ -183,16 +202,23 @@ public partial class MemberWindow : Window
             {
                 try
                 {
+                    buttons.IsEnabled = false;
+                    var version = revision;
                     var recipient = await main.Api.MemberAsync(request with { Action = "Người nhận" });
+                    if (version != revision || !IsVisible || !main.IsMember || buttons.Parent == null) return;
                     if (!recipient.Ok || recipient.Value?.Message is not string name) { Status.Text = recipient.Message; return; }
-                    if (!IsVisible || MessageBox.Show(this, $"{row.Title}\nNgười nhận · {name}", action, MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
                     request = request with { Name = name[(name.LastIndexOf('(') + 1)..^1] };
+                    Review(request, $"Người nhận · {name}");
+                    return;
                 }
                 catch (Exception ex) { Status.Text = MainViewModel.Describe(ex); return; }
+                finally { buttons.IsEnabled = true; }
             }
-            if (action == "Yêu cầu VAT" && MessageBox.Show(this,
-                $"{row.Body}\n{request.Category} · {request.Name} · {request.Tax}\n{request.Address}\n{request.Contact}", "Kiểm tra thông tin",
-                MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+            if (action == "Yêu cầu VAT")
+            {
+                Review(request, $"{request.Category} · {request.Name} · {request.Tax}\n{request.Address}\n{request.Contact}");
+                return;
+            }
             await Send(request);
         }));
         buttons.Children.Add(ActionButton("Quay lại", false, (_, _) => Render()));

@@ -23,10 +23,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@title · CinemaHub</title>
     <link rel="stylesheet" href="~/customer/portal.css" asp-append-version="true">
+    <script defer src="~/customer/combos.js" asp-append-version="true"></script>
+    <script defer src="~/customer/browse.js" asp-append-version="true"></script>
 </head>
 <body class="customer-portal customer-inner">
+<a class="skip" href="#main">Đến nội dung chính</a>
 <header><div class="shell topbar"><a class="brand" asp-page="/CustomerPortal">Cinema<span>Hub</span></a><partial name="_CustomerNav" /></div></header>
-<main class="shell explore-page">
+<main id="main" class="shell explore-page">
     <h1>@title</h1>
     @if (Model.Section == "lich")
     {
@@ -146,7 +149,7 @@
         <p class="snack-note">Hình ảnh minh họa. Thành phần, giá và tồn kho theo thông tin từng combo bên trên.</p>
         <button class="button primary">Chọn suất chiếu</button>
         </form>
-        <script defer src="~/customer/combos.js" asp-append-version="true"></script>
+
         <h2>Ưu đãi</h2>
         @if (Model.Offers.Count == 0) { <p>Hiện chưa có mã ưu đãi công khai.</p> }
         @foreach (var offer in Model.Offers) { <p class="panel"><strong>@offer.Code</strong> · @offer.Name · Đến @offer.ValidToUtc.Add(SeedData.VnOffset).ToString("dd/MM/yyyy")</p> }
@@ -164,6 +167,7 @@
         }
     }
 </main>
+<footer class="portal-footer"><div class="shell">CinemaHub · CinemaPOS</div></footer>
 <partial name="_ChatWidget" model='"full"' />
 </body>
 </html>

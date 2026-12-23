@@ -17,20 +17,9 @@ public partial class MainWindow : Window
     internal async void ShowServices(string section, int order = 0, CinemaPOS.Shared.Dtos.MemberAction? action = null)
     {
         if (Main is not { IsMember: true } model) return;
-        var dialog = new Views.MemberWindow(model, this, section, order, action);
-        using var registration = model.SessionToken.Register(() => Dispatcher.InvokeAsync(() =>
-        {
-            if (dialog.IsVisible) dialog.EndSession();
-        }));
-        dialog.PreviewKeyDown += (_, _) => idle.Restart();
-        dialog.PreviewMouseDown += (_, _) => idle.Restart();
-        dialog.PreviewMouseWheel += (_, _) => idle.Restart();
-        dialog.PreviewTouchDown += (_, _) => idle.Restart();
-        dialog.ShowDialog();
+        if (model.Current is ViewModels.MemberPageViewModel && action == null) return;
         nextCheck = DateTime.MinValue;
-        if (!model.IsMember) return;
-        if (dialog.ShowId is int show) await model.OpenSeatsAsync(show);
-        else if (model.Current is ViewModels.TicketsViewModel tickets) await model.RunAsync(tickets.LoadAsync);
+        await model.NavigateAsync(new ViewModels.MemberPageViewModel(model, section, order, action));
     }
 
     private readonly System.Diagnostics.Stopwatch idle = System.Diagnostics.Stopwatch.StartNew();
@@ -91,7 +80,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        ApplyTheme(false);
+        ApplyTheme(true);
         FitToScreen();
         AssistantPane.IsVisibleChanged += (_, _) => PositionAssistant();
         SizeChanged += (_, _) => ScaleLayout();
@@ -139,7 +128,7 @@ public partial class MainWindow : Window
                     var count = await main.Api.UnreadAsync(session);
                     if (session.IsCancellationRequested) return;
                     unread = count;
-                    ServicesButton.Content = count > 0 ? $"Thông báo ({count})" : "Thành viên";
+                    ServicesButton.Content = count > 0 ? $"Thành viên ({count})" : "Thành viên";
                     QuickServices.Content = count > 0 ? $"Thông báo ({count})" : "Dịch vụ thành viên";
                 }
                 catch (Exception ex) when (ex is OperationCanceledException or System.Net.Http.HttpRequestException

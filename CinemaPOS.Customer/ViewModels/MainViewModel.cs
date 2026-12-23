@@ -56,7 +56,8 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnCurrentChanged(PageViewModel? value) => Section = value switch
     {
         HomeViewModel or MovieViewModel => "home",
-        ScheduleViewModel => "schedule",
+        ScheduleViewModel or SeatsViewModel or CheckoutViewModel => "schedule",
+        MemberPageViewModel => "member",
         TicketsViewModel or ReceiptViewModel => "tickets",
         _ => "",
     };

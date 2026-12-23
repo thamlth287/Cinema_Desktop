@@ -28,9 +28,7 @@
     // nên chỉ thêm movieId khi đang xem một phim.
     var pageRoute = new Dictionary<string, string> { ["date"] = date };
     if (movie is not null) pageRoute["movieId"] = movie.Id.ToString();
-    var loginUrl = movie is null
-        ? Url.Page("/CustomerPortal", new { date, login = true })
-        : Url.Page("/CustomerPortal", new { movieId = movie.Id, date, login = true });
+
 }
 <!doctype html>
 <html lang="vi">
@@ -39,6 +37,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@(movie?.Title ?? "Danh sách phim") · CinemaHub</title>
     <link rel="stylesheet" href="~/customer/portal.css" asp-append-version="true">
+    <script defer src="~/customer/combos.js" asp-append-version="true"></script>
+    <script defer src="~/customer/browse.js" asp-append-version="true"></script>
 </head>
 <body class="customer-portal">
 <a class="skip" href="#main">Đến nội dung chính</a>
@@ -46,28 +46,17 @@
     <div class="shell topbar">
         <a class="brand" href="@Url.Page("/CustomerPortal", new { movieId = "" })">Cinema<span>Hub</span></a>
         <partial name="_CustomerNav" />
-        <div class="actions">
-            @if (signedIn)
-            {
-                <span class="session">@(Model.CustomerName ?? "Phiên khách")</span>
-            }
-            @if (Model.CustomerName is null)
-            {
-                <a class="button" href="@(loginUrl)#dang-nhap">Đăng nhập</a>
-            }
-            @if (signedIn)
-            {
-                <form method="post" asp-page-handler="Logout">
-                    <button class="button" type="submit">Kết thúc phiên</button>
-                </form>
-            }
-        </div>
     </div>
 </header>
 <main id="main" class="shell @(movie is null ? "portal-home" : "portal-detail")">
     @if (Model.ShowLogin && Model.CustomerName is null)
     {
-        <section class="panel login" id="dang-nhap" aria-labelledby="login-title">
+        <div id="tai-khoan" class="panel account-area">
+        <div class="account-switch" hidden>
+            <button type="button" aria-controls="dang-nhap">Đăng nhập</button>
+            <button type="button" aria-controls="dang-ky">Đăng ký</button>
+        </div>
+        <section class="login" id="dang-nhap" aria-labelledby="login-title">
             <h2 id="login-title">Đăng nhập thành viên</h2>
             @if (Model.LoginError is not null)
             {
@@ -81,7 +70,7 @@
                 <button class="button primary" type="submit">Đăng nhập</button>
             </form>
         </section>
-        <section class="panel login" id="dang-ky" aria-labelledby="register-title">
+        <section class="login" id="dang-ky" aria-labelledby="register-title">
             <h2 id="register-title">Đăng ký hoặc kích hoạt thẻ thành viên</h2>
             <p>Đã làm thẻ tại quầy? Nhập số điện thoại và mã in trên thẻ để đặt mật khẩu.</p>
             @if (Model.RegisterError is not null)
@@ -102,6 +91,7 @@
                 <button class="button primary" type="submit">Đăng ký</button>
             </form>
         </section>
+        </div>
     }
 
     @if (movie is null)
@@ -413,76 +403,7 @@
     }
 </main>
 <footer class="portal-footer"><div class="shell">CinemaHub · CinemaPOS</div></footer>
-<script>
-(() => {
-    'use strict';
-    const video = document.querySelector('.inline-trailer');
-    const error = document.querySelector('.trailer-error');
-    if (video && error) {
-        const showError = () => { error.hidden = false; };
-        video.addEventListener('error', showError);
-        if (video.error) showError();
-        video.addEventListener('loadedmetadata', () => { error.hidden = true; });
-    }
 
-    document.querySelectorAll('.snack-promo-visual img, .snack-image-group img').forEach(img => {
-        const hideBroken = () => { img.hidden = true; };
-        img.addEventListener('error', hideBroken, { once: true });
-        if (img.complete && img.naturalWidth === 0) hideBroken();
-    });
-    const hero = document.querySelector('[data-film-carousel]');
-    if (!hero) return;
-    const slides = [...hero.querySelectorAll('[data-film-slide]')];
-    if (slides.length < 2) return;
-    const controls = hero.querySelector('.film-carousel-controls');
-    const dots = [...hero.querySelectorAll('[data-film-dot]')];
-    const pauseButton = hero.querySelector('[data-film-pause]');
-    const prev = hero.querySelector('[data-film-prev]');
-    const next = hero.querySelector('[data-film-next]');
-    if (!controls || !pauseButton || !prev || !next || dots.length !== slides.length) return;
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let current = 0;
-    let paused = reducedMotion.matches;
-    let timer;
-
-    function select(index) {
-        current = (index + slides.length) % slides.length;
-        slides.forEach((slide, i) => { slide.hidden = i !== current; });
-        dots.forEach((dot, i) => dot.setAttribute('aria-pressed', String(i === current)));
-    }
-    function restart() {
-        clearInterval(timer);
-        if (paused) return;
-        timer = setInterval(() => {
-            if (!document.hidden && !slides[current].contains(document.activeElement)) {
-                select(current + 1);
-            }
-        }, 5000);
-    }
-    function updatePause() {
-        pauseButton.textContent = paused ? '▶' : 'Ⅱ';
-        pauseButton.setAttribute('aria-label', paused ? 'Chạy trình chiếu' : 'Tạm dừng trình chiếu');
-        restart();
-    }
-    dots.forEach((dot, i) => dot.addEventListener('click', () => { select(i); restart(); }));
-    prev.addEventListener('click', () => { select(current - 1); restart(); });
-    next.addEventListener('click', () => { select(current + 1); restart(); });
-    hero.addEventListener('keydown', event => {
-        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-        event.preventDefault();
-        const focusedSlide = slides[current].contains(document.activeElement);
-        select(current + (event.key === 'ArrowRight' ? 1 : -1));
-        if (focusedSlide) slides[current].focus({ preventScroll: true });
-        restart();
-    });
-    pauseButton.addEventListener('click', () => { paused = !paused; updatePause(); });
-    reducedMotion.addEventListener('change', event => { if (event.matches) { paused = true; updatePause(); } });
-    controls.hidden = false;
-    prev.hidden = next.hidden = false;
-    select(0);
-    updatePause();
-})();
-</script>
 <partial name="_ChatWidget" model='"full"' />
 </body>
 </html>
