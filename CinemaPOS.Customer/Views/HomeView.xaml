@@ -166,7 +166,7 @@
                     </Grid>
                     <StackPanel x:Name="FeatureCopy" VerticalAlignment="Center" Margin="12,0,28,0">
                         <StackPanel Orientation="Horizontal">
-                            
+
                             <TextBlock Text="PHIM NỔI BẬT" Foreground="{StaticResource Ice}" FontWeight="Bold" FontSize="13"/>
                         </StackPanel>
                         <TextBlock Text="{Binding Hero.Movie.Title}" FontSize="38" FontWeight="Bold" Foreground="White"

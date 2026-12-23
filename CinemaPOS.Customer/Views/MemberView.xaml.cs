@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using System.Windows.Controls.Primitives;
 using System.Windows;
 using System.Windows.Controls;
 using CinemaPOS.Customer.ViewModels;
@@ -84,21 +87,59 @@ public partial class MemberView : UserControl
         return button;
     }
 
+    // The dashboard sends preformatted text. Only localize grouped amounts with an explicit unit.
+    private static string Display(string text) => Regex.Replace(text,
+        @"(?<![\w.,])\d{1,3}(?:,\d{3})+(?=\s+(?:đ|điểm)\b)", m => m.Value.Replace(',', '.'));
+
+    private static double? Amount(string text)
+    {
+        var match = Regex.Match(text, @"([\d.,]+)\s+đ\b");
+        return match.Success && double.TryParse(match.Groups[1].Value.Replace(",", "").Replace(".", ""),
+            NumberStyles.None, CultureInfo.InvariantCulture, out double value) ? value : null;
+    }
+
+    private void TierCard(StackPanel panel, MemberRow row, string summary)
+    {
+        var parts = Display(summary).Split('·', StringSplitOptions.TrimEntries);
+        if (parts.Length >= 4)
+        {
+            var badge = Label(parts[^3] + "   ·   " + parts[^2], true);
+            badge.FontSize = 25;
+            badge.SetResourceReference(TextBlock.ForegroundProperty, "WebBlue");
+            panel.Children.Insert(0, badge);
+        }
+        if (Amount(row.Title) is not double spent) return;
+        var gap = Amount(row.Body);
+        if (gap == null && !summary.Contains("Kim cương")) return;
+        var progress = new ProgressBar { Height = 8, Minimum = 0, Maximum = Math.Max(1, spent + (gap ?? 0)),
+            Value = spent, Margin = new Thickness(0,6,0,14), BorderThickness = new Thickness(0) };
+        progress.SetResourceReference(ProgressBar.ForegroundProperty, "WebBlue");
+        progress.SetResourceReference(ProgressBar.BackgroundProperty, "Line");
+        System.Windows.Automation.AutomationProperties.SetName(progress, "Chi tiêu đến mốc hạng tiếp theo");
+        panel.Children.Add(progress);
+    }
+
     private TextBlock Label(string text, bool title = false) => new()
     {
-        Text = text, Style = StyleOf(title ? "WebH3" : "WebMutedText"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10)
+        Text = Display(text), Style = StyleOf(title ? "WebH3" : "WebMutedText"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10)
     };
 
     private void Render()
     {
         if (data == null) return;
-        Summary.Text = data.Summary;
+        Summary.Text = Display(data.Summary);
         Tabs.Children.Clear();
         List.Children.Clear();
         Status.Text = "";
         Scroll.ScrollToTop();
         foreach (var tab in new[] { "Điểm thưởng", "Thông báo", "Danh sách chờ", "Thẻ quà tặng", "Chuyển vé", "Hóa đơn", "Hỗ trợ" })
-            Tabs.Children.Add(ActionButton(tab, tab == group, (_, _) => { group = tab; Render(); }));
+        {
+            var button = ActionButton(tab, false, (_, _) => { group = tab; Render(); });
+            button.Style = StyleOf("SectionTab");
+            button.Tag = tab == group ? "selected" : null;
+            button.Margin = new Thickness(0,0,6,0);
+            Tabs.Children.Add(button);
+        }
         var rows = data.Rows.Where(r => r.Group == group)
             .OrderByDescending(r => Page.Order != 0 && r.Id == Page.Order);
         foreach (var section in rows.GroupBy(r => r.Section switch
@@ -108,6 +149,8 @@ public partial class MemberView : UserControl
             _ => r.Section
         }).OrderBy(s => s.Key switch
         {
+            "Hạng thành viên" => -2,
+            "Đổi điểm lấy ưu đãi" => -1,
             "Mã có thể dùng" or "Hộp thư" or "Thẻ đã nhận" => 0,
             "Chưa đọc" or "Kích hoạt thẻ" => 1,
             "Mã đã dùng hoặc không còn hiệu lực" or "Đã đọc" => 3,
@@ -118,7 +161,13 @@ public partial class MemberView : UserControl
             var heading = Label(section.Key + (section.Count() > 1 ? $"   ·   {section.Count()}" : ""), true);
             heading.Margin = new Thickness(0, 14, 0, 10);
             bool tiles = section.Key is "Đổi điểm lấy ưu đãi" or "Chọn mệnh giá gửi tặng";
-            Panel container = tiles ? new WrapPanel() : new StackPanel();
+            Panel container = new StackPanel();
+            if (tiles || section.Key == "Hạn sử dụng điểm")
+            {
+                var grid = new UniformGrid { Columns = 3 };
+                grid.SizeChanged += (_, e) => grid.Columns = e.NewSize.Width >= 850 ? 3 : e.NewSize.Width >= 560 ? 2 : 1;
+                container = grid;
+            }
             if (section.Key is "Mã đã dùng hoặc không còn hiệu lực" or "Đã đọc" or "Lịch sử điểm" or "Thẻ đã gửi")
             {
                 var archive = new Expander { Header = heading, Content = container, Margin = new Thickness(0, 4, 0, 8) };
@@ -153,6 +202,7 @@ public partial class MemberView : UserControl
                     title.FontSize = tiles ? 21 : 16;
                     copy.Children.Add(title);
                 }
+                if (section.Key == "Hạng thành viên") TierCard(copy, row, data.Summary);
                 if (row.Body.Length > 0)
                 {
                     var lines = row.Body.Split('\n');
@@ -163,10 +213,23 @@ public partial class MemberView : UserControl
                     foreach (var line in lines.Skip(1)) copy.Children.Add(Label(line));
                 }
                 if (section.Key == "Đổi điểm lấy ưu đãi" && row.Actions.Length == 0)
-                    copy.Children.Add(Label("Chưa đủ điểm"));
+                    buttons.Children.Add(new Button { IsEnabled = false, Style = StyleOf("WebButton"),
+                        Content = "Chưa đủ điểm", Margin = new Thickness(0,0,8,8) });
+                if (tiles)
+                {
+                    var rule = new System.Windows.Shapes.Line { X2 = 1, Stretch = System.Windows.Media.Stretch.Fill,
+                        StrokeDashArray = new System.Windows.Media.DoubleCollection { 3,3 }, Height = 1,
+                        Margin = new Thickness(0,4,0,14) };
+                    rule.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Line");
+                    copy.Children.Add(rule);
+                }
                 var card = new Border { Style = StyleOf("GlassCard"), Padding = new Thickness(16,14,12,6),
                     Margin = new Thickness(0,0,10,10), Child = layout };
-                if (tiles) card.Width = 268;
+                if (section.Key == "Hạn sử dụng điểm")
+                {
+                    card.SetResourceReference(Border.BackgroundProperty, "Soft");
+                    card.BorderThickness = new Thickness(0);
+                }
                 if (row.WalletCode != null || row.Title == "Chưa đọc")
                 {
                     card.SetResourceReference(Border.BorderBrushProperty, "WebBlue");

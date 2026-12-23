@@ -497,8 +497,39 @@ public class CustomerFlowTests
                     preview.Map = map with { Seats = [seat with { Status = status }] };
                     Assert.Equal(status, preview.Map.Seats.Single().Status);
                 }
-                _ = new Views.HomeView { DataContext = new HomeViewModel(main) };
-                _ = new Views.MemberView();
+                const string poster = "/customer/posters/cuoc_dua_cuoi_cung_trailer.jpg";
+                var uri = Galaxy.LocalPhoto(poster);
+                Assert.NotNull(uri);
+                var decoded = new System.Windows.Media.Imaging.BitmapImage(uri);
+                Assert.True(decoded.PixelWidth >= 600);
+                var sample = new AppMovieDto(1, "Cuộc Đua Cuối Cùng", "Hành động", "T16", 120, "IMAX",
+                    "Một cuộc đua dưới ánh đèn đêm.", poster, true, DateTime.Now.AddHours(1), null, 0);
+                var home = new HomeViewModel(main);
+                home.Slides.Add(new HeroSlide(sample, 0));
+                home.Hero = home.Slides[0];
+                home.Shelves.Add(new MovieShelf("Đang chiếu", [sample]));
+                var films = new Views.HomeView { DataContext = home };
+                var timetable = new ScheduleViewModel(main);
+                timetable.Movies.Add(new ShowGroup(sample.Title, sample.Format, 1, poster,
+                    [new ShowItem(new AppScreeningDto(1, "Hà Đông", "", "Phòng 1", DateTime.Now,
+                        DateTime.Now.AddHours(2), 30), "Hà Đông", true)]));
+                var schedule = new Views.ScheduleView { DataContext = timetable };
+                var membership = new Views.MemberView();
+                foreach (var (w, h, dpi) in new[] { (1280,720,1d), (1536,864,1.25), (1920,1080,1d) })
+                {
+                    var screen = new System.Windows.Size(w / dpi, h / dpi);
+                    foreach (var page in new System.Windows.Controls.UserControl[] { films, schedule, membership, seats })
+                    {
+                        page.Measure(screen);
+                        page.Arrange(new System.Windows.Rect(screen));
+                        page.UpdateLayout();
+                        Assert.InRange(page.ActualWidth, 1, screen.Width + 1);
+                    }
+                    var stage = Assert.IsType<System.Windows.Controls.Grid>(films.FindName("PosterStage"));
+                    Assert.InRange(stage.ActualHeight, 290, 330);
+                    var bill = Assert.IsType<System.Windows.Controls.Border>(seats.FindName("BillPanel"));
+                    Assert.Equal(1, System.Windows.Controls.Grid.GetColumn(bill));
+                }
                 _ = new Views.ReceiptView();
                 _ = new Views.CheckoutView { DataContext = new CheckoutViewModel(main, 1, null) };
                 window.Close();

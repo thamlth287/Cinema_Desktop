@@ -102,4 +102,3 @@ Image URL: https://images.unsplash.com/photo-1767094979496-61ff2d05040a
 
 https://unsplash.com/license
 https://eol.jsc.nasa.gov/FAQ/
-
