@@ -33,7 +33,11 @@
                 <StackPanel>
                     <Border Style="{StaticResource GlassPanel}" Padding="18,16">
                         <StackPanel>
-                            <TextBlock Text="Sơ đồ ghế" Style="{StaticResource WebH3}" Margin="0,0,0,12"/>
+                            <DockPanel Margin="0,0,0,12">
+                                <Button x:Name="SwitchView" DockPanel.Dock="Right" Style="{StaticResource WebButton}"
+                                        Content="Sơ đồ đánh số" Click="SwitchMode"/>
+                                <TextBlock x:Name="RoomTitle" Text="Phòng chiếu 3D" Style="{StaticResource WebH3}" VerticalAlignment="Center"/>
+                            </DockPanel>
                             <WrapPanel HorizontalAlignment="Center">
                                 <ContentControl ContentTemplate="{StaticResource LegendItem}">
                                     <ContentControl.Content><local:LegendEntry Key="Available" Value="Ghế trống"/></ContentControl.Content>
@@ -60,101 +64,130 @@
                                 </StackPanel>
                             </WrapPanel>
 
-                            <local:AuditoriumPreview x:Name="Preview" Map="{Binding Map}" Height="164" MaxWidth="600" Margin="0,14,0,0"
-                                IsHitTestVisible="False" AutomationProperties.Name="Góc nhìn mô phỏng từ ghế"/>
-                            <TextBlock Text="Góc nhìn mô phỏng · Di chuột qua ghế để xem thử" Style="{StaticResource WebMutedText}"
-                                       HorizontalAlignment="Center" Margin="0,5,0,0"/>
-                            <Grid Margin="0,10,0,12" MaxWidth="460">
-                                <Path Stretch="Fill" Height="18" VerticalAlignment="Top" Stroke="#77DFFF" StrokeThickness="3"
-                                      Data="M 0,18 Q 50,0 100,18"/>
-                                <TextBlock Text="Màn hình" Foreground="#95D3FF" HorizontalAlignment="Center" Margin="0,16,0,0"/>
-                            </Grid>
+                            <StackPanel x:Name="RoomView">
+                                <Border Background="#050A15" CornerRadius="12" Padding="6" Margin="0,8">
+                                    <local:AuditoriumPreview x:Name="Preview" Map="{Binding Map}" Height="418"
+                                        AutomationProperties.Name="Mô phỏng phòng chiếu 3D"/>
+                                </Border>
+                                <TextBlock Style="{StaticResource WebMutedText}" HorizontalAlignment="Center" Margin="0,5"
+                                           Text="Chọn một ghế để xem góc nhìn mô phỏng. Màn hình ở phía trước hàng A."
+                                           Visibility="{Binding FocusSeat, ElementName=Preview, Converter={StaticResource NullToVis}, ConverterParameter=invert}"/>
+                                <DockPanel Visibility="{Binding FocusSeat, ElementName=Preview, Converter={StaticResource NullToVis}}">
+                                    <Button DockPanel.Dock="Left" Content="‹ Toàn cảnh" Click="BackToRoom" Style="{StaticResource WebButton}"/>
+                                    <Button DockPanel.Dock="Right" Command="{Binding ToggleCommand}"
+                                            CommandParameter="{Binding FocusSeat, ElementName=Preview}"
+                                            IsEnabled="{Binding FocusSeat.CanClick, ElementName=Preview}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource WebPrimary}">
+                                                <Setter Property="Content" Value="Giữ ghế"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding FocusSeat.Seat.Status, ElementName=Preview}" Value="HeldByMe">
+                                                        <Setter Property="Content" Value="Bỏ giữ ghế"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding FocusSeat.CanClick, ElementName=Preview}" Value="False">
+                                                        <Setter Property="Content" Value="Không khả dụng"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <TextBlock Text="{Binding FocusSeat.Label, ElementName=Preview, StringFormat='Góc nhìn từ ghế {0}'}" VerticalAlignment="Center"
+                                               HorizontalAlignment="Center" Margin="12,0" FontWeight="SemiBold"/>
+                                </DockPanel>
+                            </StackPanel>
+                            <StackPanel x:Name="NumberedPlan" Visibility="Collapsed">
+                                <Grid Margin="0,10,0,12" MaxWidth="460">
+                                    <Path Stretch="Fill" Height="18" VerticalAlignment="Top" Stroke="#77DFFF" StrokeThickness="3"
+                                          Data="M 0,18 Q 50,0 100,18"/>
+                                    <TextBlock Text="Màn hình" Foreground="#95D3FF" HorizontalAlignment="Center" Margin="0,16,0,0"/>
+                                </Grid>
 
-                            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" local:WheelForward.Enabled="True">
-                                <ItemsControl ItemsSource="{Binding Rows}" HorizontalAlignment="Center" Margin="4,0,4,10">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <DockPanel Margin="0,0,0,6">
-                                                <TextBlock DockPanel.Dock="Left" Text="{Binding Row}" Width="24" VerticalAlignment="Center"
-                                                           FontWeight="SemiBold" Foreground="{StaticResource WebHeading}"/>
-                                                <ItemsControl ItemsSource="{Binding Seats}">
-                                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <Button MouseEnter="PreviewSeat" MouseLeave="ResetPreview" Width="46" Height="44" Margin="3,0" Content="{Binding Label}" FontSize="12.5" FontWeight="SemiBold"
-                                                                    Foreground="White" ToolTip="{Binding Tooltip}" IsEnabled="{Binding CanClick}"
-                                                                    ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding Tooltip}"
-                                                                    Command="{Binding DataContext.ToggleCommand, ElementName=Root}" CommandParameter="{Binding}">
-                                                                <Button.Template>
-                                                                    <ControlTemplate TargetType="Button">
-                                                                        <Grid>
-                                                                            <Border x:Name="Ring" CornerRadius="12,12,7,7" BorderBrush="#81E6FF" BorderThickness="0" Margin="-4"/>
-                                                                            <Border x:Name="Bd" CornerRadius="10,10,5,5" BorderThickness="2">
-                                                                                <Border.Background>
-                                                                                    <MultiBinding Converter="{StaticResource SeatBrush}">
-                                                                                        <Binding Path="Seat.Status"/>
-                                                                                    </MultiBinding>
-                                                                                </Border.Background>
-                                                                                <Border.BorderBrush>
-                                                                                    <MultiBinding Converter="{StaticResource SeatBrush}" ConverterParameter="border">
-                                                                                        <Binding Path="Seat.Status"/>
-                                                                                    </MultiBinding>
-                                                                                </Border.BorderBrush>
-                                                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                                            </Border>
-                                                                            <Border Margin="4,3,4,9" CornerRadius="7" BorderThickness="0,1,0,3" BorderBrush="#61000000" IsHitTestVisible="False">
-                                                                                <Border.Background>
-                                                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                                                                        <GradientStop Color="#49FFFFFF" Offset="0"/>
-                                                                                        <GradientStop Color="#00FFFFFF" Offset="0.35"/>
-                                                                                        <GradientStop Color="#36000000" Offset="1"/>
-                                                                                    </LinearGradientBrush>
-                                                                                </Border.Background>
-                                                                            </Border>
-                                                                            <Border Width="5" Height="20" VerticalAlignment="Bottom" HorizontalAlignment="Left" Background="#99040919" CornerRadius="3"/>
-                                                                            <Border Width="5" Height="20" VerticalAlignment="Bottom" HorizontalAlignment="Right" Background="#99040919" CornerRadius="3"/>
-                                                                            <!-- Viền sáng bên trong ghế bạn đang chọn -->
-                                                                            <Border x:Name="Inner" CornerRadius="8,8,3,3" BorderBrush="#B0F9FF" BorderThickness="2" Margin="2"
-                                                                                    Visibility="Collapsed"/>
-                                                                        </Grid>
-                                                                        <ControlTemplate.Triggers>
-                                                                            <DataTrigger Binding="{Binding Seat.SeatType}" Value="VIP">
-                                                                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource VipSeatBorder}"/>
-                                                                            </DataTrigger>
-                                                                            <DataTrigger Binding="{Binding IsCouple}" Value="True">
-                                                                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource CoupleSeatBorder}"/>
-                                                                            </DataTrigger>
-                                                                            <DataTrigger Binding="{Binding Seat.Status}" Value="HeldByMe">
-                                                                                <Setter TargetName="Inner" Property="Visibility" Value="Visible"/>
-                                                                            </DataTrigger>
-                                                                            <Trigger Property="IsMouseOver" Value="True">
-                                                                                <Setter TargetName="Ring" Property="BorderThickness" Value="2"/>
-                                                                            </Trigger>
-                                                                            <Trigger Property="IsEnabled" Value="False">
-                                                                                <Setter Property="Cursor" Value="No"/>
-                                                                                <Setter TargetName="Ring" Property="BorderThickness" Value="0"/>
-                                                                            </Trigger>
-                                                                        </ControlTemplate.Triggers>
-                                                                    </ControlTemplate>
-                                                                </Button.Template>
-                                                                <Button.Style>
-                                                                    <Style TargetType="Button">
-                                                                        <Setter Property="Cursor" Value="Hand"/>
-                                                                    </Style>
-                                                                </Button.Style>
-                                                            </Button>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                            </DockPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
+                                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" local:WheelForward.Enabled="True">
+                                    <ItemsControl ItemsSource="{Binding Rows}" HorizontalAlignment="Center" Margin="4,0,4,10">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel Margin="0,0,0,6">
+                                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Row}" Width="24" VerticalAlignment="Center"
+                                                               FontWeight="SemiBold" Foreground="{StaticResource WebHeading}"/>
+                                                    <ItemsControl ItemsSource="{Binding Seats}">
+                                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Button Width="46" Height="44" Margin="3,0" Content="{Binding Label}" FontSize="12.5" FontWeight="SemiBold"
+                                                                        Foreground="White" ToolTip="{Binding Tooltip}" IsEnabled="{Binding CanClick}"
+                                                                        ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding Tooltip}"
+                                                                        Command="{Binding DataContext.ToggleCommand, ElementName=Root}" CommandParameter="{Binding}">
+                                                                    <Button.Template>
+                                                                        <ControlTemplate TargetType="Button">
+                                                                            <Grid>
+                                                                                <Border x:Name="Ring" CornerRadius="12,12,7,7" BorderBrush="#81E6FF" BorderThickness="0" Margin="-4"/>
+                                                                                <Border x:Name="Bd" CornerRadius="10,10,5,5" BorderThickness="2">
+                                                                                    <Border.Background>
+                                                                                        <MultiBinding Converter="{StaticResource SeatBrush}">
+                                                                                            <Binding Path="Seat.Status"/>
+                                                                                        </MultiBinding>
+                                                                                    </Border.Background>
+                                                                                    <Border.BorderBrush>
+                                                                                        <MultiBinding Converter="{StaticResource SeatBrush}" ConverterParameter="border">
+                                                                                            <Binding Path="Seat.Status"/>
+                                                                                        </MultiBinding>
+                                                                                    </Border.BorderBrush>
+                                                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                                </Border>
+                                                                                <Border Margin="4,3,4,9" CornerRadius="7" BorderThickness="0,1,0,3" BorderBrush="#61000000" IsHitTestVisible="False">
+                                                                                    <Border.Background>
+                                                                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                                                            <GradientStop Color="#49FFFFFF" Offset="0"/>
+                                                                                            <GradientStop Color="#00FFFFFF" Offset="0.35"/>
+                                                                                            <GradientStop Color="#36000000" Offset="1"/>
+                                                                                        </LinearGradientBrush>
+                                                                                    </Border.Background>
+                                                                                </Border>
+                                                                                <Border Width="5" Height="20" VerticalAlignment="Bottom" HorizontalAlignment="Left" Background="#99040919" CornerRadius="3"/>
+                                                                                <Border Width="5" Height="20" VerticalAlignment="Bottom" HorizontalAlignment="Right" Background="#99040919" CornerRadius="3"/>
+                                                                                <!-- Viền sáng bên trong ghế bạn đang chọn -->
+                                                                                <Border x:Name="Inner" CornerRadius="8,8,3,3" BorderBrush="#B0F9FF" BorderThickness="2" Margin="2"
+                                                                                        Visibility="Collapsed"/>
+                                                                            </Grid>
+                                                                            <ControlTemplate.Triggers>
+                                                                                <DataTrigger Binding="{Binding Seat.SeatType}" Value="VIP">
+                                                                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource VipSeatBorder}"/>
+                                                                                </DataTrigger>
+                                                                                <DataTrigger Binding="{Binding IsCouple}" Value="True">
+                                                                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource CoupleSeatBorder}"/>
+                                                                                </DataTrigger>
+                                                                                <DataTrigger Binding="{Binding Seat.Status}" Value="HeldByMe">
+                                                                                    <Setter TargetName="Inner" Property="Visibility" Value="Visible"/>
+                                                                                </DataTrigger>
+                                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                                    <Setter TargetName="Ring" Property="BorderThickness" Value="2"/>
+                                                                                </Trigger>
+                                                                                <Trigger Property="IsEnabled" Value="False">
+                                                                                    <Setter Property="Cursor" Value="No"/>
+                                                                                    <Setter TargetName="Ring" Property="BorderThickness" Value="0"/>
+                                                                                </Trigger>
+                                                                            </ControlTemplate.Triggers>
+                                                                        </ControlTemplate>
+                                                                    </Button.Template>
+                                                                    <Button.Style>
+                                                                        <Style TargetType="Button">
+                                                                            <Setter Property="Cursor" Value="Hand"/>
+                                                                        </Style>
+                                                                    </Button.Style>
+                                                                </Button>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
                     <TextBlock Style="{StaticResource WebMutedText}" FontSize="14" Margin="2,12,0,0"
-                               Text="Bấm ghế trống để giữ ngay. Bấm lại ghế bạn đang chọn để bỏ giữ. Với ghế đôi, thao tác áp dụng cho cả cặp. Chọn loại vé (Adult, U22, trẻ em, Couple…) cho từng ghế ở hóa đơn bên cạnh."/>
+                               Text="Trong sơ đồ đánh số, bấm để giữ hoặc bỏ ghế. Ghế đôi được chọn theo cặp. Chọn loại vé trong hóa đơn bên dưới."/>
                 </StackPanel>
 
                 <!-- ========== Hóa đơn tạm tính ========== -->

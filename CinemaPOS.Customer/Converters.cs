@@ -99,7 +99,7 @@ public sealed class MoneyConverter : IValueConverter
 }
 
 /// <summary>
-/// Màu ghế giống Cổng khách web: trống đỏ, đã bán/khóa xám đen, bạn đang chọn đỏ thẫm chuyển đen,
+/// Màu ghế dùng chung: trống đỏ, đã bán/khóa xám đen, bạn đang chọn xanh dương,
 /// khách khác đang giữ sọc xám xanh. Tham số "border" trả về màu viền.
 /// </summary>
 public sealed class SeatBrushConverter : IMultiValueConverter
@@ -218,6 +218,7 @@ public static class SmoothScroll
     {
         public double Target;
         public EventHandler? Tick;
+        public long LastFrame;
     }
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ScrollViewer, State> States = new();
@@ -232,6 +233,7 @@ public static class SmoothScroll
         state.Target = Math.Clamp(state.Target - e.Delta / 120.0 * PixelsPerNotch, 0, viewer.ScrollableHeight);
         e.Handled = true;
         if (state.Tick is not null) return;
+        state.LastFrame = System.Diagnostics.Stopwatch.GetTimestamp();
         state.Tick = (_, _) => Step(viewer, state);
         CompositionTarget.Rendering += state.Tick;
     }
@@ -247,7 +249,10 @@ public static class SmoothScroll
             state.Tick = null;
             return;
         }
-        viewer.ScrollToVerticalOffset(viewer.VerticalOffset + diff * 0.22);
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        double seconds = System.Diagnostics.Stopwatch.GetElapsedTime(state.LastFrame, now).TotalSeconds;
+        state.LastFrame = now;
+        viewer.ScrollToVerticalOffset(viewer.VerticalOffset + diff * (1 - Math.Exp(-15 * seconds)));
     }
 
     /// <summary>Đi từ phần tử dưới con trỏ lên tới viewer; gặp vùng cuộn dọc khác trước thì để vùng đó tự xử lý.</summary>

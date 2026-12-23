@@ -50,10 +50,14 @@
             <TextBlock Text="{Binding Countdown}" Foreground="{StaticResource WebWarn}" FontWeight="Bold" Margin="0,8,0,0"
                        Visibility="{Binding Countdown, Converter={StaticResource NullToVis}}"/>
 
-            <Grid Margin="0,22,0,0">
+            <Grid Margin="0,22,0,0" SizeChanged="ArrangeCheckout">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="365"/>
+                    <ColumnDefinition x:Name="SummaryColumn" Width="365"/>
                 </Grid.ColumnDefinitions>
 
                 <StackPanel IsEnabled="{Binding PendingConfirmation, Converter={x:Static local:InvertBool.Instance}}">
@@ -70,15 +74,15 @@
                             <ItemsControl ItemsSource="{Binding Combos}" Margin="0,6,0,0">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border BorderBrush="{StaticResource WebBorder}" BorderThickness="1" Background="#0A142C" CornerRadius="16" Padding="10" Margin="0,6">
+                                        <Border BorderBrush="{StaticResource WebBorder}" BorderThickness="0,0,0,1" Padding="0,12">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="110"/>
+                                                    <ColumnDefinition Width="98"/>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
                                                 <!-- Ảnh minh họa combo -->
-                                                <Border Height="110" CornerRadius="14" ToolTip="Ảnh minh họa combo">
+                                                <Border Height="98" CornerRadius="14" ToolTip="Ảnh minh họa combo">
                                                     <Border.Style>
                                                         <Style TargetType="Border">
                                                             <Setter Property="Background" Value="#182C50"/>
@@ -161,7 +165,7 @@
                 </StackPanel>
 
                 <!-- ========== Hóa đơn ========== -->
-                <Border Grid.Column="1" Style="{StaticResource GlassPanel}" Background="#F0101A33" Margin="24,0,0,0" VerticalAlignment="Top">
+                <Border x:Name="Summary" Grid.Column="1" Style="{StaticResource GlassPanel}" Background="#F0101A33" Margin="24,0,0,0" VerticalAlignment="Top">
                     <StackPanel>
                         <TextBlock Text="Hóa đơn" Style="{StaticResource WebH2}" Margin="0,0,0,10"/>
                         <ItemsControl ItemsSource="{Binding Tickets}">

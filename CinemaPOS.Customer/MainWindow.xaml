@@ -9,21 +9,9 @@
         <Rectangle IsHitTestVisible="False">
             <Rectangle.Fill>
                 <RadialGradientBrush Center="1,0.74" GradientOrigin="1,0.74" RadiusX="0.48" RadiusY="0.7">
-                    <GradientStop Color="#65E91445" Offset="0"/>
+                    <GradientStop Color="#26E91445" Offset="0"/>
                     <GradientStop Color="#00E91445" Offset="1"/>
                 </RadialGradientBrush>
-            </Rectangle.Fill>
-        </Rectangle>
-        <Rectangle IsHitTestVisible="False" Opacity="0.65">
-            <Rectangle.Fill>
-                <VisualBrush TileMode="Tile" Viewport="0,0,359,239" ViewportUnits="Absolute">
-                    <VisualBrush.Visual>
-                        <Canvas Width="359" Height="239">
-                            <Path Fill="#93BDFD" Data="M9,52h2v2h-2Z M94,195h1v1h-1Z M173,127h2v2h-2Z M320,12h1v1h-1Z M297,164h2v2h-2Z M67,90h1v1h-1Z M212,32h1v1h-1Z M117,44h1v1h-1Z M33,130h1v1h-1Z M230,211h1v1h-1Z"/>
-                            <Path Fill="White" Data="M265,73l1,4 4,1 -4,1 -1,4 -1,-4 -4,-1 4,-1Z"/>
-                        </Canvas>
-                    </VisualBrush.Visual>
-                </VisualBrush>
             </Rectangle.Fill>
         </Rectangle>
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -45,17 +33,11 @@
 
         <!-- Header tối, bên trong là khung menu kính bo tròn: logo · menu · tài khoản · trợ lý -->
         <Grid>
-            <Rectangle Fill="{StaticResource WebHeaderBrush}"/>
-            <Rectangle Fill="{StaticResource WebHeaderGlowBlue}"/>
-            <Rectangle Fill="{StaticResource WebHeaderGlowIndigo}"/>
-            <Border Margin="24,16" Padding="20,12" CornerRadius="22" Background="{StaticResource GlassBarBrush}"
-                    BorderBrush="#38ADD8FF" BorderThickness="1">
-                <Border.Effect>
-                    <DropShadowEffect Color="Black" Direction="270" ShadowDepth="8" BlurRadius="28" Opacity="0.2"/>
-                </Border.Effect>
+            <Border Padding="24,14" Background="#F0071023" BorderThickness="0,0,0,1" BorderBrush="#223353">
+                <Viewbox Stretch="Uniform" StretchDirection="DownOnly">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
@@ -75,7 +57,7 @@
                     </StackPanel>
 
                     <!-- Menu chính: nút của mục đang xem được tô sáng -->
-                    <Border Grid.Column="1" Background="#0BFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1" CornerRadius="15" Padding="5"
+                    <Border Grid.Column="1" Padding="2"
                             Margin="18,0" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
                             <Button Content="Phim" Command="{Binding HomeCommand}" Margin="0,0,4,0">
@@ -142,6 +124,7 @@
                         <Button Style="{StaticResource GlassButton}" Content="Trợ lý đặt vé" Command="{Binding ToggleChatCommand}"/>
                     </StackPanel>
                 </Grid>
+                </Viewbox>
             </Border>
         </Grid>
 

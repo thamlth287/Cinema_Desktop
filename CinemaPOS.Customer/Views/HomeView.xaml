@@ -108,120 +108,97 @@
         <StackPanel Margin="24,22,24,40" MaxWidth="1600">
 
             <!-- ========== Carousel "Phim hot" ========== -->
-            <Border CornerRadius="22" Background="#16232D" Height="400" MaxWidth="1440" ClipToBounds="True"
+            <Border CornerRadius="18" Background="#0A1328" Padding="18,16"
                     Visibility="{Binding HasHero, Converter={StaticResource BoolToVis}}">
-                <Grid x:Name="HeroArea" SizeChanged="HeroArea_SizeChanged">
-                    <Button Command="{Binding OpenCommand}" CommandParameter="{Binding Hero.Movie}" Cursor="Hand"
-                            ToolTip="{Binding Hero.Movie.Title, StringFormat='Xem chi tiết {0}'}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Button Grid.Column="1" Command="{Binding OpenCommand}" CommandParameter="{Binding Hero.Movie}"
+                            ToolTip="{Binding Hero.Movie.Title}" Cursor="Hand" MaxHeight="368" ClipToBounds="True">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
-                                <Grid Background="#040A1B">
-                                    <local:PosterWall Slide="{Binding Hero}" Opacity="0.68" IsHitTestVisible="False"/>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="2*"/>
-                                            <ColumnDefinition Width="6*"/>
-                                            <ColumnDefinition Width="2*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Border Background="#0A1630" ClipToBounds="True">
-                                            <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Grid.ColumnSpan" Value="3"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding HasManySlides}" Value="True">
-                                                            <Setter Property="Grid.Column" Value="1"/>
-                                                            <Setter Property="Grid.ColumnSpan" Value="1"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
-                                            <Image x:Name="HeroImage" Source="{Binding Hero.Movie.Poster, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill"
-                                           VerticalAlignment="Stretch"/>
-                                        </Border>
-                                    </Grid>
-                                    <Rectangle Fill="{StaticResource FilmShadeBrush}"/>
-                                    <Rectangle>
-                                        <Rectangle.Fill>
-                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                                <GradientStop Color="#B7091941" Offset="0"/>
-                                                <GradientStop Color="#0008173A" Offset="0.51"/>
-                                                <GradientStop Color="#65BB1039" Offset="1"/>
-                                            </LinearGradientBrush>
-                                        </Rectangle.Fill>
-                                    </Rectangle>
-                                    <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="90,0,0,52" MaxWidth="560">
-                                        <TextBlock Text="PHIM NỔI BẬT" Background="#CCCA1036" Padding="10,4" HorizontalAlignment="Left" Foreground="White" FontSize="12" FontWeight="SemiBold" Opacity="0.95">
-                                            <TextBlock.Effect><DropShadowEffect BlurRadius="8" ShadowDepth="1" Opacity="0.7"/></TextBlock.Effect>
-                                        </TextBlock>
-                                        <TextBlock Text="{Binding Hero.Movie.Title}" Foreground="#F1F3F5" FontSize="36" FontWeight="Bold" Margin="0,2,0,2">
-                                            <TextBlock.Effect><DropShadowEffect BlurRadius="8" ShadowDepth="2" Opacity="0.5"/></TextBlock.Effect>
-                                        </TextBlock>
-                                        <TextBlock Foreground="White" FontSize="13" Visibility="{Binding Hero.Movie.NextShowLocal, Converter={StaticResource NullToVis}}"
-                                                   Text="{Binding Hero.Movie.NextShowLocal, StringFormat='Suất tiếp theo · {0:HH:mm · dd/MM/yyyy}'}">
-                                            <TextBlock.Effect><DropShadowEffect BlurRadius="8" ShadowDepth="1" Opacity="0.7"/></TextBlock.Effect>
-                                        </TextBlock>
-                                    </StackPanel>
-                                </Grid>
+                                <Border Background="#060D1D" CornerRadius="12" Padding="0,6">
+                                    <ContentPresenter/>
+                                </Border>
                             </ControlTemplate>
                         </Button.Template>
+                        <local:PosterWall x:Name="Wall" Slide="{Binding Hero}" IsHitTestVisible="False"/>
                     </Button>
-
-                    <Button Style="{StaticResource FilmArrow}" Content="‹" HorizontalAlignment="Left" Margin="14,0,0,0" ToolTip="Slide trước"
+                    <Button Style="{StaticResource FilmArrow}" Content="‹" Margin="0,0,12,0" ToolTip="Phim trước" Click="Previous"
                             Command="{Binding PrevSlideCommand}" Visibility="{Binding HasManySlides, Converter={StaticResource BoolToVis}}"/>
-                    <Button Style="{StaticResource FilmArrow}" Content="›" HorizontalAlignment="Right" Margin="0,0,14,0" ToolTip="Slide tiếp theo"
+                    <Button Grid.Column="2" Style="{StaticResource FilmArrow}" Content="›" Margin="12,0,0,0" ToolTip="Phim tiếp theo" Click="Next"
                             Command="{Binding NextSlideCommand}" Visibility="{Binding HasManySlides, Converter={StaticResource BoolToVis}}"/>
-
-                    <!-- Chấm chuyển slide + tạm dừng -->
-                    <Border VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,10" CornerRadius="25" Background="#D012212A"
-                            Padding="8,2" Visibility="{Binding HasManySlides, Converter={StaticResource BoolToVis}}">
-                        <StackPanel Orientation="Horizontal">
-                            <ItemsControl ItemsSource="{Binding Slides}">
-                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Button Width="32" Height="32" Cursor="Hand" ToolTip="{Binding Movie.Title, StringFormat='Xem {0}'}"
-                                                Command="{Binding DataContext.GoToSlideCommand, ElementName=Root}" CommandParameter="{Binding}">
-                                            <Button.Template>
-                                                <ControlTemplate TargetType="Button">
-                                                    <Grid Background="Transparent">
-                                                        <Border x:Name="Dot" Width="7" Height="7" CornerRadius="4" Background="#80FFFFFF"/>
-                                                    </Grid>
-                                                    <ControlTemplate.Triggers>
-                                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                            <Setter TargetName="Dot" Property="Width" Value="17"/>
-                                                            <Setter TargetName="Dot" Property="Background" Value="#FF486B"/>
-                                                        </DataTrigger>
-                                                    </ControlTemplate.Triggers>
-                                                </ControlTemplate>
-                                            </Button.Template>
-                                        </Button>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <Border Width="1" Background="#35FFFFFF" Margin="2,6"/>
-                            <Button Width="32" Height="32" Cursor="Hand" Foreground="White" Command="{Binding TogglePauseCommand}">
-                                <Button.Style>
-                                    <Style TargetType="Button">
-                                        <Setter Property="Content" Value="Ⅱ"/>
-                                        <Setter Property="ToolTip" Value="Tạm dừng trình chiếu"/>
-                                        <Setter Property="Template">
-                                            <Setter.Value>
-                                                <ControlTemplate TargetType="Button">
-                                                    <Grid Background="Transparent"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid>
-                                                </ControlTemplate>
-                                            </Setter.Value>
-                                        </Setter>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding HeroPaused}" Value="True">
-                                                <Setter Property="Content" Value="▶"/>
-                                                <Setter Property="ToolTip" Value="Chạy trình chiếu"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
+                    <Grid Grid.Row="1" Grid.ColumnSpan="3" Margin="8,16,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="{Binding Hero.Movie.Title}" FontSize="26" FontWeight="SemiBold" Foreground="White"
+                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Style="{StaticResource WebMutedText}" Margin="0,4,0,0"
+                                       Visibility="{Binding Hero.Movie.NextShowLocal, Converter={StaticResource NullToVis}}"
+                                       Text="{Binding Hero.Movie.NextShowLocal, StringFormat='Suất tiếp theo · {0:HH:mm · dd/MM/yyyy}'}"/>
                         </StackPanel>
-                    </Border>
+                        <!-- Chấm chuyển slide + tạm dừng -->
+                        <Border Grid.Column="1" VerticalAlignment="Center"
+                                Padding="8,2" Visibility="{Binding HasManySlides, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Orientation="Horizontal">
+                                <ItemsControl ItemsSource="{Binding Slides}">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Width="32" Height="32" Cursor="Hand" ToolTip="{Binding Movie.Title, StringFormat='Xem {0}'}"
+                                                    Command="{Binding DataContext.GoToSlideCommand, ElementName=Root}" CommandParameter="{Binding}">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Grid Background="Transparent">
+                                                            <Border x:Name="Dot" Width="7" Height="7" CornerRadius="4" Background="#80FFFFFF"/>
+                                                        </Grid>
+                                                        <ControlTemplate.Triggers>
+                                                            <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                                <Setter TargetName="Dot" Property="Width" Value="17"/>
+                                                                <Setter TargetName="Dot" Property="Background" Value="#FF486B"/>
+                                                            </DataTrigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Border Width="1" Background="#35FFFFFF" Margin="2,6"/>
+                                <Button Width="32" Height="32" Cursor="Hand" Foreground="White" Command="{Binding TogglePauseCommand}">
+                                    <Button.Style>
+                                        <Style TargetType="Button">
+                                            <Setter Property="Content" Value="Ⅱ"/>
+                                            <Setter Property="ToolTip" Value="Tạm dừng trình chiếu"/>
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Grid Background="Transparent"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HeroPaused}" Value="True">
+                                                    <Setter Property="Content" Value="▶"/>
+                                                    <Setter Property="ToolTip" Value="Chạy trình chiếu"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
                 </Grid>
             </Border>
 
@@ -266,21 +243,6 @@
                 </DockPanel>
             </Border>
 
-            <Border Style="{StaticResource Card}" Background="{StaticResource Soft}" Margin="0,14,0,0">
-                <StackPanel>
-                    <TextBlock Text="Câu hỏi thường gặp" FontWeight="SemiBold" Foreground="{StaticResource Deep}" Margin="0,0,0,8"/>
-                    <ItemsControl ItemsSource="{Binding Questions}">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Button Style="{StaticResource ChipButton}" Content="{Binding}"
-                                        Command="{Binding DataContext.AskCommand, ElementName=Root}" CommandParameter="{Binding}"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </Border>
-
             <TextBlock Text="Không tìm thấy phim phù hợp. Thử tên khác hoặc xem tab còn lại." Style="{StaticResource WebMutedText}" FontSize="15" Margin="0,24"
                        Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"/>
 
@@ -300,6 +262,21 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+
+            <Expander Header="Câu hỏi thường gặp" Foreground="#C7DBFA" Margin="0,24,0,0">
+                <StackPanel>
+
+                    <ItemsControl ItemsSource="{Binding Questions}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource ChipButton}" Content="{Binding}"
+                                        Command="{Binding DataContext.AskCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Expander>
 
             <!-- Chân trang -->
             <Border Margin="0,40,0,0" Padding="0,18,0,0" BorderBrush="#34527A" BorderThickness="0,1,0,0">

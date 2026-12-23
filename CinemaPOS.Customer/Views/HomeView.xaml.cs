@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 
 namespace CinemaPOS.Customer.Views;
 
@@ -8,7 +7,7 @@ public partial class HomeView : UserControl
 {
     public HomeView() => InitializeComponent();
 
-    // Bo góc 22px cho carousel "Phim hot" (ClipToBounds của Border không cắt theo góc bo)
-    private void HeroArea_SizeChanged(object sender, SizeChangedEventArgs e) =>
-        HeroArea.Clip = new RectangleGeometry(new Rect(e.NewSize), 22, 22);
+    // For a two-film carousel both actions have the same destination.
+    private void Previous(object sender, RoutedEventArgs e) => Wall.Direction = -1;
+    private void Next(object sender, RoutedEventArgs e) => Wall.Direction = 1;
 }

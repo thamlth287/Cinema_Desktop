@@ -1,73 +1,241 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
-using CinemaPOS.Shared;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Media3D;
+using CinemaPOS.Customer.ViewModels;
 using CinemaPOS.Shared.Dtos;
 
 namespace CinemaPOS.Customer;
 
-// Illustrative perspective only. Leave the interactive seat map at its true grid positions.
-public sealed class AuditoriumPreview : FrameworkElement
+// One world for the overhead plan and the seated view. +X follows increasing
+// seat numbers, +Y points up, +Z runs from the screen towards the back row.
+public sealed class AuditoriumPreview : Decorator
 {
     public static readonly DependencyProperty MapProperty = DependencyProperty.Register(
         nameof(Map), typeof(AppSeatMapDto), typeof(AuditoriumPreview),
-        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+        new PropertyMetadata(null, (d, _) => ((AuditoriumPreview)d).UpdateRoom()));
     public AppSeatMapDto? Map
     {
         get => (AppSeatMapDto?)GetValue(MapProperty);
         set => SetValue(MapProperty, value);
     }
 
-    private SeatDto? hovered;
+    private static readonly DependencyPropertyKey FocusSeatKey = DependencyProperty.RegisterReadOnly(
+        nameof(FocusSeat), typeof(SeatItem), typeof(AuditoriumPreview), new PropertyMetadata(null));
+    public static readonly DependencyProperty FocusSeatProperty = FocusSeatKey.DependencyProperty;
+    public SeatItem? FocusSeat => (SeatItem?)GetValue(FocusSeatProperty);
 
-    internal void ShowSeat(SeatDto? seat)
+    private readonly PerspectiveCamera camera = new() { NearPlaneDistance = .06, FarPlaneDistance = 300 };
+    private readonly Viewport3D view = new();
+    private readonly Model3DGroup room = new();
+    private readonly Dictionary<Model3D, int> hits = [];
+    private readonly Dictionary<int, (Point3D Eye, GeometryModel3D Body)> seats = [];
+    private readonly Dictionary<SeatStatus, Material> palette = [];
+    private readonly MeshGeometry3D upholstery = new(), trim = new();
+    private readonly Material light = Paint(222, 239, 255, true);
+    private readonly Material gold = Paint(255, 170, 40, true);
+    private readonly Material pink = Paint(242, 57, 138, true);
+    private double span, length, screenWidth;
+    private string? layout;
+    private int? pointed;
+
+    public AuditoriumPreview()
     {
-        hovered = seat;
-        InvalidateVisual();
+        view.Camera = camera;
+        view.Children.Add(new ModelVisual3D { Content = room });
+        Child = view;
+        ClipToBounds = true;
+        // Shared solid geometry keeps the number of vertices independent of refreshes.
+        Box(upholstery, 0,.37,0, .82,.24,.72);
+        Box(upholstery, 0,.76,.34, .86,.79,.19);
+        Box(upholstery, 0,1.15,.34, .74,.10,.18);
+        foreach (int side in new[] { -1, 1 })
+            Box(upholstery, side * .45,.47,0, .105,.38,.78);
+        Box(trim, 0,1.21,.34, .69,.035,.16);
+        upholstery.Freeze();
+        trim.Freeze();
+        SizeChanged += (_, _) => { if (FocusSeat == null) Overview(false); };
+        MouseMove += (_, e) =>
+        {
+            if (FocusSeat != null) return;
+            var hit = VisualTreeHelper.HitTest(view, e.GetPosition(view)) as RayMeshGeometry3DHitTestResult;
+            Hover(hit != null && hits.TryGetValue(hit.ModelHit, out int id) ? id : null);
+        };
+        MouseLeave += (_, _) => Hover(null);
+        MouseLeftButtonDown += (_, e) =>
+        {
+            if (FocusSeat != null) return;
+            var hit = VisualTreeHelper.HitTest(view, e.GetPosition(view)) as RayMeshGeometry3DHitTestResult;
+            if (hit == null || !hits.TryGetValue(hit.ModelHit, out int id)) return;
+            Hover(null);
+            Visit(id);
+            e.Handled = true;
+        };
     }
 
-    protected override void OnRender(DrawingContext dc)
+    private void Hover(int? id)
     {
-        if (Map is not { } map || !map.Seats.Any() || ActualWidth <= 0) return;
-        var rows = map.Seats.Select(s => s.Row).Distinct().Order().ToList();
-        List<SeatDto> seats = hovered is { } focus ? [focus] : map.Seats.Where(s => s.Status == SeatStatus.HeldByMe).ToList();
-        var first = map.Seats.Min(s => s.Number);
-        var last = map.Seats.Max(s => s.Number);
-        var depth = seats.Count == 0 ? .55 : seats.Average(s => rows.IndexOf(s.Row)) / Math.Max(1, rows.Count - 1);
-        var side = seats.Count == 0 ? 0 : (seats.Average(s => s.Number) - (first + last) / 2.0) / Math.Max(1, last - first);
-        double center = 300 - side * 150, width = 415 - depth * 165;
-        dc.PushTransform(new ScaleTransform(ActualWidth / 600, ActualHeight / 180));
-        dc.PushClip(new RectangleGeometry(new Rect(0, 0, 600, 180), 14, 14));
-        dc.DrawRectangle(new RadialGradientBrush(Color.FromRgb(39, 91, 173), Color.FromRgb(3, 6, 18)), null, new Rect(0, 0, 600, 180));
-        foreach (int sign in new[] { -1, 1 })
+        if (pointed == id) return;
+        if (pointed is int old && seats.TryGetValue(old, out var previous) &&
+            Map?.Seats.FirstOrDefault(s => s.Id == old) is { } seat)
+            previous.Body.Material = palette[seat.Status];
+        pointed = id;
+        if (id.HasValue && Map?.Seats.FirstOrDefault(s => s.Id == id) is { } item)
         {
-            for (int i = 0; i < 5; i++)
+            seats[item.Id].Body.Material = light;
+            ToolTip = new SeatItem(item).Label + " · Xem từ ghế này";
+            Cursor = Cursors.Hand;
+        }
+        else { ToolTip = null; Cursor = Cursors.Arrow; }
+    }
+
+    private void UpdateRoom()
+    {
+        Hover(null);
+        if (Map is not { } map || map.Seats.Count == 0)
+        {
+            room.Children.Clear();
+            seats.Clear();
+            hits.Clear();
+            layout = null;
+            SetValue(FocusSeatKey, null);
+            return;
+        }
+        var key = string.Join(";", map.Seats.Select(s =>
+            $"{s.Id}/{s.Row}/{s.Number}/{s.SeatType}/{s.CoupleGroup}/{s.Status == SeatStatus.Blocked}"));
+        bool rebuild = layout != key;
+        if (rebuild)
+        {
+            layout = key;
+            room.Children.Clear();
+            hits.Clear();
+            seats.Clear();
+            var rows = map.Seats.Select(s => s.Row).Distinct().Order().ToList();
+            int first = map.Seats.Min(s => s.Number), last = map.Seats.Max(s => s.Number);
+            span = (last - first + 1) * 1.12 + 1.8;
+            length = 5 + rows.Count * 1.45;
+            screenWidth = span * .8;
+            room.Children.Add(new AmbientLight(Color.FromRgb(123, 134, 163)));
+            room.Children.Add(new DirectionalLight(Colors.White, new Vector3D(.32,-1,.52)));
+            var floor = Paint(21, 29, 49);
+            var aisle = Paint(51, 128, 239, true);
+            Block(floor, 0,-.16,length/2, span,.28,length);
+            Block(Paint(8,14,32), 0,2.5,-.2, span,5.2,.32);
+            Block(light, 0,2.65,0, screenWidth,3.3,.06);
+            for (int row = 0; row < rows.Count; row++)
             {
-                double x = center + sign * (width / 2 + 18 + i * 34);
-                dc.DrawLine(new Pen(Brushes.MidnightBlue, 12), new Point(x, 0), new Point(x, 145));
-                dc.DrawLine(new Pen(Brushes.DeepSkyBlue, 2), new Point(x, 50 - i * 9), new Point(x, 100 + i * 7));
+                double z = 5 + row * 1.45, y = row * .21;
+                Block(floor, 0,y-.15,z, span,.3,1.46);
+                foreach (int sign in new[] { -1, 1 })
+                    Block(aisle, sign * (span/2 - .48),y+.012,z, .055,.02,1.12);
             }
+            foreach (var seat in map.Seats.Where(s => s.Status != SeatStatus.Blocked))
+            {
+                int row = rows.IndexOf(seat.Row);
+                double x = (seat.Number - (first + last) * .5) * 1.12;
+                double y = row * .21, z = 5 + row * 1.45;
+                var pose = new TranslateTransform3D(x,y,z);
+                var body = new GeometryModel3D { Geometry = upholstery, Transform = pose };
+                var edge = new GeometryModel3D(trim, seat.CoupleGroup.HasValue ? pink :
+                    seat.SeatType.Equals("VIP", StringComparison.OrdinalIgnoreCase) ? gold : floor) { Transform = pose };
+                room.Children.Add(body);
+                room.Children.Add(edge);
+                hits[body] = hits[edge] = seat.Id;
+                seats[seat.Id] = (new Point3D(x,y+1.33,z),body);
+            }
+            Overview(false);
         }
-        var screen = new StreamGeometry();
-        using (var g = screen.Open())
+        foreach (var s in map.Seats)
         {
-            double left = center - width / 2, right = center + width / 2;
-            double top = 13 + depth * 27, tilt = side * 24;
-            g.BeginFigure(new Point(left, top - tilt), true, true);
-            g.LineTo(new Point(right, top + tilt), true, false);
-            g.LineTo(new Point(right, 116 - tilt / 3), true, false);
-            g.LineTo(new Point(left, 116 + tilt / 3), true, false);
+            if (!seats.TryGetValue(s.Id, out var chair)) continue;
+            if (!palette.TryGetValue(s.Status, out var material))
+            {
+                material = new DiffuseMaterial(SeatBrushConverter.For(s.Status));
+                material.Freeze();
+                palette[s.Status] = material;
+            }
+            chair.Body.Material = material;
         }
-        dc.DrawGeometry(new LinearGradientBrush(Colors.White, Colors.LightSkyBlue, 90), new Pen(Brushes.DodgerBlue, 3), screen);
-        var velvet = new LinearGradientBrush(Color.FromRgb(216, 35, 61), Color.FromRgb(49, 4, 24), 90);
-        int count = seats.Count == 0 ? 3 : Math.Min(4, (int)Math.Round(depth * (rows.Count - 1)));
-        for (int row = 0; row < count; row++)
+        if (FocusSeat is { } focus)
         {
-            double size = 32 + row * 16;
-            for (int i = -12; i <= 12; i++)
-                dc.DrawRoundedRectangle(velvet, new Pen(Brushes.Black, 2),
-                    new Rect(center + (i + .5 * (row % 2)) * size, 126 + row * 12, size - 3, 52), 9, 9);
+            var updated = map.Seats.FirstOrDefault(s => s.Id == focus.Seat.Id);
+            if (updated == null || !seats.ContainsKey(updated.Id)) Overview(false);
+            else SetValue(FocusSeatKey, new SeatItem(updated));
         }
-        dc.Pop();
-        dc.Pop();
+    }
+
+    public void Overview(bool animate)
+    {
+        SetValue(FocusSeatKey, null);
+        if (ActualHeight <= 0 || length <= 0) return;
+        double aspect = ActualWidth / ActualHeight;
+        double distance = Math.Max(span * 1.14, (length + 4) * aspect) * .92;
+        var center = new Point3D(0,1,length * .51);
+        var eye = center + new Vector3D(0, distance * .91, distance * .42);
+        Move(eye, center - eye, 62, animate);
+    }
+
+    private void Visit(int id)
+    {
+        if (Map?.Seats.FirstOrDefault(s => s.Id == id) is not { } seat) return;
+        SetValue(FocusSeatKey, new SeatItem(seat));
+        var eye = seats[id].Eye;
+        // Turn partway toward the centre without mirroring the screen at side seats.
+        var aim = new Point3D(eye.X * .28, 2.65, 0);
+        double fov = Math.Atan((screenWidth * .58 + Math.Abs(aim.X)) / eye.Z) * 360 / Math.PI;
+        Move(eye, aim - eye, Math.Clamp(fov, 52, 115), true);
+    }
+
+    private void Move(Point3D eye, Vector3D direction, double fov, bool animate)
+    {
+        direction.Normalize();
+        var time = new Duration(TimeSpan.FromMilliseconds(animate && SystemParameters.ClientAreaAnimation ? 760 : 0));
+        var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
+        camera.BeginAnimation(ProjectionCamera.PositionProperty, new Point3DAnimation(camera.Position, eye, time) { EasingFunction = ease });
+        camera.BeginAnimation(ProjectionCamera.LookDirectionProperty, new Vector3DAnimation(camera.LookDirection, direction, time) { EasingFunction = ease });
+        camera.BeginAnimation(PerspectiveCamera.FieldOfViewProperty, new DoubleAnimation(camera.FieldOfView, fov, time) { EasingFunction = ease });
+    }
+
+    private static Material Paint(byte r, byte g, byte b, bool glow = false)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r,g,b));
+        Material result = glow ? new EmissiveMaterial(brush) : new DiffuseMaterial(brush);
+        result.Freeze();
+        return result;
+    }
+
+    private void Block(Material material, double x, double y, double z, double w, double h, double d)
+    {
+        var mesh = new MeshGeometry3D();
+        Box(mesh,x,y,z,w,h,d);
+        mesh.Freeze();
+        room.Children.Add(new GeometryModel3D(mesh,material));
+    }
+
+    private static void Box(MeshGeometry3D mesh, double x, double y, double z, double w, double h, double d)
+    {
+        var center = new Point3D(x,y,z);
+        var a = new Vector3D(w/2,0,0);
+        var b = new Vector3D(0,h/2,0);
+        var c = new Vector3D(0,0,d/2);
+        void Face(Vector3D offset, Vector3D right, Vector3D up)
+        {
+            int n = mesh.Positions.Count;
+            var p = center + offset;
+            mesh.Positions.Add(p-right+up);
+            mesh.Positions.Add(p-right-up);
+            mesh.Positions.Add(p+right-up);
+            mesh.Positions.Add(p+right+up);
+            mesh.TextureCoordinates.Add(new(0,0));
+            mesh.TextureCoordinates.Add(new(0,1));
+            mesh.TextureCoordinates.Add(new(1,1));
+            mesh.TextureCoordinates.Add(new(1,0));
+            foreach (int i in new[] { 0,1,2,0,2,3 }) mesh.TriangleIndices.Add(n+i);
+        }
+        Face(c,a,b); Face(-c,-a,b);
+        Face(a,-c,b); Face(-a,c,b);
+        Face(b,a,-c); Face(-b,a,c);
     }
 }
