@@ -79,8 +79,8 @@ public sealed class ImageUrlConverter : IValueConverter
         {
             var image = new BitmapImage();
             image.BeginInit();
-            image.UriSource = new Uri(App.Api.Absolute(path));
-            image.DecodePixelWidth = 480;
+            image.UriSource = Galaxy.LocalPhoto(path) ?? new Uri(App.Api.Absolute(path));
+            image.DecodePixelWidth = 960;
             image.CacheOption = BitmapCacheOption.OnLoad;
             image.EndInit();
             return Cache[path] = image;

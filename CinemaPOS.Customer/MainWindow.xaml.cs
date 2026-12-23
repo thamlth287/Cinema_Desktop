@@ -8,6 +8,8 @@ namespace CinemaPOS.Customer;
 
 public partial class MainWindow : Window
 {
+    private void DismissProfile(object sender, RoutedEventArgs e) => ProfileToggle.IsChecked = false;
+
     private void OpenServices(object sender, RoutedEventArgs e)
     {
         HideQuick();

@@ -57,8 +57,8 @@
                     </Grid.RowDefinitions>
                     <Border x:Name="Atmosphere" Grid.Column="1" CornerRadius="18" Padding="26,32" Background="{x:Static local:Galaxy.Horizon}"
                             DataContextChanged="FilmChanged" VerticalAlignment="Center">
-                        <Grid x:Name="Media" Height="{Binding ActualWidth, ElementName=Media, Converter={x:Static local:Ratio.SixteenNine}}">
-                            <Border x:Name="PosterFrame" CornerRadius="14" BorderThickness="2" BorderBrush="{StaticResource Ice}">
+                        <Grid x:Name="Media" Height="286">
+                            <Border x:Name="PosterFrame" Width="186" Height="279" HorizontalAlignment="Center" CornerRadius="12" BorderThickness="2" BorderBrush="{StaticResource Ice}">
                                 <Border.Background>
                                     <ImageBrush ImageSource="{Binding Poster, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill"/>
                                 </Border.Background>

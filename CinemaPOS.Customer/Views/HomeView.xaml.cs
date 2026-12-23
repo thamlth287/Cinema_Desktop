@@ -10,13 +10,8 @@ public partial class HomeView : UserControl
     public HomeView()
     {
         InitializeComponent();
-        var motion = new CinemaMotion(Wall, PosterStage);
-        PauseSlides.TargetUpdated += (_, _) => motion.Pause(DataContext is HomeViewModel { HeroPaused: true });
         Loaded += (_, _) =>
         {
-            bool flat = (RenderCapability.Tier >> 16) == 0 || SystemParameters.HighContrast;
-            Wall.Visibility = flat ? Visibility.Collapsed : Visibility.Visible;
-            FlatPoster.Visibility = flat ? Visibility.Visible : Visibility.Collapsed;
             if (!SystemParameters.ClientAreaAnimation && DataContext is HomeViewModel { HeroPaused: false } home)
                 home.TogglePauseCommand.Execute(null);
         };
@@ -40,7 +35,7 @@ public partial class HomeView : UserControl
     {
         if (!e.WidthChanged) return;
         bool compact = e.NewSize.Width < 880;
-        CopyColumn.Width = compact ? new GridLength(0) : new GridLength(2, GridUnitType.Star);
+        CopyColumn.Width = compact ? new GridLength(0) : new GridLength(3.8, GridUnitType.Star);
         Grid.SetColumn(FeatureCopy, compact ? 1 : 0);
         Grid.SetRow(FeatureCopy, compact ? 1 : 0);
         FeatureCopy.Background = compact ? (Brush)FindResource("ControlBar") : null;
@@ -75,6 +70,4 @@ public partial class HomeView : UserControl
         CompositionTarget.Rendering += Render;
     }
 
-    private void Previous(object sender, RoutedEventArgs e) => Wall.Direction = -1;
-    private void Next(object sender, RoutedEventArgs e) => Wall.Direction = 1;
 }

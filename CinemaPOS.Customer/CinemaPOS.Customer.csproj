@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <Resource Include="Assets/Concessions.jpg" />
+    <Resource Include="Assets/Images/**/*.jpg" />
     <InternalsVisibleTo Include="CinemaPOS.Customer.Tests" />
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
