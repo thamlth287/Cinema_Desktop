@@ -89,6 +89,53 @@ public sealed class PosCoreTests : IAsyncLifetime
         Assert.Equal(2, await _db.Activities.CountAsync(a => a.Kind == "Notice"));
     }
 
+    [Fact]
+    public async Task MemberCardIsBoundToRecipientAndRetryDoesNotChargeOrEarnTwice()
+    {
+        var owner = new Member { Code = "TVA", Phone = "0900000001", FullName = "An" };
+        var other = new Member { Code = "TVB", Phone = "0900000002", FullName = "Bình" };
+        var card = new GiftCard { Code = "GC-ONLINE", Balance = 100000, InitialValue = 100000, ExpiresAtUtc = DateTime.UtcNow.AddDays(5) };
+        _db.AddRange(owner, other, card);
+        await _db.SaveChangesAsync();
+        _db.Activities.Add(new() { MemberId = other.Id, RecipientId = owner.Id, Kind = "Gift",
+            State = "Đã kích hoạt", ReferenceId = card.Id });
+        await _db.SaveChangesAsync();
+        var request = new CheckoutRequest(Guid.NewGuid(), Guid.NewGuid(), [], [new(_combo.Id, 1)],
+            [new(PaymentMethods.GiftCard, 50000, null, card.Code), new(PaymentMethods.QR, 40000, null, "DEMO-OK")], owner.Id);
+        var service = Checkout();
+        await Assert.ThrowsAsync<CheckoutException>(() => service.CheckoutOnlineAsync(_cinema.Id, request with { MemberId = other.Id }));
+        Assert.Equal(100000m, await _db.GiftCards.Where(g => g.Id == card.Id).Select(g => g.Balance).SingleAsync());
+        var paid = await service.CheckoutOnlineAsync(_cinema.Id, request);
+        Assert.Equal(paid.OrderId, (await service.CheckoutOnlineAsync(_cinema.Id, request)).OrderId);
+        Assert.Equal(50000m, await _db.GiftCards.Where(g => g.Id == card.Id).Select(g => g.Balance).SingleAsync());
+        Assert.Equal(9, await _db.MemberPointEntries.Where(e => e.OrderId == paid.OrderId).Select(e => e.Points).SingleAsync());
+    }
+
+    [Fact]
+    public async Task InsufficientStockRollsBackGiftCardDebit()
+    {
+        await _db.ProductStocks.Where(s => s.ProductId == _drink.Id).ExecuteUpdateAsync(u => u.SetProperty(s => s.Quantity, 0));
+        await Assert.ThrowsAsync<CheckoutException>(() => PayAsync(Guid.NewGuid(), [], [new(_combo.Id, 1)],
+            [new(PaymentMethods.GiftCard, 90000, null, "GC100K")]));
+        Assert.False(await _db.Orders.AnyAsync());
+        Assert.Equal(100000m, await _db.GiftCards.Select(g => g.Balance).SingleAsync());
+        Assert.Equal(10, await _db.ProductStocks.Where(s => s.ProductId == _popcorn.Id).Select(s => s.Quantity).SingleAsync());
+    }
+
+    [Fact]
+    public async Task InvalidPaymentAndSeatRequestsCannotConsumeHolds()
+    {
+        var cart = await HoldAsync(_standard[0]);
+        List<CheckoutTicketLine> tickets = [new(_show.Id, _adult.Id, [_standard[0].Id])];
+        await Assert.ThrowsAsync<CheckoutException>(() => PayAsync(cart, tickets, [], [new("Unknown", 80000, null, null)]));
+        await Assert.ThrowsAsync<CheckoutException>(() => PayAsync(cart, tickets, [], [new(PaymentMethods.Cash, 79999, null, null)]));
+        await Assert.ThrowsAsync<CheckoutException>(() => PayAsync(cart, tickets, [], [new(PaymentMethods.GiftCard, 80000, null, null)]));
+        await Assert.ThrowsAsync<CheckoutException>(() => PayAsync(cart, [tickets[0], tickets[0]], [], []));
+        await Assert.ThrowsAsync<CheckoutException>(() => PayAsync(cart, [new(_show.Id, _adult.Id, [-1])], [], []));
+        Assert.True(await _db.SeatHolds.AnyAsync(h => h.CartId == cart));
+        Assert.False(await _db.Orders.AnyAsync());
+    }
+
     public async Task DisposeAsync() { await _db.DisposeAsync(); await _connection.DisposeAsync(); }
 
     private SeatHoldService Holds => new(_db, Rules, new ConfigurationBuilder().Build());
