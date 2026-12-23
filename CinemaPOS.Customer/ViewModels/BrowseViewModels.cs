@@ -133,7 +133,7 @@ public sealed partial class HomeViewModel : PageViewModel
             OnPropertyChanged(nameof(HasHero));
             OnPropertyChanged(nameof(HasManySlides));
             RestartTimer();
-            if (Main.Current == this) QuickDay = QuickDays[0];
+            if (sorted.Count > 0 && Main.Current == this) QuickDay = QuickDays[0];
         }
 
         Shelves.Clear();

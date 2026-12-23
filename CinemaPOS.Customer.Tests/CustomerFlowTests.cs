@@ -32,6 +32,28 @@ public class CustomerFlowTests
         token, null, PaymentMethods.QR, null, DateTime.UtcNow.AddMinutes(5));
 
     [Fact]
+    public async Task WalletSelectionRequotesAndCanBeRemoved()
+    {
+        var main = Main();
+        responses.Add(Session(true));
+        await main.Api.RefreshSessionAsync();
+        main.IsMember = true;
+        var checkout = new CheckoutViewModel(main, 1, null);
+        var initial = Quote("initial") with { Wallet = [new("TVTEST", "Ưu đãi")] };
+        responses.Add(initial);
+        await checkout.LoadAsync();
+        responses.Add(initial with { BenefitCode = "TVTEST", Total = 75, Discount = 25 });
+        await checkout.UseWalletCommand.ExecuteAsync(Assert.Single(checkout.Wallet));
+        Assert.Contains("TVTEST", responses.Bodies.Last());
+        Assert.Equal(75m, checkout.Total);
+        responses.Add(initial);
+        await checkout.RemoveCodeCommand.ExecuteAsync(null);
+        Assert.DoesNotContain("TVTEST", responses.Bodies.Last());
+        Assert.Equal(100m, checkout.Total);
+        checkout.Leave();
+    }
+
+    [Fact]
     public async Task IdleSessionWarnsThenLogsOut()
     {
         var main = Main();
@@ -475,6 +497,9 @@ public class CustomerFlowTests
                     preview.Map = map with { Seats = [seat with { Status = status }] };
                     Assert.Equal(status, preview.Map.Seats.Single().Status);
                 }
+                _ = new Views.HomeView { DataContext = new HomeViewModel(main) };
+                _ = new Views.MemberView();
+                _ = new Views.ReceiptView();
                 _ = new Views.CheckoutView { DataContext = new CheckoutViewModel(main, 1, null) };
                 window.Close();
                 loaded.SetResult();

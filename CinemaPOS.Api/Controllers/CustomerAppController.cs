@@ -340,7 +340,25 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
     {
         var page = Page<CustomerCheckoutModel>();
         if (await page.OnGetAsync(showtimeId, receipt) is not PageResult || page.BookingCode is null) return null;
-        return new AppReceiptDto(showtimeId, page.BookingCode, page.IsRefunded, page.Receipt);
+        return await WithPickupAsync(new AppReceiptDto(showtimeId, page.BookingCode, page.IsRefunded, page.Receipt));
+    }
+
+    private async Task<AppReceiptDto> WithPickupAsync(AppReceiptDto dto)
+    {
+        if (dto.IsRefunded || dto.Receipt is not { } receipt || string.IsNullOrEmpty(dto.BookingCode)) return dto;
+        var booking = await db.OnlineBookings.AsNoTracking()
+            .Where(b => b.OrderId == receipt.OrderId && b.BookingCode == dto.BookingCode && b.Order.Status == OrderStatus.Paid)
+            .Select(b => new { b.ProductsCollectedAtUtc, Products = b.Order.Items.Any(i => i.Kind == OrderItemKind.Product) })
+            .SingleOrDefaultAsync(HttpContext.RequestAborted);
+        if (booking == null) return dto;
+        var tickets = await db.Tickets.AsNoTracking().Where(t => t.OrderId == receipt.OrderId)
+            .Select(t => new { t.TicketCode, t.CheckedInAtUtc }).ToListAsync(HttpContext.RequestAborted);
+        return dto with
+        {
+            HasProducts = booking.Products,
+            ProductsCollectedLocal = booking.ProductsCollectedAtUtc + SeedData.VnOffset,
+            GateTimes = tickets.ToDictionary(t => t.TicketCode, t => t.CheckedInAtUtc + SeedData.VnOffset)
+        };
     }
 
     // ===== Vé của tôi =====
@@ -433,12 +451,12 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
         var receipt = await checkout.ToResultAsync(order);
         if (order.MemberId != customer.MemberId)
             receipt = receipt with { MemberName = null, MemberPoints = 0, PointsEarned = 0, BenefitName = null, Payments = [] };
-        return Ok(new AppReceiptDto(order.Tickets.Select(t => t.ShowtimeId).FirstOrDefault(), bookingCode ?? "",
+        return Ok(await WithPickupAsync(new AppReceiptDto(order.Tickets.Select(t => t.ShowtimeId).FirstOrDefault(), bookingCode ?? "",
             order.Status == OrderStatus.Refunded, receipt with
             {
                 EmployeeName = "",
                 Payments = receipt.Payments.Select(p => p with { Reference = null }).ToList(),
-            }, order.Status));
+            }, order.Status)));
     }
 
     /// <summary>Poster theo quy ước Cổng khách: wwwroot/customer/posters/&lt;tên trailer&gt;.jpg.</summary>

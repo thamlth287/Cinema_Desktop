@@ -6,7 +6,6 @@
         WindowStartupLocation="CenterScreen" Background="{DynamicResource Page}" FontFamily="Be Vietnam Pro, Segoe UI" FontSize="15"
         Foreground="{DynamicResource WebText}">
     <Grid>
-        <local:StarField x:Name="NightSky"/>
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
                     Visibility="{Binding LogoutLocked, Converter={StaticResource BoolToVis}}">
             <TextBlock Text="{Binding LogoutStatus}" FontSize="18" Margin="12"/>
@@ -224,6 +223,7 @@
             <ContentControl Content="{Binding Overlay}" Focusable="False"/>
         </Grid>
     </Grid>
+        <local:StarField x:Name="NightSky" Panel.ZIndex="-1"/>
         <Border Visibility="{Binding IdleWarning, Converter={StaticResource BoolToVis}}" Background="{StaticResource WarningBar}"
                 Padding="16" VerticalAlignment="Top" HorizontalAlignment="Center" IsHitTestVisible="False">
             <TextBlock Foreground="White" Text="Sắp tự đăng xuất. Chạm màn hình hoặc nhấn phím để tiếp tục." FontWeight="Bold"/>

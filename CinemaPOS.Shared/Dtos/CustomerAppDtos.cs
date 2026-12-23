@@ -44,7 +44,8 @@ public record WalletOption(string Code, string Label);
 
 public record AppConfirmRequest(int ShowtimeId, string QuoteToken);
 
-public record AppReceiptDto(int ShowtimeId, string BookingCode, bool IsRefunded, CheckoutResultDto? Receipt, string? OrderStatus = null);
+public record AppReceiptDto(int ShowtimeId, string BookingCode, bool IsRefunded, CheckoutResultDto? Receipt, string? OrderStatus = null,
+    bool HasProducts = false, DateTime? ProductsCollectedLocal = null, Dictionary<string, DateTime?>? GateTimes = null);
 
 public record AppMemberProfileDto(string Code, string FullName, string Phone, string? Email);
 

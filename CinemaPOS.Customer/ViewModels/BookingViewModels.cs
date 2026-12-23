@@ -450,6 +450,8 @@ public sealed partial class CheckoutViewModel : PageViewModel
 }
 
 /// <summary>Biên nhận: mã nhận vé + QR để quét tại quầy POS (Ticket / Scan Online Ticket), vé và hóa đơn.</summary>
+public sealed record GatePass(string Seat, string State, BitmapImage? Image);
+
 public sealed class ReceiptViewModel(MainViewModel main, AppReceiptDto receipt) : PageViewModel(main)
 {
     public AppReceiptDto Receipt { get; } = receipt;
@@ -458,6 +460,15 @@ public sealed class ReceiptViewModel(MainViewModel main, AppReceiptDto receipt) 
         Tickets[0].StartAtLocal > Api.UtcNow.AddHours(7).AddMinutes(45) && Lines.Count == 1;
     public BitmapImage? QrImage { get; } = receipt.IsRefunded || string.IsNullOrWhiteSpace(receipt.BookingCode)
         ? null : Qr.Create(receipt.BookingCode);
+    public string PickupTitle => Receipt.HasProducts ? "MÃ QUẦY BẮP NƯỚC" : "MÃ NHẬN VÉ";
+    public string PickupHint => Receipt.ProductsCollectedLocal is DateTime collected
+        ? $"Đã nhận bắp nước lúc {collected:HH:mm dd/MM}"
+        : Receipt.HasProducts ? "Đưa mã đơn này tại quầy để nhận bắp nước." : "Xuất trình mã đơn này tại quầy nhận vé.";
+    public List<GatePass> GatePasses { get; } = receipt.IsRefunded || receipt.GateTimes == null ? [] :
+        (receipt.Receipt?.Tickets ?? []).Where(t => receipt.GateTimes.ContainsKey(t.TicketCode))
+            .Select(t => receipt.GateTimes[t.TicketCode] is DateTime time
+                ? new GatePass(t.Seats, $"Đã soát lúc {time:HH:mm dd/MM}", null)
+                : new GatePass(t.Seats, "Chưa soát vé", Qr.Create(t.TicketCode))).ToList();
     public List<IssuedTicketDto> Tickets => Receipt.Receipt?.Tickets ?? [];
     public List<ReceiptLineDto> Lines => Receipt.Receipt?.Lines ?? [];
     public IEnumerable<PaymentLineDto> Payments => (Receipt.Receipt?.Payments ?? []).Select(p => p with
