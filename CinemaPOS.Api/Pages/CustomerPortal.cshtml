@@ -44,7 +44,7 @@
 <a class="skip" href="#main">Đến nội dung chính</a>
 <header>
     <div class="shell topbar">
-        <a class="brand" href="@Url.Page("/CustomerPortal", new { movieId = "" })">Cinema<span>Hub</span></a>
+        <a class="brand" href="~/khach">Cinema<span>Hub</span></a>
         <partial name="_CustomerNav" />
     </div>
 </header>
@@ -148,7 +148,7 @@
     else
     {
         <article class="movie-detail">
-            <a class="back" asp-page="/CustomerPortal" asp-route-movieId="">← Tất cả phim</a>
+            <a class="back" href="~/khach#phim">← Tất cả phim</a>
             <section class="movie-media" aria-label="Trailer @movie.Title">
                 @if (movie.HasTrailer)
                 {

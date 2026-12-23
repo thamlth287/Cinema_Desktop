@@ -12,13 +12,15 @@
         });
     var customer = (await Context.AuthenticateAsync(CustomerPortalModel.Scheme)).Principal;
     var member = customer?.HasClaim("customer_type", "member") == true;
-    var loginUrl = Url.Page("/CustomerPortal", new {
-        movieId = ViewContext.RouteData.Values["movieId"]?.ToString() ?? "",
-        date = Context.Request.Query["date"].ToString(), login = true
-    });
+    // Omit the optional integer segment entirely on the catalogue and explore pages.
+    var home = Url.Content("~/khach");
+    var loginUrl = int.TryParse(ViewContext.RouteData.Values["movieId"]?.ToString(), out var movieId)
+        ? $"{home}/{movieId}?login=true" : $"{home}?login=true";
+    if (DateOnly.TryParse(Context.Request.Query["date"].ToString(), out var day))
+        loginUrl += $"&date={day:yyyy-MM-dd}";
 }
 <nav class="customer-nav" aria-label="Khám phá CinemaHub">
-    <a asp-page="/CustomerPortal" asp-route-movieId="" asp-fragment="phim" aria-current="@(section == "phim" ? "page" : null)">Phim</a>
+    <a href="@(home)#phim" aria-current="@(section == "phim" ? "page" : null)">Phim</a>
     <a asp-page="/CustomerExplore" asp-route-section="lich" aria-current="@(section == "lich" ? "page" : null)">Lịch chiếu</a>
     <a asp-page="/CustomerExplore" asp-route-section="bap" aria-current="@(section == "bap" ? "page" : null)">Bắp &amp; nước</a>
     <a asp-page="/CustomerExplore" asp-route-section="ve" aria-current="@(section == "ve" ? "page" : null)">Vé của tôi</a>
@@ -34,7 +36,7 @@
     }
     @if (customer?.Identity?.IsAuthenticated == true)
     {
-        <form method="post" asp-page="/CustomerPortal" asp-page-handler="Logout" asp-route-movieId="">
+        <form method="post" asp-page="/CustomerPortal" asp-page-handler="Logout">
             <button class="button" type="submit">@(member ? "Đăng xuất" : "Kết thúc phiên")</button>
         </form>
     }

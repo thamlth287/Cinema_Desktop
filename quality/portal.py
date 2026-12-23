@@ -14,6 +14,7 @@ BASE = "http://127.0.0.1:5298"
 def verify(page):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("response", lambda res: print(res.status, res.url) if res.request.resource_type in ("document", "fetch") else None)
     page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(BASE + "/") else route.abort())
     page.goto(BASE + "/khach", wait_until="domcontentloaded")
     page.evaluate("window.portalLoaded = true")
@@ -24,7 +25,9 @@ def verify(page):
         assert nav.evaluate("n => n.scrollWidth <= n.clientWidth + 1"), width
         print("Navigation width OK", width)
 
-    page.locator("header .actions a").click()
+    login = page.locator("header .actions a")
+    assert "login=true" in login.get_attribute("href")
+    login.click()
     page.locator('.account-switch [aria-controls="dang-ky"]').click()
     expect(page.locator("#dang-nhap")).to_be_hidden()
     expect(page.locator("#dang-ky")).to_be_visible()
