@@ -31,7 +31,7 @@
                             Command="{Binding ShowCommand}"/>
                 </WrapPanel>
             </Border>
-            <TextBlock Text="{Binding ShownDate.Label}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource WebHeading}" Margin="0,18,0,2"/>
+            <TextBlock Text="{Binding ShownDate.Label}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource WebHeading}" Margin="0,18,0,2"/>
             <TextBlock Text="Giờ Việt Nam (UTC+7) · Số ghế trống tại thời điểm tải trang." Style="{StaticResource WebMutedText}" Margin="0,0,0,16"/>
 
             <Border Style="{StaticResource GlassPanel}" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
@@ -66,7 +66,7 @@
                                 </Button>
                                 <StackPanel Grid.Column="1">
                                     <Button Style="{StaticResource WebLink}" Command="{Binding DataContext.MovieCommand, ElementName=Root}" CommandParameter="{Binding}">
-                                        <TextBlock Text="{Binding Title}" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource WebHeading}"/>
+                                        <TextBlock Text="{Binding Title}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource WebHeading}"/>
                                     </Button>
                                     <TextBlock Text="{Binding Subtitle}" Style="{StaticResource WebMutedText}" Margin="0,2,0,12"/>
                                     <ItemsControl ItemsSource="{Binding Shows}" ItemTemplate="{StaticResource ShowTileTemplate}">

@@ -3,17 +3,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="clr-namespace:CinemaPOS.Customer.Views"
         Title="CinemaHub - Đặt vé xem phim" Width="1360" Height="860" MinWidth="900" MinHeight="560"
-        WindowStartupLocation="CenterScreen" Background="{StaticResource Page}" FontFamily="Segoe UI" FontSize="15"
-        Foreground="{StaticResource WebText}">
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource Page}" FontFamily="Segoe UI" FontSize="15"
+        Foreground="{DynamicResource WebText}">
     <Grid>
-        <Rectangle IsHitTestVisible="False">
-            <Rectangle.Fill>
-                <RadialGradientBrush Center="1,0.74" GradientOrigin="1,0.74" RadiusX="0.48" RadiusY="0.7">
-                    <GradientStop Color="#26E91445" Offset="0"/>
-                    <GradientStop Color="#00E91445" Offset="1"/>
-                </RadialGradientBrush>
-            </Rectangle.Fill>
-        </Rectangle>
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
                     Visibility="{Binding LogoutLocked, Converter={StaticResource BoolToVis}}">
             <TextBlock Text="{Binding LogoutStatus}" FontSize="18" Margin="12"/>
@@ -43,7 +35,7 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Style="{StaticResource GlassButton}" Content="‹" FontSize="20" Padding="12,0,12,3" Margin="0,0,14,0"
+                        <Button Style="{StaticResource GlassButton}" ContentTemplate="{StaticResource BackIcon}" Content="Quay lại" FontSize="20" Padding="12,0,12,3" Margin="0,0,14,0"
                                 ToolTip="Quay lại" Command="{Binding BackCommand}"
                                 Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVis}}"/>
                         <Button Command="{Binding HomeCommand}" Cursor="Hand" VerticalAlignment="Center" ToolTip="Về trang chủ">
@@ -70,7 +62,7 @@
                     <Border Grid.Column="1" Padding="2"
                             Margin="32,0,16,0" VerticalAlignment="Center" HorizontalAlignment="Left">
                         <StackPanel Orientation="Horizontal">
-                            <Button Content="Phim" Command="{Binding HomeCommand}" Margin="0,0,4,0">
+                            <Button ContentTemplate="{StaticResource FilmsIcon}" Content="Phim" Command="{Binding HomeCommand}" Margin="0,0,4,0">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource GlassNavButton}">
                                         <Style.Triggers>
@@ -82,7 +74,7 @@
                                     </Style>
                                 </Button.Style>
                             </Button>
-                            <Button Content="Lịch chiếu" Command="{Binding ScheduleCommand}" Margin="0,0,4,0">
+                            <Button ContentTemplate="{StaticResource CalendarIcon}" Content="Lịch chiếu" Command="{Binding ScheduleCommand}" Margin="0,0,4,0">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource GlassNavButton}">
                                         <Style.Triggers>
@@ -94,7 +86,7 @@
                                     </Style>
                                 </Button.Style>
                             </Button>
-                            <Button Content="Vé của tôi" ToolTip="Lịch sử giao dịch" Command="{Binding TicketsCommand}">
+                            <Button ContentTemplate="{StaticResource TicketIcon}" Content="Vé của tôi" ToolTip="Lịch sử giao dịch" Command="{Binding TicketsCommand}">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource GlassNavButton}">
                                         <Style.Triggers>
@@ -110,6 +102,8 @@
                     </Border>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button x:Name="ThemeButton" Click="ToggleTheme" Style="{StaticResource GlassButton}"
+                                Padding="9,6" Margin="0,0,8,0"/>
                         <Button Content="Ctrl K" ToolTip="Mở lệnh nhanh (Ctrl + K)" AutomationProperties.Name="Lệnh nhanh"
                                 Style="{StaticResource GlassButton}" Margin="0,0,12,0" Click="OpenCommands"/>
                         <TextBlock Foreground="#DCEAFA" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,0" MaxWidth="92" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{Binding CustomerLabel}"
@@ -123,7 +117,7 @@
                                 Visibility="{Binding IsMember, Converter={StaticResource InverseBoolToVis}}">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource GlassButton}">
-                                    <Setter Property="Background" Value="{StaticResource SurfaceRaised}"/>
+                                    <Setter Property="Background" Value="#203B65"/>
                                     <Setter Property="BorderBrush" Value="#407DD3FC"/>
                                     <Setter Property="Foreground" Value="White"/>
                                 </Style>
@@ -133,7 +127,7 @@
                                 Visibility="{Binding IsMember, Converter={StaticResource BoolToVis}}"/>
                         <Button Style="{StaticResource GlassButton}" Content="Đăng xuất" Command="{Binding LogoutCommand}" Margin="0,0,10,0"
                                 Visibility="{Binding IsMember, Converter={StaticResource BoolToVis}}"/>
-                        <Button Style="{StaticResource GlassButton}" Background="#164AAB" Content="Trợ lý đặt vé" Command="{Binding ToggleChatCommand}"/>
+                        <Button Style="{StaticResource GlassButton}" Background="#164AAB" ContentTemplate="{StaticResource ChatIcon}" Content="Trợ lý đặt vé" Command="{Binding ToggleChatCommand}"/>
                     </StackPanel>
                 </Grid>
                 </Viewbox>
@@ -156,7 +150,7 @@
                 </Style>
             </Border.Style>
             <DockPanel>
-                <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource WebLink}" Foreground="#F1F6FF" FontSize="14"
+                <Button DockPanel.Dock="Right" ContentTemplate="{StaticResource CloseIcon}" Content="Đóng" Style="{StaticResource WebLink}" Foreground="#F1F6FF" FontSize="14"
                         VerticalAlignment="Center" Command="{Binding CloseNoticeCommand}"/>
                 <TextBlock Text="{Binding Notice}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#F1F6FF"/>
             </DockPanel>
@@ -175,11 +169,11 @@
 
             <!-- Đang tải -->
             <Border Grid.ColumnSpan="2" Background="#88050B17" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}">
-                <Border Background="#101D39" CornerRadius="14" Padding="22,14" HorizontalAlignment="Center" VerticalAlignment="Center"
+                <Border Background="{DynamicResource Surface}" CornerRadius="14" Padding="22,14" HorizontalAlignment="Center" VerticalAlignment="Center"
                         Effect="{StaticResource PanelShadow}">
                     <StackPanel Orientation="Horizontal">
-                        <ProgressBar IsIndeterminate="True" Width="90" Height="6" VerticalAlignment="Center" Foreground="{StaticResource WebBlue}"/>
-                        <TextBlock Text="Đang tải…" Margin="12,0,0,0" Foreground="{StaticResource WebTitle}" FontWeight="SemiBold"/>
+                        <ProgressBar IsIndeterminate="True" Width="90" Height="6" VerticalAlignment="Center" Foreground="{DynamicResource WebBlue}"/>
+                        <TextBlock Text="Đang tải…" Margin="12,0,0,0" Foreground="{DynamicResource WebTitle}" FontWeight="SemiBold"/>
                     </StackPanel>
                 </Border>
             </Border>
@@ -209,7 +203,7 @@
     </Grid>
         <Border Visibility="{Binding IdleWarning, Converter={StaticResource BoolToVis}}" Background="#412D19"
                 Padding="16" VerticalAlignment="Top" HorizontalAlignment="Center" IsHitTestVisible="False">
-            <TextBlock Text="Sắp tự đăng xuất. Chạm màn hình hoặc nhấn phím để tiếp tục." FontWeight="Bold"/>
+            <TextBlock Foreground="White" Text="Sắp tự đăng xuất. Chạm màn hình hoặc nhấn phím để tiếp tục." FontWeight="Bold"/>
         </Border>
     </Grid>
 </Window>

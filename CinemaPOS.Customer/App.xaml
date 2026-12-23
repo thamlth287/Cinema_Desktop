@@ -6,6 +6,8 @@
              xmlns:local="clr-namespace:CinemaPOS.Customer">
     <!-- Không dùng StartupUri: cửa sổ được tạo trong App.xaml.cs sau khi đọc cấu hình -->
     <Application.Resources>
+        <SolidColorBrush x:Key="Hover" Color="#244577"/>
+        <SolidColorBrush x:Key="ErrorPanel" Color="#4D172B"/>
         <!-- Surfaces and accents shared by browsing, seats and checkout. -->
         <Color x:Key="Midnight">#070C19</Color>
         <Color x:Key="Slate">#101929</Color>
@@ -20,7 +22,7 @@
             <Setter Property="Control.Template">
                 <Setter.Value>
                     <ControlTemplate>
-                        <Border BorderBrush="#A6E6FF" BorderThickness="2" CornerRadius="10" Margin="-3" IsHitTestVisible="False"/>
+                        <Border BorderBrush="{DynamicResource WebBlue}" BorderThickness="2" CornerRadius="10" Margin="-3" IsHitTestVisible="False"/>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -94,8 +96,8 @@
             <Setter Property="FontSize" Value="15"/>
         </Style>
         <Style x:Key="Card" TargetType="Border">
-            <Setter Property="Background" Value="#101D39"/>
-            <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="14"/>
             <Setter Property="Padding" Value="14"/>
@@ -103,32 +105,32 @@
         <Style x:Key="H1" TargetType="TextBlock">
             <Setter Property="FontSize" Value="26"/>
             <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="Foreground" Value="{StaticResource Deep}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Deep}"/>
         </Style>
         <Style x:Key="H2" TargetType="TextBlock">
             <Setter Property="FontSize" Value="18"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{StaticResource Deep}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Deep}"/>
             <Setter Property="Margin" Value="0,14,0,8"/>
         </Style>
         <Style x:Key="MutedText" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
         <Style TargetType="TextBox">
-            <Setter Property="Background" Value="#0A142C"/>
-            <Setter Property="Foreground" Value="#EDF6FF"/>
+            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+            <Setter Property="Foreground" Value="{DynamicResource WebText}"/>
             <Setter Property="Padding" Value="8,6"/>
             <Setter Property="FontSize" Value="14"/>
-            <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Edge}"/>
         </Style>
         <Style TargetType="PasswordBox">
-            <Setter Property="Background" Value="#0A142C"/>
-            <Setter Property="Foreground" Value="#EDF6FF"/>
+            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+            <Setter Property="Foreground" Value="{DynamicResource WebText}"/>
             <Setter Property="Padding" Value="8,6"/>
             <Setter Property="FontSize" Value="14"/>
-            <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Edge}"/>
         </Style>
 
         <SolidColorBrush x:Key="WebBlue" Color="#95D3FF"/>
@@ -246,9 +248,9 @@
         <!-- Nút trong nội dung trang: .button và .button.primary của web -->
         <Style x:Key="WebButton" TargetType="Button">
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Background" Value="#101D39"/>
-            <Setter Property="Foreground" Value="{StaticResource WebBlue}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
+            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+            <Setter Property="Foreground" Value="{DynamicResource WebBlue}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Edge}"/>
             <Setter Property="FontSize" Value="13.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Padding" Value="14,7"/>
@@ -262,15 +264,15 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#244577"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Bd" Property="Opacity" Value="0.55"/>
-                                <Setter Property="Foreground" Value="{StaticResource WebMuted}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource WebMuted}"/>
                                 <Setter Property="Cursor" Value="Arrow"/>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource WebBlue}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource WebBlue}"/>
                                 <Setter TargetName="Bd" Property="BorderThickness" Value="2"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -294,7 +296,7 @@
         </Style>
         <Style x:Key="WebDatePicker" TargetType="DatePicker">
             <Setter Property="FontSize" Value="17"/>
-            <Setter Property="Foreground" Value="#F1F6FF"/>
+            <Setter Property="Foreground" Value="{DynamicResource WebText}"/>
             <Setter Property="Width" Value="260"/>
             <Setter Property="Height" Value="50"/>
             <Setter Property="SelectedDateFormat" Value="Short"/>
@@ -302,7 +304,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="DatePicker">
-                        <Border x:Name="Box" Background="#101D39" BorderBrush="#34527A" BorderThickness="1" CornerRadius="12" Padding="16,0,8,0">
+                        <Border x:Name="Box" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="12" Padding="16,0,8,0">
                             <Grid x:Name="PART_Root">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -315,11 +317,11 @@
                                         <ControlTemplate TargetType="Button">
                                             <Border x:Name="Bg" Width="38" Height="38" CornerRadius="8" Background="Transparent">
                                                 <TextBlock Text="&#xE787;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="19"
-                                                           Foreground="#F1F6FF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                           Foreground="{DynamicResource WebText}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="Bg" Property="Background" Value="#244577"/>
+                                                    <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Hover}"/>
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
@@ -387,9 +389,9 @@
         <!-- Nút bật/tắt (tab Đang chiếu/Sắp chiếu, phương thức thanh toán): Tag="active" thì tô xanh -->
         <Style x:Key="WebToggle" TargetType="Button">
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Background" Value="#101D39"/>
-            <Setter Property="Foreground" Value="{StaticResource WebBlue}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
+            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+            <Setter Property="Foreground" Value="{DynamicResource WebBlue}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Edge}"/>
             <Setter Property="FontSize" Value="13.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Padding" Value="14,7"/>
@@ -403,11 +405,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#244577"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
                             </Trigger>
                             <Trigger Property="Tag" Value="active">
                                 <Setter TargetName="Bd" Property="Background" Value="#1852BF"/>
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource WebBlue}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource WebBlue}"/>
                                 <Setter Property="Foreground" Value="White"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -418,7 +420,7 @@
         <!-- Liên kết dạng chữ: "← Tất cả phim", tên phim -->
         <Style x:Key="WebLink" TargetType="Button">
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Foreground" Value="{StaticResource WebBlue}"/>
+            <Setter Property="Foreground" Value="{DynamicResource WebBlue}"/>
             <Setter Property="FontSize" Value="13.5"/>
             <Setter Property="HorizontalAlignment" Value="Left"/>
             <Setter Property="Template">
@@ -436,8 +438,8 @@
         </Style>
 
         <Style x:Key="GlassCard" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource Surface}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
+            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Edge}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="{StaticResource PanelRadius}"/>
         </Style>
@@ -447,30 +449,30 @@
         <Style x:Key="WebH1" TargetType="TextBlock">
             <Setter Property="FontSize" Value="34"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{StaticResource WebTitle}"/>
+            <Setter Property="Foreground" Value="{DynamicResource WebTitle}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
         <Style x:Key="WebH2" TargetType="TextBlock">
             <Setter Property="FontSize" Value="23"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{StaticResource WebHeading}"/>
+            <Setter Property="Foreground" Value="{DynamicResource WebHeading}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="Margin" Value="0,32,0,14"/>
         </Style>
         <Style x:Key="WebH3" TargetType="TextBlock">
             <Setter Property="FontSize" Value="16"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{StaticResource WebText}"/>
+            <Setter Property="Foreground" Value="{DynamicResource WebText}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
         <Style x:Key="WebMutedText" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource WebMuted}"/>
+            <Setter Property="Foreground" Value="{DynamicResource WebMuted}"/>
             <Setter Property="FontSize" Value="13.5"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
         <Style x:Key="WebFilterPanel" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource Surface}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
+            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Edge}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="16"/>
             <Setter Property="Padding" Value="20,16"/>
@@ -481,20 +483,21 @@
             <Setter Property="Margin" Value="0,0,0,6"/>
         </Style>
         <Style x:Key="WebSelect" TargetType="ComboBox">
-            <Setter Property="Background" Value="#101D39"/>
-            <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
-            <Setter Property="Foreground" Value="{StaticResource WebText}"/>
+            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Edge}"/>
+            <Setter Property="Foreground" Value="{DynamicResource WebText}"/>
             <Setter Property="MaxDropDownHeight" Value="280"/>
             <Setter Property="ItemContainerStyle">
                 <Setter.Value>
                     <Style TargetType="ComboBoxItem">
-                        <Setter Property="Background" Value="#0A142C"/>
-                        <Setter Property="Foreground" Value="#EDF6FF"/>
+                        <Setter Property="Background" Value="{DynamicResource Surface}"/>
+                        <Setter Property="Foreground" Value="{DynamicResource WebText}"/>
                         <Setter Property="Padding" Value="8,6"/>
                         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                         <Style.Triggers>
                             <Trigger Property="IsHighlighted" Value="True">
-                                <Setter Property="Foreground" Value="#0A142C"/>
+                                <Setter Property="Foreground" Value="{DynamicResource WebBlue}"/>
+                                <Setter Property="Background" Value="{DynamicResource Hover}"/>
                             </Trigger>
                         </Style.Triggers>
 
@@ -522,7 +525,7 @@
                                        HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,13,0" IsHitTestVisible="False"/>
                             <Popup x:Name="PART_Popup" Placement="Bottom" PlacementTarget="{Binding ElementName=Field}"
                                    IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True">
-                                <Border Background="#101D39" BorderBrush="#34527A" BorderThickness="1" CornerRadius="8"
+                                <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8"
                                         Margin="0,4,0,0" Width="{Binding ActualWidth, ElementName=Field}"
                                         MaxHeight="{TemplateBinding MaxDropDownHeight}">
                                     <ScrollViewer Padding="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -536,11 +539,11 @@
                                 <Setter TargetName="Field" Property="BorderBrush" Value="#A9C1DA"/>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                                <Setter TargetName="Field" Property="BorderBrush" Value="{StaticResource WebBlue}"/>
+                                <Setter TargetName="Field" Property="BorderBrush" Value="{DynamicResource WebBlue}"/>
                                 <Setter TargetName="Field" Property="BorderThickness" Value="2"/>
                             </Trigger>
                             <Trigger Property="IsDropDownOpen" Value="True">
-                                <Setter TargetName="Field" Property="BorderBrush" Value="{StaticResource WebBlue}"/>
+                                <Setter TargetName="Field" Property="BorderBrush" Value="{DynamicResource WebBlue}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.55"/>
@@ -555,17 +558,17 @@
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="MinHeight" Value="44"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="Foreground" Value="{StaticResource WebText}"/>
+            <Setter Property="Foreground" Value="{DynamicResource WebText}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
-                        <Border x:Name="Bd" Background="#101D39" BorderBrush="#34527A" BorderThickness="1" CornerRadius="9">
+                        <Border x:Name="Bd" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="9">
                             <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource WebBlue}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource WebBlue}"/>
                                 <Setter TargetName="Bd" Property="BorderThickness" Value="2"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -579,20 +582,20 @@
             <Setter Property="Padding" Value="14,7"/>
             <Setter Property="Margin" Value="0,0,8,8"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Foreground" Value="{StaticResource WebBlue}"/>
+            <Setter Property="Foreground" Value="{DynamicResource WebBlue}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="Bd" CornerRadius="9" Background="#101D39" BorderBrush="#34527A" BorderThickness="1" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="Bd" CornerRadius="9" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" Padding="{TemplateBinding Padding}">
                             <ContentPresenter TextElement.FontWeight="SemiBold"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#244577"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="#1852BF"/>
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource WebBlue}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource WebBlue}"/>
                                 <Setter Property="Foreground" Value="White"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -614,20 +617,20 @@
 
         <!-- Ô suất chiếu (.times li): giờ · phòng · số vé trống · nút -->
         <DataTemplate x:Key="ShowTileTemplate">
-            <Border Background="#172B51" BorderBrush="#34527A" BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,0,12,12" Width="196">
+            <Border Background="{DynamicResource Soft}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,0,12,12" Width="196">
                 <StackPanel>
-                    <TextBlock Text="{Binding Show.StartLocal, StringFormat=HH:mm}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource WebText}"/>
+                    <TextBlock Text="{Binding Show.StartLocal, StringFormat=HH:mm}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource WebText}"/>
                     <TextBlock Text="{Binding Detail}" Style="{StaticResource WebMutedText}" FontSize="13" Margin="0,2,0,0"/>
                     <TextBlock Text="{Binding Availability}" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,8">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="{StaticResource WebOk}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource WebOk}"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsLow}" Value="True">
-                                        <Setter Property="Foreground" Value="{StaticResource WebWarn}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource WebWarn}"/>
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding IsSoldOut}" Value="True">
-                                        <Setter Property="Foreground" Value="{StaticResource WebSoldOut}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource WebSoldOut}"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -674,8 +677,8 @@
         <DataTemplate DataType="{x:Type vm:AccountViewModel}"><v:AccountView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ChangePasswordViewModel}"><v:ChangePasswordView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:MemberProfileViewModel}">
-            <Border Background="#101D39" CornerRadius="16" Padding="26" Width="460" HorizontalAlignment="Center" VerticalAlignment="Center"
-                    BorderBrush="{StaticResource Line}" BorderThickness="1">
+            <Border Background="{DynamicResource Surface}" CornerRadius="16" Padding="26" Width="460" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    BorderBrush="{DynamicResource Line}" BorderThickness="1">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,14">
                         <Button DockPanel.Dock="Right" Style="{StaticResource WebButton}" Content="Đóng"
@@ -687,5 +690,104 @@
             </Border>
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:ConfirmViewModel}"><v:ConfirmView/></DataTemplate>
+        <DataTemplate x:Key="BackIcon">
+            <StackPanel Orientation="Horizontal">
+                <Path Width="24" Height="24" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                      StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Data="M15 5 L8 12 15 19"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="NextIcon">
+            <StackPanel Orientation="Horizontal">
+                <Path Width="24" Height="24" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                      StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Data="M9 5 L16 12 9 19"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="CloseIcon">
+            <StackPanel Orientation="Horizontal">
+                <Path Width="24" Height="24" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                      StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Data="M6 6 L18 18 M18 6 L6 18"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="MoonIcon">
+            <StackPanel Orientation="Horizontal">
+                <Path Width="24" Height="24" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                      StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Data="M20 15 A9 9 0 0 1 9 4 A9 9 0 1 0 20 15 Z"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="SunIcon">
+            <StackPanel Orientation="Horizontal">
+                <Path Width="24" Height="24" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                      StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Data="M17 12 A5 5 0 1 1 7 12 A5 5 0 1 1 17 12 M12 2 V4 M12 20 V22 M2 12 H4 M20 12 H22 M5 5 L6.5 6.5 M17.5 17.5 L19 19 M5 19 L6.5 17.5 M17.5 6.5 L19 5"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="FilmsIcon">
+            <StackPanel Orientation="Horizontal">
+                <Path Width="24" Height="24" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                      StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Data="M3 5 H21 V19 H3 Z M7 5 V19 M17 5 V19 M3 10 H7 M3 14 H7 M17 10 H21 M17 14 H21"/>
+                <TextBlock Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="CalendarIcon">
+            <StackPanel Orientation="Horizontal">
+                <Path Width="24" Height="24" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                      StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Data="M4 5 H20 V21 H4 Z M4 10 H20 M8 3 V7 M16 3 V7 M8 14 H10 M14 14 H16 M8 17 H10"/>
+                <TextBlock Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="TicketIcon">
+            <StackPanel Orientation="Horizontal">
+                <Path Width="24" Height="24" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                      StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Data="M3 5 H21 V10 A2 2 0 0 0 21 14 V19 H3 V14 A2 2 0 0 0 3 10 Z M15 6 V8 M15 11 V13 M15 16 V18"/>
+                <TextBlock Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="ChatIcon">
+            <StackPanel Orientation="Horizontal">
+                <Path Width="24" Height="24" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                      StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Data="M4 4 H20 V17 H10 L4 21 Z M8 9 H16 M8 13 H13"/>
+                <TextBlock Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="ReturnIcon">
+            <StackPanel Orientation="Horizontal">
+                <Path Width="24" Height="24" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                      StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Data="M20 12 H4 M11 5 L4 12 11 19"/>
+                <TextBlock Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="PlayIcon">
+            <StackPanel Orientation="Horizontal">
+                <Path Width="24" Height="24" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                      StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Data="M7 4 L20 12 7 20 Z"/>
+                <TextBlock Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="PauseIcon">
+            <StackPanel Orientation="Horizontal">
+                <Path Width="24" Height="24" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                      StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Data="M8 5 V19 M16 5 V19"/>
+                <TextBlock Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="ReplayIcon">
+            <StackPanel Orientation="Horizontal">
+                <Path Width="24" Height="24" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                      StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Data="M4 5 V11 H10 M4 11 A8 8 0 1 1 6 18"/>
+                <TextBlock Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+        </DataTemplate>
     </Application.Resources>
 </Application>

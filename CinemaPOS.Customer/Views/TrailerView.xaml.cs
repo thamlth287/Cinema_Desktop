@@ -35,13 +35,19 @@ public partial class TrailerView : UserControl
     {
         playing = false;
         Player.Stop();
-        PlayButton.Content = "▶ Phát";
+        SetPlaybackLabel("Phát");
+    }
+
+    private void SetPlaybackLabel(string label)
+    {
+        PlayButton.Content = label;
+        PlayButton.ContentTemplate = (DataTemplate)FindResource(label == "Tạm dừng" ? "PauseIcon" : "PlayIcon");
     }
 
     private void Play_Click(object sender, RoutedEventArgs e)
     {
-        if (playing) { Player.Pause(); PlayButton.Content = "▶ Tiếp tục"; }
-        else { Player.Play(); PlayButton.Content = "⏸ Tạm dừng"; }
+        if (playing) { Player.Pause(); SetPlaybackLabel("Tiếp tục"); }
+        else { Player.Play(); SetPlaybackLabel("Tạm dừng"); }
         playing = !playing;
     }
 
@@ -50,6 +56,6 @@ public partial class TrailerView : UserControl
         Player.Position = TimeSpan.Zero;
         Player.Play();
         playing = true;
-        PlayButton.Content = "⏸ Tạm dừng";
+        SetPlaybackLabel("Tạm dừng");
     }
 }

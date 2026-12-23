@@ -12,7 +12,7 @@
         <ItemsPanelTemplate x:Key="Wrap"><WrapPanel/></ItemsPanelTemplate>
     </UserControl.Resources>
 
-    <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0">
+    <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0">
         <DockPanel>
             <!-- Đầu khung -->
             <Border DockPanel.Dock="Top" Background="{StaticResource HeaderBrush}" Padding="14,10">
@@ -27,16 +27,16 @@
             </Border>
 
             <!-- Tiến trình đặt vé (Backend tính) -->
-            <Border DockPanel.Dock="Top" Background="{StaticResource Soft}" Padding="12,8" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1"
+            <Border DockPanel.Dock="Top" Background="{DynamicResource Soft}" Padding="12,8" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1"
                     Visibility="{Binding Progress, Converter={StaticResource NullToVis}}">
                 <StackPanel>
-                    <TextBlock FontWeight="SemiBold" Foreground="{StaticResource Deep}" Text="{Binding ProgressTitle}"/>
+                    <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource Deep}" Text="{Binding ProgressTitle}"/>
                     <TextBlock Style="{StaticResource MutedText}" Text="{Binding ProgressDetail}" Margin="0,2,0,0"/>
                 </StackPanel>
             </Border>
 
             <!-- Ô nhập -->
-            <Border DockPanel.Dock="Bottom" Padding="10" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
+            <Border DockPanel.Dock="Bottom" Padding="10" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource WebButton}" Content="Dừng chờ" Margin="8,0,0,0"
                             Visibility="{Binding IsSending, Converter={StaticResource BoolToVis}}" Command="{Binding StopCommand}"/>
@@ -51,9 +51,9 @@
             <ScrollViewer local:SmoothScroll.Enabled="True" x:Name="Scroller" VerticalScrollBarVisibility="Auto" Padding="12">
                 <StackPanel>
                     <!-- Lời chào + câu gợi ý khi chưa có tin nhắn -->
-                    <Border Style="{StaticResource Card}" Background="{StaticResource Soft}" Margin="0,0,0,10">
+                    <Border Style="{StaticResource Card}" Background="{DynamicResource Soft}" Margin="0,0,0,10">
                         <StackPanel>
-                            <TextBlock Text="Xin chào! Mình là trợ lý của rạp. Bạn muốn xem phim gì hôm nay?" Foreground="{StaticResource Deep}"/>
+                            <TextBlock Text="Xin chào! Mình là trợ lý của rạp. Bạn muốn xem phim gì hôm nay?" Foreground="{DynamicResource Deep}"/>
                             <ItemsControl ItemsSource="{Binding Starters}" ItemTemplate="{StaticResource ActionTemplate}"
                                           ItemsPanel="{StaticResource Wrap}" Margin="0,8,0,0"/>
                         </StackPanel>
@@ -76,22 +76,22 @@
                                             Visibility="{Binding Answer, Converter={StaticResource NullToVis}}">
                                         <Border.Style>
                                             <Style TargetType="Border">
-                                                <Setter Property="Background" Value="#172B51"/>
+                                                <Setter Property="Background" Value="{DynamicResource Soft}"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsError}" Value="True">
-                                                        <Setter Property="Background" Value="#4D172B"/>
+                                                        <Setter Property="Background" Value="{DynamicResource ErrorPanel}"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
                                         </Border.Style>
-                                        <TextBlock local:Markdown.Text="{Binding Answer}" Foreground="#F1F6FF"/>
+                                        <TextBlock local:Markdown.Text="{Binding Answer}" Foreground="{DynamicResource WebText}"/>
                                     </Border>
                                     <!-- Thẻ: phim, suất chiếu, tóm tắt đơn… -->
                                     <ItemsControl ItemsSource="{Binding Blocks}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <StackPanel Margin="0,8,0,0">
-                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{StaticResource Deep}" Margin="0,0,0,4"
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource Deep}" Margin="0,0,0,4"
                                                                Visibility="{Binding Title, Converter={StaticResource NullToVis}}"/>
                                                     <ItemsControl ItemsSource="{Binding Cards}">
                                                         <ItemsControl.ItemTemplate>
@@ -104,7 +104,7 @@
                                                                             <Image Source="{Binding Image, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill"/>
                                                                         </Border>
                                                                         <StackPanel>
-                                                                            <TextBlock Text="{Binding Title}" FontWeight="Bold" Foreground="{StaticResource Deep}"/>
+                                                                            <TextBlock Text="{Binding Title}" FontWeight="Bold" Foreground="{DynamicResource Deep}"/>
                                                                             <TextBlock Text="{Binding Subtitle}" Style="{StaticResource MutedText}"
                                                                                        Visibility="{Binding Subtitle, Converter={StaticResource NullToVis}}"/>
                                                                             <TextBlock local:Markdown.Text="{Binding Text}" FontSize="13" Margin="0,4,0,0"
@@ -114,7 +114,7 @@
                                                                                     <DataTemplate><TextBlock Text="{Binding StringFormat='• {0}'}" FontSize="13"/></DataTemplate>
                                                                                 </ItemsControl.ItemTemplate>
                                                                             </ItemsControl>
-                                                                            <TextBlock Text="{Binding Highlight}" FontWeight="Bold" Foreground="#FFCB72" Margin="0,4,0,0"
+                                                                            <TextBlock Text="{Binding Highlight}" FontWeight="Bold" Foreground="{DynamicResource WebWarn}" Margin="0,4,0,0"
                                                                                        Visibility="{Binding Highlight, Converter={StaticResource NullToVis}}"/>
                                                                             <ItemsControl ItemsSource="{Binding Actions}" ItemTemplate="{StaticResource ActionTemplate}"
                                                                                           ItemsPanel="{StaticResource Wrap}" Margin="0,6,0,0"/>

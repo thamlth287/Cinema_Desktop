@@ -38,9 +38,9 @@ public partial class SeatsView : UserControl
             SetInspect(false);
             e.Handled = true;
         }
-        else if (e.Key == Key.F6)
+        else if (e.Key == Key.F6 && !e.IsRepeat)
         {
-            SetPlan(NumberedPlan.Visibility != Visibility.Visible);
+            SetPlan(RoomView.Visibility == Visibility.Visible);
             e.Handled = true;
         }
     }
@@ -53,25 +53,34 @@ public partial class SeatsView : UserControl
         Preview.Inspecting = active;
         if (!active && Preview.FocusSeat != null) Preview.Overview(true);
         Inspect.Content = active ? "Quay lại chọn ghế" : "Xem góc nhìn";
-        Hint.Text = active ? "Bấm ghế để xem thử. Các ghế đang giữ sẽ không thay đổi."
-            : "Bấm để chọn nhiều ghế. Bấm lại để bỏ chọn.";
+        Hint.Text = active ? "Chọn ghế trên một trong hai bảng để xem thử. Các ghế đang giữ sẽ không thay đổi."
+            : "Chọn ghế trên sơ đồ. Bấm lại để bỏ chọn.";
     }
 
-    private void SwitchMode(object sender, RoutedEventArgs e) => SetPlan(NumberedPlan.Visibility != Visibility.Visible);
+    private void SwitchMode(object sender, RoutedEventArgs e) => SetPlan(RoomView.Visibility == Visibility.Visible);
 
     private void SetPlan(bool usePlan)
     {
         SetInspect(false);
-        NumberedPlan.Visibility = usePlan ? Visibility.Visible : Visibility.Collapsed;
+        RoomColumn.Width = usePlan ? new GridLength(0) : new GridLength(9, GridUnitType.Star);
         RoomView.Visibility = usePlan ? Visibility.Collapsed : Visibility.Visible;
         Inspect.Visibility = RoomView.Visibility;
-        SwitchView.Content = usePlan ? "Phòng chiếu 3D" : "Sơ đồ đánh số";
-        RoomTitle.Text = usePlan ? "Sơ đồ đánh số" : "Phòng chiếu 3D";
+        SwitchView.Content = usePlan ? "Hiện 3D" : "Ẩn 3D";
     }
+
+    private void HighlightNumber(object sender, MouseEventArgs e)
+    {
+        if (RoomView.IsVisible && sender is Button { DataContext: SeatItem item })
+            Preview.HighlightSeat(item.Seat.Id);
+    }
+
+    private void ClearHighlight(object sender, MouseEventArgs e) => Preview.HighlightSeat(null);
 
     private void PressNumber(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: SeatItem item }) RequestSeat(item.Seat.Id);
+        if (sender is not Button { DataContext: SeatItem item }) return;
+        if (inspecting) Preview.Visit(item.Seat.Id);
+        else RequestSeat(item.Seat.Id);
     }
 
     private void UpdateSummary()

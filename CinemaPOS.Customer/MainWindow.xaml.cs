@@ -7,9 +7,23 @@ public partial class MainWindow : Window
 {
     private WindowState restoreState = WindowState.Normal;
 
+    private readonly ResourceDictionary light = new() { Source = new Uri("/CinemaPOS.Customer;component/Light.xaml", UriKind.Relative) };
+
+    private void ToggleTheme(object sender, RoutedEventArgs e) =>
+        ApplyTheme(!Resources.MergedDictionaries.Contains(light));
+
+    private void ApplyTheme(bool useLight)
+    {
+        if (useLight) Resources.MergedDictionaries.Add(light);
+        else Resources.MergedDictionaries.Remove(light);
+        ThemeButton.Content = ThemeButton.ToolTip = useLight ? "Chuyển sang giao diện tối" : "Chuyển sang giao diện sáng";
+        ThemeButton.ContentTemplate = (DataTemplate)FindResource(useLight ? "MoonIcon" : "SunIcon");
+    }
+
     public MainWindow()
     {
         InitializeComponent();
+        ApplyTheme(!SystemParameters.HighContrast);
         FitToScreen();
         PreviewKeyDown += (_, e) =>
         {

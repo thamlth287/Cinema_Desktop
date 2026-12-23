@@ -10,9 +10,9 @@
             <Setter Property="Width" Value="44"/>
             <Setter Property="Height" Value="44"/>
             <Setter Property="FontSize" Value="17"/>
-            <Setter Property="Foreground" Value="#95D3FF"/>
-            <Setter Property="Background" Value="#101D39"/>
-            <Setter Property="BorderBrush" Value="#34527A"/>
+            <Setter Property="Foreground" Value="{DynamicResource WebBlue}"/>
+            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
             <Setter Property="BorderThickness" Value="0,0,1,0"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -23,11 +23,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#244577"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Bd" Property="Background" Value="#1A2642"/>
-                                <Setter Property="Foreground" Value="#B4C7E6"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceRaised}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource WebMuted}"/>
                                 <Setter Property="Cursor" Value="Arrow"/>
                             </Trigger>
                             <Trigger Property="Tag" Value="active">
@@ -42,7 +42,7 @@
     </UserControl.Resources>
     <ScrollViewer local:SmoothScroll.Enabled="True" x:Name="Scroller" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="32,24,32,48" MaxWidth="960">
-            <Button Style="{StaticResource WebLink}" Content="← Tất cả phim" Margin="0,0,0,12"
+            <Button Style="{StaticResource WebLink}" ContentTemplate="{StaticResource ReturnIcon}" Content="Tất cả phim" Margin="0,0,0,12"
                     Command="{Binding DataContext.HomeCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
 
             <!-- Khung trailer 16:9: ảnh phim + nút phát (trailer mở ngay trong cửa sổ) -->
@@ -56,8 +56,8 @@
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
                                     <StackPanel>
-                                        <Border x:Name="Play" Width="78" Height="78" CornerRadius="39" Background="{StaticResource Surface}" HorizontalAlignment="Center">
-                                            <TextBlock Text="▶" FontSize="30" Foreground="#16232D" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,0,0,2"/>
+                                        <Border x:Name="Play" Width="78" Height="78" CornerRadius="39" Background="{DynamicResource Surface}" HorizontalAlignment="Center">
+                                            <Path Data="M0 0 L22 14 0 28 Z" Fill="#16232D" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,0,0,2"/>
                                         </Border>
                                         <TextBlock Text="Xem trailer" Foreground="White" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0"/>
                                     </StackPanel>
@@ -79,7 +79,7 @@
                 <TextBlock Style="{StaticResource WebMutedText}" FontSize="14.5">
                     <Run Text="{Binding Genre, Mode=OneWay}"/>  ·  <Run Text="{Binding DurationMinutes, Mode=OneWay}"/> phút  ·  <Run Text="{Binding AgeRating, Mode=OneWay}"/>  ·  <Run Text="{Binding Format, Mode=OneWay}"/>
                 </TextBlock>
-                <TextBlock Margin="0,6,0,0" Foreground="{StaticResource WebWarn}" FontWeight="SemiBold" Visibility="{Binding Rating, Converter={StaticResource NullToVis}}">
+                <TextBlock Margin="0,6,0,0" Foreground="{DynamicResource WebWarn}" FontWeight="SemiBold" Visibility="{Binding Rating, Converter={StaticResource NullToVis}}">
                     ★ <Run Text="{Binding Rating, Mode=OneWay, StringFormat=0.0}"/>/5 từ <Run Text="{Binding RatingCount, Mode=OneWay}"/> đánh giá
                 </TextBlock>
 
@@ -87,7 +87,7 @@
                     <StackPanel>
                         <TextBlock Text="Giới thiệu phim" Style="{StaticResource WebH2}" Margin="0,0,0,8"/>
                         <TextBlock Text="{Binding Description, TargetNullValue='Nội dung giới thiệu phim đang được cập nhật.'}" FontSize="15" LineHeight="26"
-                                   MaxWidth="760" HorizontalAlignment="Left" Foreground="{StaticResource WebText}"/>
+                                   MaxWidth="760" HorizontalAlignment="Left" Foreground="{DynamicResource WebText}"/>
                     </StackPanel>
                 </Border>
                 <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
@@ -102,7 +102,7 @@
             <Border Style="{StaticResource WebFilterPanel}" Padding="24,20,24,22">
                 <!-- Chọn ngày giống Cổng khách web: ô ngày dd/MM/yyyy (bấm biểu tượng để mở lịch) + nút Xem suất chiếu -->
                 <StackPanel>
-                    <TextBlock Text="Ngày chiếu" FontWeight="Bold" FontSize="18" Foreground="{StaticResource WebHeading}" Margin="0,0,0,12"/>
+                    <TextBlock Text="Ngày chiếu" FontWeight="Bold" FontSize="18" Foreground="{DynamicResource WebHeading}" Margin="0,0,0,12"/>
                     <StackPanel Orientation="Horizontal">
                         <DatePicker Style="{StaticResource WebDatePicker}" Language="vi-VN" local:DatePickerPast.Block="True"
                                     SelectedDate="{Binding PickedDate, Mode=TwoWay}" DisplayDate="{Binding Today, Mode=OneTime}"/>
@@ -111,7 +111,7 @@
                     </StackPanel>
                 </StackPanel>
             </Border>
-            <TextBlock Text="{Binding ShownDate.Label}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource WebHeading}" Margin="0,18,0,2"/>
+            <TextBlock Text="{Binding ShownDate.Label}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource WebHeading}" Margin="0,18,0,2"/>
             <TextBlock Text="Giờ Việt Nam (UTC+7) · Số ghế trống tại thời điểm tải trang." Style="{StaticResource WebMutedText}" Margin="0,0,0,12"/>
             <Border Style="{StaticResource GlassPanel}" Visibility="{Binding NoScreenings, Converter={StaticResource BoolToVis}}">
                 <TextBlock Text="Chưa có suất chiếu còn bán vào ngày này. Hãy chọn ngày khác."/>
@@ -137,7 +137,7 @@
                 <StackPanel>
                     <TextBlock Text="Đánh giá của khán giả" Style="{StaticResource WebH2}" Margin="0,0,0,10"/>
 
-                    <Border Background="{StaticResource SurfaceRaised}" CornerRadius="14" Padding="16,12" Margin="0,0,0,14"
+                    <Border Background="{DynamicResource SurfaceRaised}" CornerRadius="14" Padding="16,12" Margin="0,0,0,14"
                             Visibility="{Binding Detail.SummaryOverall, Converter={StaticResource NullToVis}}">
                         <StackPanel>
                             <TextBlock Text="Tóm tắt đánh giá" Style="{StaticResource WebH3}"/>
@@ -145,13 +145,13 @@
                             <TextBlock Text="{Binding Detail.SummaryNote}" TextWrapping="Wrap" Margin="0,4,0,0" FontSize="13"/>
                             <UniformGrid Rows="1">
                                 <StackPanel Margin="0,8,12,0" Visibility="{Binding Detail.SummaryPros, Converter={StaticResource NullToVis}}">
-                                    <TextBlock Text="Điểm khen" FontWeight="SemiBold" Foreground="#63E7BE"/>
+                                    <TextBlock Text="Điểm khen" FontWeight="SemiBold" Foreground="{DynamicResource WebOk}"/>
                                     <ItemsControl ItemsSource="{Binding Detail.SummaryPros}">
                                         <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat='• {0}'}" TextWrapping="Wrap" Margin="0,2,0,0"/></DataTemplate></ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                 </StackPanel>
                                 <StackPanel Margin="0,8,0,0" Visibility="{Binding Detail.SummaryCons, Converter={StaticResource NullToVis}}">
-                                    <TextBlock Text="Điểm chê" FontWeight="SemiBold" Foreground="{StaticResource Danger}"/>
+                                    <TextBlock Text="Điểm chê" FontWeight="SemiBold" Foreground="{DynamicResource Danger}"/>
                                     <ItemsControl ItemsSource="{Binding Detail.SummaryCons}">
                                         <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat='• {0}'}" TextWrapping="Wrap" Margin="0,2,0,0"/></DataTemplate></ItemsControl.ItemTemplate>
                                     </ItemsControl>
@@ -169,7 +169,7 @@
                     <ItemsControl ItemsSource="{Binding Reviews}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border BorderBrush="{StaticResource WebBorder}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,14,0,0">
+                                <Border BorderBrush="{DynamicResource WebBorder}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,14,0,0">
                                     <StackPanel>
                                         <DockPanel>
                                             <TextBlock DockPanel.Dock="Right" Text="{Binding Review.CreatedAtLocal, StringFormat=dd/MM/yyyy}" Style="{StaticResource WebMutedText}"/>
@@ -184,7 +184,7 @@
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsHidden}" Value="True">
                                                             <Setter Property="FontStyle" Value="Italic"/>
-                                                            <Setter Property="Foreground" Value="#B4C7E6"/>
+                                                            <Setter Property="Foreground" Value="{DynamicResource WebMuted}"/>
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -201,11 +201,11 @@
                     <!-- Phân trang đánh giá: "1 - 10 / 39 đánh giá" và « ‹ 1 2 3 › » -->
                     <StackPanel HorizontalAlignment="Left" Margin="0,20,0,0" Visibility="{Binding TotalReviews, Converter={StaticResource CountToVis}}">
                         <TextBlock Text="{Binding ReviewRange}" Style="{StaticResource WebMutedText}" FontSize="14" HorizontalAlignment="Center" Margin="0,0,0,8"/>
-                        <Border CornerRadius="6" BorderBrush="#34527A" BorderThickness="1" Background="{StaticResource Surface}" ClipToBounds="True"
+                        <Border CornerRadius="6" BorderBrush="{DynamicResource Line}" BorderThickness="1" Background="{DynamicResource Surface}" ClipToBounds="True"
                                 Visibility="{Binding HasReviewPages, Converter={StaticResource BoolToVis}}">
                             <StackPanel Orientation="Horizontal">
                                 <Button Style="{StaticResource PagerButton}" Content="«" ToolTip="Trang đầu" Command="{Binding FirstReviewsCommand}" IsEnabled="{Binding CanPrevReviews}"/>
-                                <Button Style="{StaticResource PagerButton}" Content="‹" ToolTip="Trang trước" Command="{Binding PrevReviewsCommand}" IsEnabled="{Binding CanPrevReviews}"/>
+                                <Button Style="{StaticResource PagerButton}" ContentTemplate="{StaticResource BackIcon}" Content="Quay lại" ToolTip="Trang trước" Command="{Binding PrevReviewsCommand}" IsEnabled="{Binding CanPrevReviews}"/>
                                 <ItemsControl ItemsSource="{Binding ReviewPages}">
                                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
@@ -225,7 +225,7 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <Button Style="{StaticResource PagerButton}" Content="›" ToolTip="Trang sau" Command="{Binding NextReviewsCommand}" IsEnabled="{Binding CanNextReviews}"/>
+                                <Button Style="{StaticResource PagerButton}" ContentTemplate="{StaticResource NextIcon}" Content="Tiếp theo" ToolTip="Trang sau" Command="{Binding NextReviewsCommand}" IsEnabled="{Binding CanNextReviews}"/>
                                 <Button Style="{StaticResource PagerButton}" Content="»" ToolTip="Trang cuối" Command="{Binding LastReviewsCommand}" IsEnabled="{Binding CanNextReviews}"
                                         BorderThickness="0"/>
                             </StackPanel>

@@ -5,7 +5,7 @@
              x:Name="Root">
     <ScrollViewer local:SmoothScroll.Enabled="True" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="32,24,32,48" MaxWidth="820">
-            <Button Style="{StaticResource WebLink}" Content="← Lịch sử giao dịch" Margin="0,0,0,12"
+            <Button Style="{StaticResource WebLink}" ContentTemplate="{StaticResource ReturnIcon}" Content="Lịch sử giao dịch" Margin="0,0,0,12"
                     Command="{Binding DataContext.TicketsCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
             <TextBlock Text="{Binding Title}" Style="{StaticResource WebH1}" Margin="0,0,0,4"/>
             <TextBlock Text="{Binding Status}" Style="{StaticResource WebMutedText}" Margin="0,0,0,16"/>
@@ -15,12 +15,12 @@
                     Visibility="{Binding QrImage, Converter={StaticResource NullToVis}}">
                 <StackPanel>
                     <Border Background="White" CornerRadius="16" Padding="10" HorizontalAlignment="Center" Margin="0,0,0,10"
-                            BorderBrush="{StaticResource WebBorder}" BorderThickness="1">
+                            BorderBrush="{DynamicResource WebBorder}" BorderThickness="1">
                         <Image Source="{Binding QrImage}" Width="210" Height="210" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
                     </Border>
                     <TextBlock Text="Mã nhận vé" HorizontalAlignment="Center" Style="{StaticResource WebMutedText}"/>
                     <TextBlock Text="{Binding Receipt.BookingCode}" HorizontalAlignment="Center" FontSize="30" FontWeight="Bold"
-                               Foreground="{StaticResource WebTitle}" FontFamily="Consolas"/>
+                               Foreground="{DynamicResource WebTitle}" FontFamily="Consolas"/>
                     <TextBlock Text="Đưa mã QR này cho nhân viên quầy hoặc máy quét để nhận vé." HorizontalAlignment="Center"
                                Style="{StaticResource WebMutedText}" Margin="0,4,0,0"/>
                 </StackPanel>
@@ -32,20 +32,13 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Border Style="{StaticResource GlassPanel}" Margin="0,0,0,12" Padding="20,14" BorderBrush="#397BD2" BorderThickness="5,1,1,1">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#15376B" Offset="0"/>
-                                    <GradientStop Color="#0C1832" Offset="0.68"/>
-                                    <GradientStop Color="#48122E" Offset="1"/>
-                                </LinearGradientBrush>
-                            </Border.Background>
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding Price, Converter={StaticResource Money}}" FontWeight="SemiBold" VerticalAlignment="Center"
                                            Margin="12,0,0,0"/>
                                 <Line DockPanel.Dock="Right" X1="0" X2="0" Y1="0" Y2="1" Stretch="Fill"
                                       Stroke="#8AB9F1" StrokeDashArray="3,4" Margin="14,0,4,0"/>
                                 <StackPanel>
-                                    <TextBlock FontWeight="SemiBold" FontSize="16" Foreground="{StaticResource WebHeading}">
+                                    <TextBlock FontWeight="SemiBold" FontSize="16" Foreground="{DynamicResource WebHeading}">
                                         <Run Text="{Binding MovieTitle, Mode=OneWay}"/> · <Run Text="{Binding Format, Mode=OneWay}"/>
                                     </TextBlock>
                                     <TextBlock Style="{StaticResource WebMutedText}" Margin="0,3,0,0">
@@ -73,14 +66,14 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <Border BorderBrush="{StaticResource WebBorder}" BorderThickness="0,1,0,0" Margin="0,8"/>
+                    <Border BorderBrush="{DynamicResource WebBorder}" BorderThickness="0,1,0,0" Margin="0,8"/>
                     <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding Receipt.Receipt.DiscountAmount, Converter={StaticResource Money}, StringFormat='-{0}'}" Foreground="#63E7BE"/>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Receipt.Receipt.DiscountAmount, Converter={StaticResource Money}, StringFormat='-{0}'}" Foreground="{DynamicResource WebOk}"/>
                         <TextBlock Text="Giảm giá"/>
                     </DockPanel>
                     <DockPanel Margin="0,8,0,0">
                         <TextBlock DockPanel.Dock="Right" Text="{Binding Receipt.Receipt.NetAmount, Converter={StaticResource Money}}" FontWeight="Bold" FontSize="19"
-                                   Foreground="#F1F6FF"/>
+                                   Foreground="{DynamicResource WebText}"/>
                         <TextBlock Text="Tổng tiền đơn" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     </DockPanel>
                     <ItemsControl ItemsSource="{Binding Payments}" Margin="0,10,0,0">

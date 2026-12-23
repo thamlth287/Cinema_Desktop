@@ -33,7 +33,7 @@
                                 <Button DockPanel.Dock="Right" Style="{StaticResource WebButton}" Content="Xem chi tiết" VerticalAlignment="Center" Margin="16,0,0,0"
                                         Command="{Binding DataContext.OpenCommand, ElementName=Root}" CommandParameter="{Binding}"/>
                                 <StackPanel>
-                                    <TextBlock Text="{Binding Order.OrderCode}" Style="{StaticResource WebH3}" FontSize="20" Foreground="{StaticResource WebHeading}"
+                                    <TextBlock Text="{Binding Order.OrderCode}" Style="{StaticResource WebH3}" FontSize="20" Foreground="{DynamicResource WebHeading}"
                                                FontFamily="Consolas"/>
                                     <TextBlock Style="{StaticResource WebMutedText}" TextWrapping="Wrap">
                                         <Run Text="{Binding Order.CinemaName, Mode=OneWay}"/> · <Run Text="{Binding Channel, Mode=OneWay}"/>

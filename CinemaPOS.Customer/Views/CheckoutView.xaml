@@ -7,26 +7,26 @@
         <!-- Phương thức thanh toán dạng thẻ chọn -->
         <Style x:Key="PayOption" TargetType="RadioButton">
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Foreground" Value="{StaticResource WebText}"/>
+            <Setter Property="Foreground" Value="{DynamicResource WebText}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Bd" Background="{StaticResource Surface}" BorderBrush="#34527A" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,10,0">
+                        <Border x:Name="Bd" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,10,0">
                             <StackPanel Orientation="Horizontal">
                                 <Grid Width="18" Height="18" VerticalAlignment="Center">
                                     <Ellipse Stroke="#9AB3C9" StrokeThickness="1.5"/>
-                                    <Ellipse x:Name="Dot" Width="10" Height="10" Fill="{StaticResource WebBlue}" Visibility="Collapsed"/>
+                                    <Ellipse x:Name="Dot" Width="10" Height="10" Fill="{DynamicResource WebBlue}" Visibility="Collapsed"/>
                                 </Grid>
                                 <ContentPresenter Margin="10,0,0,0" VerticalAlignment="Center" TextElement.FontWeight="SemiBold"/>
                             </StackPanel>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#244577"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Dot" Property="Visibility" Value="Visible"/>
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource WebBlue}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource WebBlue}"/>
                                 <Setter TargetName="Bd" Property="BorderThickness" Value="2"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -39,15 +39,15 @@
             <Setter Property="MinHeight" Value="38"/>
             <Setter Property="Padding" Value="0"/>
             <Setter Property="FontSize" Value="19"/>
-            <Setter Property="Background" Value="#172B51"/>
+            <Setter Property="Background" Value="{DynamicResource Soft}"/>
         </Style>
     </UserControl.Resources>
 
     <ScrollViewer local:SmoothScroll.Enabled="True" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="32,24,32,48" MaxWidth="1200">
-            <Button Style="{StaticResource WebLink}" Content="← Đổi ghế / loại vé" Margin="0,0,0,12" Command="{Binding SeatsCommand}"/>
+            <Button Style="{StaticResource WebLink}" ContentTemplate="{StaticResource ReturnIcon}" Content="Đổi ghế / loại vé" Margin="0,0,0,12" Command="{Binding SeatsCommand}"/>
             <TextBlock Text="Thanh toán" Style="{StaticResource WebH1}"/>
-            <TextBlock Text="{Binding Countdown}" Foreground="{StaticResource WebWarn}" FontWeight="Bold" Margin="0,8,0,0"
+            <TextBlock Text="{Binding Countdown}" Foreground="{DynamicResource WebWarn}" FontWeight="Bold" Margin="0,8,0,0"
                        Visibility="{Binding Countdown, Converter={StaticResource NullToVis}}"/>
 
             <Grid Margin="0,22,0,0" SizeChanged="ArrangeCheckout">
@@ -74,7 +74,7 @@
                             <ItemsControl ItemsSource="{Binding Combos}" Margin="0,6,0,0">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border BorderBrush="{StaticResource WebBorder}" BorderThickness="0,0,0,1" Padding="0,12">
+                                        <Border BorderBrush="{DynamicResource WebBorder}" BorderThickness="0,0,0,1" Padding="0,12">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="98"/>
@@ -118,19 +118,19 @@
                                                 <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding Product.Name}" FontWeight="SemiBold" FontSize="15.5"/>
                                                     <TextBlock Text="{Binding Product.ComboDescription}" Style="{StaticResource WebMutedText}" Margin="0,2,0,0"/>
-                                                    <TextBlock Text="{Binding Product.Price, Converter={StaticResource Money}}" FontWeight="Bold" Foreground="#95D3FF" Margin="0,4,0,0"/>
+                                                    <TextBlock Text="{Binding Product.Price, Converter={StaticResource Money}}" FontWeight="Bold" Foreground="{DynamicResource WebBlue}" Margin="0,4,0,0"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
                                                             Visibility="{Binding SoldOut, Converter={StaticResource InverseBoolToVis}}">
                                                     <Button Style="{StaticResource StepButton}" Content="−" ToolTip="Giảm số lượng"
                                                             Command="{Binding DataContext.DecreaseCommand, ElementName=Root}" CommandParameter="{Binding}"/>
-                                                    <Border Width="52" Height="38" Margin="5,0" CornerRadius="8" Background="{StaticResource Surface}" BorderBrush="#34527A" BorderThickness="1">
+                                                    <Border Width="52" Height="38" Margin="5,0" CornerRadius="8" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
                                                         <TextBlock Text="{Binding Quantity}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
                                                     <Button Style="{StaticResource StepButton}" Content="+" ToolTip="Tăng số lượng"
                                                             Command="{Binding DataContext.IncreaseCommand, ElementName=Root}" CommandParameter="{Binding}"/>
                                                 </StackPanel>
-                                                <TextBlock Grid.Column="2" Text="Hết hàng" Foreground="{StaticResource Danger}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                <TextBlock Grid.Column="2" Text="Hết hàng" Foreground="{DynamicResource Danger}" FontWeight="SemiBold" VerticalAlignment="Center"
                                                            Visibility="{Binding SoldOut, Converter={StaticResource BoolToVis}}"/>
                                             </Grid>
                                         </Border>
@@ -173,7 +173,7 @@
                                 <DataTemplate>
                                     <DockPanel Margin="0,0,0,6">
                                         <TextBlock DockPanel.Dock="Right" Text="{Binding Price, Converter={StaticResource Money}}" FontWeight="SemiBold" Margin="10,0,0,0"/>
-                                        <TextBlock><Run Text="{Binding Seats, Mode=OneWay}" FontWeight="Bold"/><LineBreak/><Run Text="{Binding Name, Mode=OneWay}" Foreground="{StaticResource WebMuted}" FontSize="13"/></TextBlock>
+                                        <TextBlock><Run Text="{Binding Seats, Mode=OneWay}" FontWeight="Bold"/><LineBreak/><Run Text="{Binding Name, Mode=OneWay}" Foreground="{DynamicResource WebMuted}" FontSize="13"/></TextBlock>
                                     </DockPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -199,16 +199,16 @@
                         </ItemsControl>
                         <TextBlock Text="{Binding TicketNote}" Style="{StaticResource WebMutedText}" FontSize="12.5" Margin="0,2,0,4"
                                    Visibility="{Binding TicketNote, Converter={StaticResource NullToVis}}"/>
-                        <Border BorderBrush="{StaticResource WebBorder}" BorderThickness="0,1,0,0" Margin="0,10,0,4"/>
+                        <Border BorderBrush="{DynamicResource WebBorder}" BorderThickness="0,1,0,0" Margin="0,10,0,4"/>
                         <DockPanel Margin="0,6,0,0">
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding Discount, Converter={StaticResource Money}, StringFormat='-{0}'}" Foreground="#63E7BE"/>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Discount, Converter={StaticResource Money}, StringFormat='-{0}'}" Foreground="{DynamicResource WebOk}"/>
                             <TextBlock Text="Giảm giá"/>
                         </DockPanel>
                         <DockPanel Margin="0,10,0,0">
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding Total, Converter={StaticResource Money}}" FontWeight="Bold" FontSize="20" Foreground="#F1F6FF"/>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Total, Converter={StaticResource Money}}" FontWeight="Bold" FontSize="20" Foreground="{DynamicResource WebText}"/>
                             <TextBlock Text="Tổng thanh toán" FontWeight="SemiBold" VerticalAlignment="Center"/>
                         </DockPanel>
-                        <TextBlock Text="{Binding Error}" Foreground="{StaticResource Danger}" Margin="0,10,0,0"
+                        <TextBlock Text="{Binding Error}" Foreground="{DynamicResource Danger}" Margin="0,10,0,0"
                                    Visibility="{Binding Error, Converter={StaticResource NullToVis}}"/>
                         <Button Style="{StaticResource WebButton}" Content="Cập nhật báo giá" Margin="0,8,0,0"
                                 Visibility="{Binding NeedsQuote, Converter={StaticResource BoolToVis}}" Command="{Binding ApplyCodeCommand}"/>
@@ -219,7 +219,7 @@
                         </StackPanel>
                         <Button Visibility="{Binding PendingConfirmation, Converter={StaticResource InverseBoolToVis}}" Style="{StaticResource WebPrimary}" Content="Xác nhận thanh toán" Margin="0,16,0,0" MinHeight="48" FontSize="15.5"
                                 Command="{Binding ConfirmCommand}" IsEnabled="{Binding CanConfirm}"/>
-                        <Button Style="{StaticResource WebButton}" Visibility="{Binding PendingConfirmation, Converter={StaticResource InverseBoolToVis}}" Content="‹ Đổi ghế / loại vé" Margin="0,8,0,0" Command="{Binding SeatsCommand}"/>
+                        <Button Style="{StaticResource WebButton}" Visibility="{Binding PendingConfirmation, Converter={StaticResource InverseBoolToVis}}" ContentTemplate="{StaticResource ReturnIcon}" Content="Đổi ghế / loại vé" Margin="0,8,0,0" Command="{Binding SeatsCommand}"/>
                         <TextBlock Text="Hệ thống kiểm tra lại ghế, giá và tồn kho khi bạn xác nhận." Style="{StaticResource WebMutedText}" FontSize="12.5" Margin="0,14,0,0"/>
                     </StackPanel>
                 </Border>

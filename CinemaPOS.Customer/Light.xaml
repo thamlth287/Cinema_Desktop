@@ -1,0 +1,25 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="Surface" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="SurfaceRaised" Color="#EAF1FC"/>
+    <SolidColorBrush x:Key="Edge" Color="#CBD8E9"/>
+    <SolidColorBrush x:Key="Navy" Color="#14243F"/>
+    <SolidColorBrush x:Key="Blue" Color="#1652AD"/>
+    <SolidColorBrush x:Key="Deep" Color="#132441"/>
+    <SolidColorBrush x:Key="Soft" Color="#E7F0FF"/>
+    <SolidColorBrush x:Key="Line" Color="#C9D7EA"/>
+    <SolidColorBrush x:Key="Muted" Color="#50627B"/>
+    <SolidColorBrush x:Key="Page" Color="#F3F6FB"/>
+    <SolidColorBrush x:Key="Danger" Color="#B42338"/>
+    <SolidColorBrush x:Key="WebBlue" Color="#184FA7"/>
+    <SolidColorBrush x:Key="WebHeading" Color="#132441"/>
+    <SolidColorBrush x:Key="WebTitle" Color="#101E38"/>
+    <SolidColorBrush x:Key="WebText" Color="#192B46"/>
+    <SolidColorBrush x:Key="WebMuted" Color="#50627B"/>
+    <SolidColorBrush x:Key="WebBorder" Color="#C9D7EA"/>
+    <SolidColorBrush x:Key="WebOk" Color="#00684F"/>
+    <SolidColorBrush x:Key="WebWarn" Color="#884606"/>
+    <SolidColorBrush x:Key="WebSoldOut" Color="#B42338"/>
+    <SolidColorBrush x:Key="Hover" Color="#DCEAFF"/>
+    <SolidColorBrush x:Key="ErrorPanel" Color="#FFE9ED"/>
+</ResourceDictionary>

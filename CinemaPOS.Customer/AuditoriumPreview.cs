@@ -80,6 +80,11 @@ public sealed class AuditoriumPreview : Decorator
         };
     }
 
+    internal void HighlightSeat(int? id)
+    {
+        if (FocusSeat == null) Hover(id);
+    }
+
     private void Hover(int? id)
     {
         if (pointed == id) return;
@@ -87,7 +92,7 @@ public sealed class AuditoriumPreview : Decorator
             Map?.Seats.FirstOrDefault(s => s.Id == old) is { } seat)
             previous.Body.Material = palette[seat.Status];
         pointed = id;
-        if (id.HasValue && Map?.Seats.FirstOrDefault(s => s.Id == id) is { } item)
+        if (id.HasValue && seats.ContainsKey(id.Value) && Map?.Seats.FirstOrDefault(s => s.Id == id) is { } item)
         {
             seats[item.Id].Body.Material = light;
             ToolTip = Inspecting ? $"{item.Row}{item.Number} · Xem từ ghế này" : new SeatItem(item).Tooltip;
@@ -183,11 +188,12 @@ public sealed class AuditoriumPreview : Decorator
         Move(eye, center - eye, 62, animate);
     }
 
-    private void Visit(int id)
+    internal void Visit(int id)
     {
-        if (Map?.Seats.FirstOrDefault(s => s.Id == id) is not { } seat) return;
+        if (!Inspecting || !seats.TryGetValue(id, out var chair) || Map?.Seats.FirstOrDefault(s => s.Id == id) is not { } seat) return;
+        Hover(null);
         SetValue(FocusSeatKey, new SeatItem(seat));
-        var eye = seats[id].Eye;
+        var eye = chair.Eye;
         // Turn partway toward the centre without mirroring the screen at side seats.
         var aim = new Point3D(eye.X * .28, 2.65, 0);
         double fov = Math.Atan((screenWidth * .58 + Math.Abs(aim.X)) / eye.Z) * 360 / Math.PI;
