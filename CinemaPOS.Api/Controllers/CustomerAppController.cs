@@ -310,7 +310,7 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
             page.Tickets.Select(t => new AppBillLineDto(t.Seats, t.Name, t.Price)).ToList(),
             page.SelectedCombos.Select(c => new AppComboLineDto(c.Product.Id, c.Product.Name, c.Product.Price, c.Quantity)).ToList(),
             page.Combos, page.Discount, page.Tickets.Count == 0 ? 0 : page.Total, page.QuoteToken, page.ErrorMessage,
-            page.Method, page.BenefitCode, page.Map?.MyHoldExpiresAtUtc, page.TicketNote, page.QuoteKey is Guid key ? RecoveryId(key) : null);
+            page.Method, page.BenefitCode, page.Map?.MyHoldExpiresAtUtc, page.TicketNote, page.QuoteKey is Guid key ? RecoveryId(key) : null, page.Wallet, page.GiftAmount);
         return status == 409 ? Conflict(dto) : Ok(dto);
     }
 

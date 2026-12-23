@@ -38,7 +38,9 @@ public record AppQuoteRequest(int ShowtimeId, Dictionary<int, int>? Quantities, 
 
 public record AppQuoteDto(int ShowtimeId, List<AppBillLineDto> Tickets, List<AppComboLineDto> Combos, List<ProductDto> AvailableCombos,
     decimal Discount, decimal Total, string? QuoteToken, string? Error, string Method, string? BenefitCode, DateTime? HoldExpiresUtc,
-    string TicketNote = "", string? RecoveryId = null);
+    string TicketNote = "", string? RecoveryId = null, List<WalletOption>? Wallet = null, decimal GiftAmount = 0);
+
+public record WalletOption(string Code, string Label);
 
 public record AppConfirmRequest(int ShowtimeId, string QuoteToken);
 

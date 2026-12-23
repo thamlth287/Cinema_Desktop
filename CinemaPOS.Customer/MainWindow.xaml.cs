@@ -34,6 +34,7 @@ public partial class MainWindow : Window
 
     private void ApplyTheme(bool useLight)
     {
+        NightSky.Visibility = useLight ? Visibility.Collapsed : Visibility.Visible;
         if (useLight) Resources.MergedDictionaries.Add(light);
         else Resources.MergedDictionaries.Remove(light);
         ThemeButton.Content = ThemeButton.ToolTip = useLight ? "Chuyển sang giao diện tối" : "Chuyển sang giao diện sáng";
@@ -80,7 +81,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        ApplyTheme(true);
+        ApplyTheme(false);
         FitToScreen();
         AssistantPane.IsVisibleChanged += (_, _) => PositionAssistant();
         SizeChanged += (_, _) => ScaleLayout();

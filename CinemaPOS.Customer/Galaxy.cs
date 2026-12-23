@@ -51,15 +51,15 @@ public static class Galaxy
             planet.GradientStops.Add(new(Color.FromRgb(11, 52, 127), .95));
             planet.GradientStops.Add(new(Color.FromRgb(38, 151, 241), .99));
             planet.GradientStops.Add(new(Color.FromRgb(182, 241, 255), 1));
-            sky.DrawEllipse(planet, null, new Point(1120, 1185), 1000, 895);
+            sky.DrawEllipse(planet, null, new Point(800, 1465), 1370, 1180);
             var sunrise = new RadialGradientBrush(Color.FromArgb(205, 154, 220, 255), Colors.Transparent);
-            sky.DrawEllipse(sunrise, null, new Point(1130, 290), 205, 22);
+            sky.DrawEllipse(sunrise, null, new Point(800, 285), 265, 35);
             var shade = new LinearGradientBrush();
             shade.StartPoint = new Point(0, 0);
             shade.EndPoint = new Point(1, 0);
             shade.GradientStops.Add(new(Color.FromRgb(3, 7, 18), 0));
-            shade.GradientStops.Add(new(Color.FromArgb(245, 6, 13, 36), .34));
-            shade.GradientStops.Add(new(Color.FromArgb(0, 6, 13, 36), .68));
+            shade.GradientStops.Add(new(Color.FromArgb(245, 6, 13, 36), .22));
+            shade.GradientStops.Add(new(Color.FromArgb(0, 6, 13, 36), .57));
             sky.DrawRectangle(shade, null, bounds);
             sky.Pop();
         }

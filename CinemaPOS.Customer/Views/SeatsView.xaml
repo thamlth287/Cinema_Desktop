@@ -15,6 +15,7 @@
 
     <ScrollViewer local:SmoothScroll.Enabled="True" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="32,24,32,48" MaxWidth="1536">
+            <TextBlock Text="01   Suất chiếu     /     02   Chọn ghế     /     03   Bắp nước     /     04   Thanh toán" TextWrapping="Wrap" Foreground="{DynamicResource WebBlue}" Margin="0,0,0,10"/>
             <TextBlock Text="Chọn ghế" Style="{StaticResource WebH1}"/>
             <TextBlock Margin="0,6,0,0" FontSize="15">
                 <Run Text="{Binding Map.MovieTitle, Mode=OneWay}"/> · <Run Text="{Binding Map.Format, Mode=OneWay}"/> · <Run Text="{Binding Map.Room, Mode=OneWay}"/> ·
@@ -119,7 +120,7 @@
                                                             <ItemsControl.ItemTemplate>
                                                                 <DataTemplate>
                                                                     <Button Width="44" Height="40" Margin="3" Content="{Binding Label}" FontSize="14" FontWeight="SemiBold"
-                                                                            Foreground="White" ToolTip="{Binding Tooltip}" IsEnabled="{Binding CanClick}"
+                                                                            ToolTip="{Binding Tooltip}" IsEnabled="{Binding CanClick}"
                                                                             ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding Tooltip}"
                                                                             MouseEnter="HighlightNumber" MouseLeave="ClearHighlight"
                                                                             Click="PressNumber">
@@ -140,7 +141,7 @@
                                                                                                 <Binding Path="Seat.Status"/>
                                                                                             </MultiBinding>
                                                                                         </Border.BorderBrush>
-                                                                                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                                                                            <ContentPresenter x:Name="SeatNumber" TextElement.Foreground="White" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                                                                     </Border>
                                                                                 </Grid>
                                                                                 <ControlTemplate.Triggers>
@@ -151,6 +152,7 @@
                                                                                         <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource CoupleSeatBorder}"/>
                                                                                     </DataTrigger>
                                                                                     <DataTrigger Binding="{Binding Seat.Status}" Value="HeldByMe">
+                                                                                        <Setter TargetName="SeatNumber" Property="TextElement.Foreground" Value="{StaticResource Screen}"/>
                                                                                         <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusSeat}"/>
                                                                                     </DataTrigger>
                                                                                     <Trigger Property="IsMouseOver" Value="True">

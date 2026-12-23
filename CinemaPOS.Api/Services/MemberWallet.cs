@@ -1,3 +1,4 @@
+using CinemaPOS.Shared.Dtos;
 using CinemaPOS.Api.Data;
 using CinemaPOS.Api.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -6,6 +7,28 @@ namespace CinemaPOS.Api.Services;
 
 public static class MemberWallet
 {
+    public static async Task<List<WalletOption>> Options(AppDbContext db, int member, DateTime now)
+    {
+        var rewards = await db.Activities.AsNoTracking()
+            .Where(a => a.MemberId == member && a.Kind == "Reward")
+            .Select(a => a.Details).ToListAsync();
+        var codes = rewards.Select(text => text.Split(' ')[0]).Distinct().ToArray();
+        var vouchers = await db.BenefitCodes.AsNoTracking()
+            .Where(b => codes.Contains(b.Code) && b.IsActive && b.ValidFromUtc <= now && b.ValidToUtc >= now
+                && (b.MaxUses == null || b.UsedCount < b.MaxUses))
+            .OrderBy(b => b.ValidToUtc).ToListAsync();
+        var cards = await db.GiftCards.AsNoTracking()
+            .Where(g => g.IsActive && g.Balance > 0 && g.ExpiresAtUtc > now &&
+                db.Activities.Any(a => a.Kind == "Gift" && a.RecipientId == member &&
+                    a.ReferenceId == g.Id && a.State == "Đã kích hoạt"))
+            .OrderBy(g => g.ExpiresAtUtc).ToListAsync();
+        return vouchers.Select(b => new WalletOption(b.Code,
+                $"Giảm {b.Value:N0} đ · hạn {b.ValidToUtc + SeedData.VnOffset:dd/MM/yyyy} · {b.Code[^Math.Min(4,b.Code.Length)..]}"))
+            .Concat(cards.Select(g => new WalletOption(g.Code,
+                $"Thẻ quà tặng · {g.Balance:N0} đ · hạn {g.ExpiresAtUtc + SeedData.VnOffset:dd/MM/yyyy} · {g.Code[^Math.Min(4,g.Code.Length)..]}")))
+            .ToList();
+    }
+
     public static MemberActivity Notice(int member, string text) =>
         new() { MemberId = member, Kind = "Notice", State = "Chưa đọc", Details = text };
 

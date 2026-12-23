@@ -169,6 +169,7 @@ public sealed partial class HomeViewModel : PageViewModel
         if (!HeroPaused && Status == "now" && Search.Length == 0 && Slides.Count > 1) heroTimer.Start();
     }
 
+    [RelayCommand] private void Preview(AppMovieDto movie) => Main.OpenTrailer(movie.Id, movie.Title);
     [RelayCommand] private void NextSlide() { Select(HeroIndex + 1); RestartTimer(); }
     [RelayCommand] private void PrevSlide() { Select(HeroIndex - 1); RestartTimer(); }
     [RelayCommand] private void GoToSlide(HeroSlide slide) { Select(slide.Index); RestartTimer(); }

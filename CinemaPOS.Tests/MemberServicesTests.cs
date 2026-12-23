@@ -15,6 +15,30 @@ public class MemberServicesTests
     };
 
     [Fact]
+    public async Task WalletOnlyOffersOwnedLiveCodesAndActivatedCards()
+    {
+        await using var sql = new SqliteConnection("Data Source=:memory:");
+        await sql.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(sql).Options);
+        await db.Database.EnsureCreatedAsync();
+        var now = DateTime.UtcNow;
+        foreach (var code in new[] { "TVLIVE", "TVUSED", "TVPAST", "TVOTHER", "TVOFF" })
+        {
+            db.BenefitCodes.Add(new() { Code = code, Value = 10000, MaxUses = 1, IsActive = code != "TVOFF",
+                UsedCount = code == "TVUSED" ? 1 : 0, ValidFromUtc = now.AddDays(-2),
+                ValidToUtc = now.AddDays(code == "TVPAST" ? -1 : 1) });
+            db.Activities.Add(new() { Kind = "Reward", State = "Voucher", MemberId = code == "TVOTHER" ? 2 : 1,
+                Details = code + " · 10.000 đ" });
+        }
+        db.GiftCards.Add(new() { Id = 7, Code = "GC-LIVE", Balance = 50000, InitialValue = 50000, ExpiresAtUtc = now.AddDays(2) });
+        db.Activities.Add(new() { Kind = "Gift", MemberId = 2, RecipientId = 1, State = "Đã kích hoạt", ReferenceId = 7 });
+        await db.SaveChangesAsync();
+        Assert.Equal(new[] { "TVLIVE", "GC-LIVE" }, (await MemberWallet.Options(db, 1, now)).Select(o => o.Code));
+        Assert.Equal("TVOTHER", Assert.Single(await MemberWallet.Options(db, 2, now)).Code);
+        Assert.Empty(await MemberWallet.Options(db, 1, now.AddDays(3)));
+    }
+
+    [Fact]
     public void UsesEarliestLotAndCarriesRefundDebt()
     {
         var history = new[] { Entry(1, 60, 1), Entry(2, 20, 2), Entry(0, -50, 3) };

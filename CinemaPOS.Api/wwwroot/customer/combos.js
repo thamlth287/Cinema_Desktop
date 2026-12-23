@@ -75,3 +75,13 @@ function prepareCombos() {
     });
 }
 prepareCombos();
+
+for (const button of document.querySelectorAll("[data-wallet]")) {
+    button.addEventListener("click", () => {
+        const input = document.getElementById("benefit");
+        input.value = button.dataset.wallet;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        if (input.value) input.form.requestSubmit();
+        else input.focus();
+    });
+}

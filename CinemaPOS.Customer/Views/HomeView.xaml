@@ -133,7 +133,7 @@
     <ScrollViewer local:SmoothScroll.Enabled="True" x:Name="Scroller" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="32,24,32,40" MaxWidth="1440">
 
-            <Border CornerRadius="14" Background="{StaticResource HeaderBrush}" Padding="28,28,28,36">
+            <Border CornerRadius="14" Background="{x:Static local:Galaxy.Horizon}" Padding="28,28,28,36">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -158,6 +158,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
+                    <local:StarField Grid.ColumnSpan="2" Grid.RowSpan="2" Opacity="0.55"/>
                     <StackPanel x:Name="FeatureCopy" VerticalAlignment="Center" Margin="12,0,28,0">
                         <StackPanel Orientation="Horizontal">
                             <Border Width="28" Height="2" Background="{StaticResource FeatureLine}" Margin="0,0,10,0"/>
@@ -176,6 +177,9 @@
                             <Button Style="{StaticResource WebPrimary}" Content="Đặt vé ngay" Padding="24,12" FontSize="16" Margin="0,0,12,4"
                                     Command="{Binding BookCommand}" CommandParameter="{Binding Hero.Movie}"
                                     Visibility="{Binding Hero.Movie.NextShowLocal, Converter={StaticResource NullToVis}}"/>
+                            <Button Style="{StaticResource GlassButton}" Content="Xem trailer" Padding="18,12" Margin="0,0,10,4"
+                                    Command="{Binding PreviewCommand}" CommandParameter="{Binding Hero.Movie}"
+                                    Visibility="{Binding Hero.Movie.HasTrailer, FallbackValue=Collapsed, Converter={StaticResource BoolToVis}}"/>
                             <Button Style="{StaticResource GlassButton}" Content="Chi tiết phim" Padding="20,12" FontSize="15" Margin="0,0,0,4"
                                     Command="{Binding OpenCommand}" CommandParameter="{Binding Hero.Movie}"/>
                         </WrapPanel>

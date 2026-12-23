@@ -64,8 +64,7 @@ public partial class MemberView : UserControl
                 var output = new TextBox { Text = note, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, Style = StyleOf("WebInput"),
                     Margin = new Thickness(0, 0, 0, 14), Height = double.NaN };
                 List.Children.Insert(0, output);
-                output.Focus();
-                output.SelectAll();
+                List.Children.Insert(0, Label("Kết quả giao dịch", true));
             }
         }
         catch (Exception ex) { Status.Text = MainViewModel.Describe(ex); }
@@ -100,21 +99,65 @@ public partial class MemberView : UserControl
         Scroll.ScrollToTop();
         foreach (var tab in new[] { "Điểm thưởng", "Thông báo", "Danh sách chờ", "Thẻ quà tặng", "Chuyển vé", "Hóa đơn", "Hỗ trợ" })
             Tabs.Children.Add(ActionButton(tab, tab == group, (_, _) => { group = tab; Render(); }));
-        foreach (var row in data.Rows.Where(r => r.Group == group).OrderByDescending(r => Page.Order != 0 && r.Id == Page.Order))
+        var rows = data.Rows.Where(r => r.Group == group)
+            .OrderByDescending(r => Page.Order != 0 && r.Id == Page.Order);
+        foreach (var section in rows.GroupBy(r => r.Section switch
         {
-            var panel = new StackPanel();
-            panel.Children.Add(Label(row.Title, true));
-            if (row.Body.Length > 0)
+            "" when r.Actions.Contains("Yêu cầu VAT") || r.Actions.Contains("Chuyển vé") => "Đơn đủ điều kiện",
+            "" => group,
+            _ => r.Section
+        }).OrderBy(s => s.Key switch
+        {
+            "Mã có thể dùng" or "Hộp thư" or "Thẻ đã nhận" => 0,
+            "Chưa đọc" or "Kích hoạt thẻ" => 1,
+            "Mã đã đóng" or "Đã đọc" => 3,
+            "Lịch sử điểm" => 4,
+            _ => 2
+        }))
+        {
+            var heading = Label(section.Key + (section.Count() > 1 ? $"   ·   {section.Count()}" : ""), true);
+            heading.Margin = new Thickness(0, 14, 0, 10);
+            List.Children.Add(heading);
+            bool tiles = section.Key is "Đổi điểm lấy ưu đãi" or "Chọn mệnh giá gửi tặng";
+            Panel container = tiles ? new WrapPanel() : new StackPanel();
+            List.Children.Add(container);
+            foreach (var row in section)
             {
-                if (group is "Thẻ quà tặng" or "Điểm thưởng" && (row.Body.StartsWith("GC-") || row.Body.StartsWith("TV")))
-                    panel.Children.Add(new TextBox { Text = row.Body, IsReadOnly = true, Style = StyleOf("WebInput"), TextWrapping = TextWrapping.Wrap, Height = double.NaN });
-                else panel.Children.Add(Label(row.Body));
+                var layout = new DockPanel();
+                var buttons = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+                foreach (var action in row.Actions)
+                    buttons.Children.Add(ActionButton(action, buttons.Children.Count == 0 && action != "Ẩn", (_, _) => Edit(row, action)));
+                DockPanel.SetDock(buttons, tiles ? Dock.Bottom : Dock.Right);
+                layout.Children.Add(buttons);
+                var copy = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };
+                layout.Children.Add(copy);
+                if (row.Title != section.Key)
+                {
+                    var title = Label(row.Title, true);
+                    title.FontSize = tiles ? 21 : 16;
+                    copy.Children.Add(title);
+                }
+                if (row.Body.Length > 0)
+                {
+                    var lines = row.Body.Split('\n');
+                    if (row.WalletCode != null)
+                        copy.Children.Add(new TextBox { Text = row.WalletCode, IsReadOnly = true,
+                            Style = StyleOf("WebInput"), Margin = new Thickness(0,0,0,8) });
+                    else copy.Children.Add(Label(lines[0], row.Title == "Chưa đọc"));
+                    foreach (var line in lines.Skip(1)) copy.Children.Add(Label(line));
+                }
+                if (section.Key == "Đổi điểm lấy ưu đãi" && row.Actions.Length == 0)
+                    copy.Children.Add(Label("Chưa đủ điểm"));
+                var card = new Border { Style = StyleOf("GlassCard"), Padding = new Thickness(16,14,12,6),
+                    Margin = new Thickness(0,0,10,10), Child = layout };
+                if (tiles) card.Width = 268;
+                if (row.WalletCode != null || row.Title == "Chưa đọc")
+                {
+                    card.SetResourceReference(Border.BorderBrushProperty, "WebBlue");
+                    card.BorderThickness = new Thickness(3,1,1,1);
+                }
+                container.Children.Add(card);
             }
-            var buttons = new WrapPanel();
-            foreach (var action in row.Actions)
-                buttons.Children.Add(ActionButton(action, buttons.Children.Count == 0, (_, _) => Edit(row, action)));
-            panel.Children.Add(buttons);
-            List.Children.Add(new Border { BorderBrush = (System.Windows.Media.Brush)FindResource("Line"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(4, 16, 4, 8), Child = panel });
         }
         if (List.Children.Count == 0) List.Children.Add(Label(group switch
         {

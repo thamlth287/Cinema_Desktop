@@ -269,8 +269,29 @@ public sealed partial class CheckoutViewModel : PageViewModel
         if (!applying && !PendingConfirmation) InvalidateQuote();
     }
 
+    public ObservableCollection<WalletOption> Wallet { get; } = [];
+    [ObservableProperty] private string? walletStatus;
+    [ObservableProperty] private decimal giftAmount;
+
     public override Task LoadAsync() => completedReceipt is null
         ? RequoteAsync() : Main.OpenReceiptAsync(completedReceipt, push: false);
+
+    [RelayCommand]
+    private Task UseWalletAsync(WalletOption row)
+    {
+        if (PendingConfirmation || !Main.IsMember || !Wallet.Contains(row))
+            return Task.CompletedTask;
+        BenefitCode = row.Code;
+        return Main.RunAsync(RequoteAsync);
+    }
+
+    [RelayCommand]
+    private Task RemoveCodeAsync()
+    {
+        if (PendingConfirmation) return Task.CompletedTask;
+        BenefitCode = "";
+        return Main.RunAsync(RequoteAsync);
+    }
 
     private async Task RequoteAsync()
     {
@@ -313,7 +334,13 @@ public sealed partial class CheckoutViewModel : PageViewModel
         Combos.Clear();
         foreach (var p in quote.AvailableCombos) Combos.Add(new ComboItem(p, chosen.GetValueOrDefault(p.Id)));
         Discount = quote.Discount;
-        Total = quote.Total;
+        Wallet.Clear();
+        if (Main.IsMember && quote.Wallet != null)
+            foreach (var option in quote.Wallet) Wallet.Add(option);
+        WalletStatus = !Main.IsMember ? null : Wallet.Count == 0 ? "Bạn chưa có mã khả dụng."
+            : "Chọn một mã để tính lại đơn vé và bắp nước.";
+        GiftAmount = quote.GiftAmount;
+        Total = quote.Total - GiftAmount;
         TicketNote = string.IsNullOrEmpty(quote.TicketNote) ? null : quote.TicketNote;
         Error = quote.Error ?? (quote.Tickets.Count == 0 ? "Bạn chưa giữ ghế nào cho suất này (hoặc ghế đã hết thời gian giữ)." : null);
         quoteToken = quote.QuoteToken;
