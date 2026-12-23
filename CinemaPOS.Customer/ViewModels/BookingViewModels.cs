@@ -147,12 +147,12 @@ public sealed partial class SeatsViewModel : PageViewModel
         {
             var result = await update();
             if (request != revision) return;
-            if (result.Value is { } value) Apply(value);
+            if (result.Value is { Seats: not null, Bill: not null } value && value.ShowtimeId == showtimeId) Apply(value);
             else { Message = result.Message ?? "Chưa cập nhật được ghế. Vui lòng tải lại sơ đồ."; MessageIsError = true; }
         }
         catch (Exception ex) when (ex is Services.CustomerApiException or System.Net.Http.HttpRequestException or TaskCanceledException)
         {
-            if (request == revision) Main.ShowError(MainViewModel.Describe(ex));
+            if (request == revision) { Message = MainViewModel.Describe(ex); MessageIsError = true; Main.ShowError(Message); }
         }
         finally
         {

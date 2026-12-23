@@ -61,6 +61,8 @@ Giá trị `False` là bình thường với phiên mới chưa đăng nhập. T
 | Biên nhận và lịch sử | Xem mã QR, chi tiết vé, sản phẩm và giao dịch thuộc tài khoản |
 | Tài khoản | Đăng ký, đăng nhập, xem hồ sơ, đổi mật khẩu và khôi phục bằng OTP |
 
+**Hoàn vé online.** Trong **Vé của tôi**, chọn **Hoàn vé**, kiểm tra số tiền và xác nhận. Máy chủ cho phép hoàn cả đơn đã thanh toán khi còn ít nhất 45 phút trước giờ chiếu, chưa nhận vé hoặc bắp nước, chưa check-in và không có yêu cầu hoàn đang chờ. Ví dụ, suất 20 giờ có hạn hoàn lúc 19 giờ 15 theo giờ Việt Nam. Hoàn thành công sẽ giải phóng ghế và vô hiệu hóa mã nhận vé. Thanh toán QR và thẻ trong ứng dụng là mô phỏng. Đơn tại quầy tiếp tục theo quy trình nhân viên.
+
 **Kiosk.** Nhấn `F11` để chuyển chế độ toàn màn hình và `Esc` để đóng lớp phủ. Với phiên đang hoạt động, ứng dụng cảnh báo sau 4 phút 30 giây không thao tác và bắt đầu đăng xuất sau 5 phút. Nếu máy chủ chưa xác nhận đăng xuất, màn hình bị khóa cho đến khi thử lại thành công.
 
 **Khi mất kết nối.** Nếu đã bấm xác nhận mà chưa thấy biên nhận, hãy kiểm tra lịch sử trước khi tạo đơn khác. Nút **Thử lại cùng đơn** dùng lại báo giá cũ. Ứng dụng lưu mã đối chiếu tại `%LOCALAPPDATA%\CinemaPOS.Customer\PendingPayments` để tìm giao dịch đã hoàn tất khi thành viên đăng nhập lại trên cùng máy.
@@ -178,6 +180,7 @@ flowchart LR
 | GET | `/ve/{orderId}?showtimeId=` | Mở lại biên nhận (chỉ chủ đơn) |
 | GET | `/giao-dich` | Hồ sơ thành viên và lịch sử giao dịch mà phiên hiện tại có quyền xem |
 | GET | `/giao-dich/{orderId}` | Chi tiết đơn, vé, hóa đơn và thanh toán |
+| POST | `/giao-dich/{orderId}/hoan` | Hoàn toàn bộ đơn online thuộc tài khoản hoặc phiên khách hiện tại |
 
 </details>
 

@@ -368,11 +368,13 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
         var profile = customer.MemberId is int memberId
             ? await FindMemberProfileAsync(memberId, ct)
             : null;
+        var refundable = RefundService.RefundableOnline(db, DateTime.UtcNow);
         var rows = await (from order in db.CustomerOrders(customer.Cart, customer.MemberId)
                           join cinema in db.Cinemas on order.CinemaId equals cinema.Id
                           orderby order.CreatedAtUtc descending, order.Id descending
                           select new
                           {
+                              CanRefund = refundable.Any(o => o.Id == order.Id),
                               order.Id, order.IdempotencyKey, order.OrderCode, order.CreatedAtUtc, order.NetAmount, order.Status, order.Channel, CinemaName = cinema.Name,
                               BookingCode = db.OnlineBookings.Where(b => b.OrderId == order.Id).Select(b => b.BookingCode).FirstOrDefault(),
                               ShowtimeId = order.Tickets.OrderBy(t => t.Id).Select(t => t.ShowtimeId).FirstOrDefault(),
@@ -384,9 +386,23 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
         {
             var show = shows.GetValueOrDefault(row.ShowtimeId);
             return new AppTransactionDto(row.Id, row.OrderCode, row.BookingCode, Local(row.CreatedAtUtc), row.NetAmount,
-                row.Status, row.CinemaName, row.Channel, show?.Title, show is null ? null : Local(show.StartAt), RecoveryId(row.IdempotencyKey));
+                row.Status, row.CinemaName, row.Channel, show?.Title, show is null ? null : Local(show.StartAt), RecoveryId(row.IdempotencyKey), row.CanRefund);
         }).ToList();
         return Ok(new AppTransactionHistoryDto(profile, history));
+    }
+
+    [HttpPost("giao-dich/{orderId:int}/hoan"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Refund(int orderId, [FromServices] RefundService refunds, CancellationToken ct)
+    {
+        var customer = await ChatConversationService.ReadCustomerAsync(HttpContext);
+        if (customer is null) return Unauthorized(new AppMessageDto("Phiên đã hết hạn."));
+        try
+        {
+            await refunds.RefundOnlineAsync(customer.Cart, customer.MemberId, orderId, ct);
+            return Ok(new AppMessageDto("Đã hoàn toàn bộ đơn. Mã nhận vé không còn hiệu lực."));
+        }
+        catch (KeyNotFoundException) { return NotFound(new AppMessageDto("Không tìm thấy đơn của bạn.")); }
+        catch (CheckoutException ex) { return Conflict(new AppMessageDto(ex.Message)); }
     }
 
     [HttpGet("giao-dich/{orderId:int}")]

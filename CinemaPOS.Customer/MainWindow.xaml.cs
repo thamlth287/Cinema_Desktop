@@ -36,7 +36,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        ApplyTheme(!SystemParameters.HighContrast);
+        ApplyTheme(false);
         FitToScreen();
         PreviewKeyDown += (_, e) =>
         {

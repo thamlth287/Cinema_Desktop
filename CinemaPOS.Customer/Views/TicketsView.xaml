@@ -5,7 +5,14 @@
              x:Name="Root">
     <ScrollViewer local:SmoothScroll.Enabled="True" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="32,24,32,48" MaxWidth="1200">
-            <TextBlock Text="Lịch sử giao dịch" Style="{StaticResource WebH1}" Margin="0,0,0,12"/>
+            <Border Style="{StaticResource GalaxyBanner}">
+                <StackPanel HorizontalAlignment="Left">
+                    <TextBlock Text="Vé của tôi" Style="{StaticResource WebH1}" Foreground="White"/>
+                    <TextBlock Text="Lịch sử giao dịch và hoàn vé" Foreground="#DAD5FC" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+            <TextBlock Style="{StaticResource WebMutedText}" Margin="0,0,0,20"
+                       Text="Bạn có thể hoàn toàn bộ đơn online khi còn ít nhất 45 phút trước giờ chiếu và chưa nhận vé hoặc bắp nước."/>
             <Border Style="{StaticResource GlassPanel}" Margin="0,0,0,18"
                     Visibility="{Binding Profile, Converter={StaticResource NullToVis}}">
                 <StackPanel>
@@ -30,8 +37,13 @@
                     <DataTemplate>
                         <Border Style="{StaticResource GlassPanel}" Margin="0,0,0,16">
                             <DockPanel>
-                                <Button DockPanel.Dock="Right" Style="{StaticResource WebButton}" Content="Xem chi tiết" VerticalAlignment="Center" Margin="16,0,0,0"
-                                        Command="{Binding DataContext.OpenCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0">
+                                    <Button Style="{StaticResource WebButton}" Content="Xem chi tiết"
+                                            Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                    <Button Style="{StaticResource WebButton}" Content="Hoàn vé" Margin="0,8,0,0"
+                                            Visibility="{Binding Order.CanRefund, Converter={StaticResource BoolToVis}}"
+                                            Command="{Binding DataContext.RefundCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                </StackPanel>
                                 <StackPanel>
                                     <TextBlock Text="{Binding Order.OrderCode}" Style="{StaticResource WebH3}" FontSize="20" Foreground="{DynamicResource WebHeading}"
                                                FontFamily="Consolas"/>
@@ -45,8 +57,8 @@
                                         <Run Text="{Binding Order.Movie, Mode=OneWay}"/> · Suất <Run Text="{Binding Order.StartLocal, Mode=OneWay, StringFormat=HH:mm dd/MM/yyyy}"/>
                                     </TextBlock>
                                     <TextBlock Style="{StaticResource WebMutedText}" Margin="0,4,0,0"
-                                               Visibility="{Binding Order.BookingCode, Converter={StaticResource NullToVis}}">
-                                        Mã nhận vé <Run Text="{Binding Order.BookingCode, Mode=OneWay}"/>
+                                               Visibility="{Binding ActiveCode, Converter={StaticResource NullToVis}}">
+                                        Mã nhận vé <Run Text="{Binding ActiveCode, Mode=OneWay}"/>
                                     </TextBlock>
                                     <TextBlock Margin="0,4,0,0" TextWrapping="Wrap">
                                         <Run Text="{Binding Order.Amount, Mode=OneWay, Converter={StaticResource Money}}" FontWeight="SemiBold"/> ·

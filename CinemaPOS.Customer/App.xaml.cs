@@ -53,7 +53,8 @@ public partial class App : Application
 
     private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
-        // Lỗi ngoài dự kiến không làm tắt app kiosk: báo khách và quay về trang chủ
+        // Record location for diagnosis without logging customer or payment data.
+        System.Diagnostics.Trace.TraceError("{0}\n{1}", e.Exception.GetType().Name, e.Exception.StackTrace);
         if (MainWindow?.DataContext is MainViewModel main)
         {
             main.ShowError(e.Exception is CustomerApiException or System.Net.Http.HttpRequestException

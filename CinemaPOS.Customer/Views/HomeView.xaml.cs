@@ -27,6 +27,7 @@ public partial class HomeView : UserControl
         CopyColumn.Width = compact ? new GridLength(0) : new GridLength(2, GridUnitType.Star);
         Grid.SetColumn(FeatureCopy, compact ? 1 : 0);
         Grid.SetRow(FeatureCopy, compact ? 1 : 0);
+        FeatureCopy.Background = compact ? new SolidColorBrush(Color.FromArgb(230, 12, 9, 33)) : null;
         FeatureCopy.Margin = compact ? new Thickness(0,16,0,0) : new Thickness(12,0,28,0);
     }
 

@@ -135,7 +135,8 @@ public partial class SeatsView : UserControl
                     vm.Map?.Seats.FirstOrDefault(s => s.Id == next)?.Status !=
                     (seat.Status == SeatStatus.HeldByMe ? SeatStatus.Available : SeatStatus.HeldByMe))
                 {
-                    Feedback.Text = "Chưa xác nhận được lựa chọn. Kiểm tra sơ đồ trước khi chọn tiếp.";
+                    Feedback.Text = vm.MessageIsError && !string.IsNullOrWhiteSpace(vm.Message)
+                        ? vm.Message : "Chưa xác nhận được lựa chọn. Kiểm tra sơ đồ trước khi chọn tiếp.";
                     break;
                 }
                 Feedback.Text = "";

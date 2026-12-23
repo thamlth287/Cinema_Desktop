@@ -47,7 +47,7 @@ public record AppReceiptDto(int ShowtimeId, string BookingCode, bool IsRefunded,
 public record AppMemberProfileDto(string Code, string FullName, string Phone, string? Email);
 
 public record AppTransactionDto(int OrderId, string OrderCode, string? BookingCode, DateTime CreatedLocal,
-    decimal Amount, string Status, string CinemaName, string Channel, string? Movie, DateTime? StartLocal, string? RecoveryId = null);
+    decimal Amount, string Status, string CinemaName, string Channel, string? Movie, DateTime? StartLocal, string? RecoveryId = null, bool CanRefund = false);
 
 public record AppTransactionHistoryDto(AppMemberProfileDto? Profile, List<AppTransactionDto> Transactions);
 

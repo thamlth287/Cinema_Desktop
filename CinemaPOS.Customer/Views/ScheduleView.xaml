@@ -5,7 +5,12 @@
              x:Name="Root">
     <ScrollViewer local:SmoothScroll.Enabled="True" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="32,24,32,48" MaxWidth="1360">
-            <TextBlock Text="Lịch chiếu" Style="{StaticResource WebH1}" Margin="0,0,0,16"/>
+            <Border Style="{StaticResource GalaxyBanner}">
+                <StackPanel HorizontalAlignment="Left">
+                    <TextBlock Text="Lịch chiếu" Style="{StaticResource WebH1}" Foreground="White"/>
+                    <TextBlock Text="Chọn ngày và rạp để tìm suất phù hợp." Foreground="#DAD5FC" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
 
             <Border Style="{StaticResource WebFilterPanel}">
                 <WrapPanel>

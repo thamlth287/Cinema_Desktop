@@ -168,7 +168,10 @@ public sealed class CustomerApi
     public async Task<AppSeatMapDto> SeatsAsync(int showtimeId)
     {
         await EnsureSessionAsync();
-        return await GetAsync<AppSeatMapDto>($"khach/api/app/suat/{showtimeId}/ghe");
+        var map = await GetAsync<AppSeatMapDto>($"khach/api/app/suat/{showtimeId}/ghe");
+        if (map is not { Seats: not null, Bill: not null } || map.ShowtimeId != showtimeId)
+            throw new CustomerApiException("Sơ đồ ghế không hợp lệ. Vui lòng tải lại suất chiếu.");
+        return map;
     }
 
     public Task<ApiResult<AppSeatMapDto>> HoldAsync(int showtimeId, List<int> seatIds) =>
@@ -202,6 +205,9 @@ public sealed class CustomerApi
         await EnsureSessionAsync();
         return await GetAsync<AppTransactionHistoryDto>("khach/api/app/giao-dich");
     }
+
+    public Task<ApiResult<AppMessageDto>> RefundAsync(int orderId) =>
+        PostAsync<AppMessageDto>($"khach/api/app/giao-dich/{orderId}/hoan", new { });
 
     public Task<AppReceiptDto> TransactionAsync(int orderId, CancellationToken ct) => GetAsync<AppReceiptDto>($"khach/api/app/giao-dich/{orderId}", ct);
 

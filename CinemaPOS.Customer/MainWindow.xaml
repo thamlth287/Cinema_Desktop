@@ -25,7 +25,7 @@
 
         <!-- Header tối, bên trong là khung menu kính bo tròn: logo · menu · tài khoản · trợ lý -->
         <Grid>
-            <Border Padding="24,12" Background="#0B1228" BorderThickness="0,0,0,1" BorderBrush="#223353">
+            <Border Padding="24,12" Background="#0D0A20" BorderThickness="0,0,0,1" BorderBrush="#322C50">
                 <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Center">
                 <Grid MinWidth="1280">
                     <Grid.ColumnDefinitions>
@@ -44,15 +44,15 @@
                             </Button.Template>
                             <StackPanel Orientation="Horizontal">
                             <Grid Width="42" Height="42" Margin="0,0,10,0">
-                                <Ellipse Width="30" Height="30" Fill="#195ECB"/>
+                                <Ellipse Width="30" Height="30" Fill="#7345E5"/>
                                 <Ellipse Width="42" Height="15" Stroke="White" StrokeThickness="1.5" RenderTransformOrigin=".5,.5">
                                     <Ellipse.RenderTransform><RotateTransform Angle="-28"/></Ellipse.RenderTransform>
                                 </Ellipse>
                                 <Path Fill="White" Data="M18,15 L28,21 18,27 Z"/>
-                                <Ellipse Width="7" Height="7" Fill="#FF4266" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,5,1,0"/>
+                                <Ellipse Width="7" Height="7" Fill="#84DAFF" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,5,1,0"/>
                             </Grid>
                             <TextBlock VerticalAlignment="Center" FontSize="25" FontWeight="Bold" Foreground="White" TextWrapping="NoWrap">
-                                <Run Text="Cinema"/><Run Text="Hub" Foreground="#8CC6FF"/>
+                                <Run Text="Cinema"/><Run Text="Hub" Foreground="#C3A9FF"/>
                             </TextBlock>
                             </StackPanel>
                         </Button>
@@ -67,7 +67,7 @@
                                     <Style TargetType="Button" BasedOn="{StaticResource GlassNavButton}">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Section}" Value="home">
-                                                <Setter Property="Background" Value="#203B65"/>
+                                                <Setter Property="Background" Value="#372B62"/>
                                                 <Setter Property="Foreground" Value="White"/>
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -79,7 +79,7 @@
                                     <Style TargetType="Button" BasedOn="{StaticResource GlassNavButton}">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Section}" Value="schedule">
-                                                <Setter Property="Background" Value="#203B65"/>
+                                                <Setter Property="Background" Value="#372B62"/>
                                                 <Setter Property="Foreground" Value="White"/>
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -91,7 +91,7 @@
                                     <Style TargetType="Button" BasedOn="{StaticResource GlassNavButton}">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Section}" Value="tickets">
-                                                <Setter Property="Background" Value="#203B65"/>
+                                                <Setter Property="Background" Value="#372B62"/>
                                                 <Setter Property="Foreground" Value="White"/>
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -117,7 +117,7 @@
                                 Visibility="{Binding IsMember, Converter={StaticResource InverseBoolToVis}}">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource GlassButton}">
-                                    <Setter Property="Background" Value="#203B65"/>
+                                    <Setter Property="Background" Value="#372B62"/>
                                     <Setter Property="BorderBrush" Value="#407DD3FC"/>
                                     <Setter Property="Foreground" Value="White"/>
                                 </Style>
@@ -127,7 +127,7 @@
                                 Visibility="{Binding IsMember, Converter={StaticResource BoolToVis}}"/>
                         <Button Style="{StaticResource GlassButton}" Content="Đăng xuất" Command="{Binding LogoutCommand}" Margin="0,0,10,0"
                                 Visibility="{Binding IsMember, Converter={StaticResource BoolToVis}}"/>
-                        <Button Style="{StaticResource GlassButton}" Background="#164AAB" ContentTemplate="{StaticResource ChatIcon}" Content="Trợ lý đặt vé" Command="{Binding ToggleChatCommand}"/>
+                        <Button Style="{StaticResource GlassButton}" Background="#5832BF" ContentTemplate="{StaticResource ChatIcon}" Content="Trợ lý đặt vé" Command="{Binding ToggleChatCommand}"/>
                     </StackPanel>
                 </Grid>
                 </Viewbox>

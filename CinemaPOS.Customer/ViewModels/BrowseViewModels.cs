@@ -408,6 +408,9 @@ public sealed partial class ScheduleViewModel(MainViewModel main) : PageViewMode
 public sealed record TransactionItem(AppTransactionDto Order)
 {
     public string Status => ReceiptViewModel.StatusLabel(Order.Status);
+    public string? ActiveCode => Order.Status == "Paid" ? Order.BookingCode : null;
+    public string? Deadline => Order.CanRefund && Order.StartLocal is DateTime start
+        ? $"Hoàn trước hoặc đúng {start.AddMinutes(-45):HH:mm dd/MM/yyyy}" : null;
     public string Channel => Order.Channel == "POS" ? "Tại quầy" : "Online";
 }
 
@@ -428,6 +431,25 @@ public sealed partial class TicketsViewModel(MainViewModel main) : PageViewModel
         Profile = history.Profile;
         foreach (var transaction in history.Transactions) Transactions.Add(new TransactionItem(transaction));
         IsEmpty = Transactions.Count == 0;
+    }
+
+    [RelayCommand]
+    private void Refund(TransactionItem item)
+    {
+        if (!item.Order.CanRefund || Main.IsBusy || !Transactions.Contains(item)) return;
+        var order = item.Order;
+        var token = Main.SessionToken;
+        var prompt = $"Hoàn đơn {order.OrderCode} · {order.Movie} ({order.StartLocal:HH:mm dd/MM})?\n\n" +
+            $"Hoàn toàn bộ {MoneyConverter.Format(order.Amount)} gồm cả combo nếu có. Ghế sẽ được trả lại và mã vé mất hiệu lực. Không thể hoàn tác.";
+        Main.Overlay = new ConfirmViewModel(Main, prompt, "Xác nhận hoàn", () => Main.RunAsync(async () =>
+        {
+            if (token.IsCancellationRequested || Main.Current != this || !Transactions.Contains(item)) return;
+            var result = await Api.RefundAsync(order.OrderId);
+            if (token.IsCancellationRequested || Main.Current != this) return;
+            if (result.Ok) Main.ShowInfo(result.Message ?? "Đã hoàn đơn.");
+            else Main.ShowError(result.Message ?? "Chưa xác nhận được hoàn vé. Vui lòng kiểm tra lịch sử.");
+            await LoadAsync();
+        }));
     }
 
     [RelayCommand]

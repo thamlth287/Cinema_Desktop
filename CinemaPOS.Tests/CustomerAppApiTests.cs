@@ -93,7 +93,7 @@ public class CustomerAppApiTests
         builder.Services.AddControllers();
         builder.Services.AddRazorPages();
         builder.Services.Configure<PosRules>(_ => { });
-        builder.Services.AddScoped<SeatHoldService>().AddScoped<PricingService>().AddScoped<ProductService>().AddScoped<ReviewService>()
+        builder.Services.AddScoped<RefundService>().AddScoped<SeatHoldService>().AddScoped<PricingService>().AddScoped<ProductService>().AddScoped<ReviewService>()
             .AddScoped<MemberAccountService>().AddScoped<CheckoutService>().AddScoped<BenefitService>().AddSingleton<ReviewModerationQueue>();
         // CustomerAppController dùng bộ nhớ đệm danh sách phim và kiểm tra file trailer
         builder.Services.AddMemoryCache().AddSingleton(new TrailerStorage(Path.Combine(Path.GetTempPath(), "cinemapos-test-trailers")));
@@ -314,6 +314,49 @@ public class CustomerAppApiTests
         Assert.Equal(booking.Code, onlineDetail.BookingCode);
         Assert.Equal("Paid", onlineDetail.OrderStatus);
         Assert.Null(Assert.Single(onlineDetail.Receipt!.Payments).Reference);
+
+        Assert.True(Assert.Single(onlineHistory.Transactions).CanRefund);
+        var refundPath = $"/khach/api/app/giao-dich/{booking.OrderId}/hoan";
+        Assert.Equal(HttpStatusCode.BadRequest, (await alice.PostAsync(refundPath, token: false)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await bob.PostAsync(refundPath)).StatusCode);
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var show = await db.Showtimes.SingleAsync(s => s.Id == showId);
+            var deadline = show.StartAt.AddMinutes(-45);
+            Assert.True(await RefundService.RefundableOnline(db, deadline).AnyAsync(o => o.Id == booking.OrderId));
+            Assert.False(await RefundService.RefundableOnline(db, deadline.AddSeconds(1)).AnyAsync(o => o.Id == booking.OrderId));
+            var purchase = await db.OnlineBookings.SingleAsync(b => b.OrderId == booking.OrderId);
+            purchase.ProductsCollectedAtUtc = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+            Assert.Equal(HttpStatusCode.Conflict, (await alice.PostAsync(refundPath)).StatusCode);
+            purchase.ProductsCollectedAtUtc = null;
+            purchase.TicketsCollectedAtUtc = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+            Assert.Equal(HttpStatusCode.Conflict, (await alice.PostAsync(refundPath)).StatusCode);
+            purchase.TicketsCollectedAtUtc = null;
+            var ticket = await db.Tickets.FirstAsync(t => t.OrderId == booking.OrderId);
+            ticket.CheckedInAtUtc = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+            Assert.Equal(HttpStatusCode.Conflict, (await alice.PostAsync(refundPath)).StatusCode);
+            ticket.CheckedInAtUtc = null;
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(HttpStatusCode.OK, (await alice.PostAsync(refundPath)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await alice.PostAsync(refundPath)).StatusCode);
+        var refunded = await alice.Http.GetFromJsonAsync<AppReceiptDto>($"/khach/api/app/giao-dich/{booking.OrderId}", Json);
+        Assert.True(refunded!.IsRefunded);
+        var updated = await alice.Http.GetFromJsonAsync<AppTransactionHistoryDto>("/khach/api/app/giao-dich", Json);
+        Assert.False(Assert.Single(updated!.Transactions).CanRefund);
+        var released = await bob.Http.GetFromJsonAsync<AppSeatMapDto>($"/khach/api/app/suat/{showId}/ghe", Json);
+        Assert.All(seatIds, id => Assert.Equal(SeatStatus.Available, released!.Seats.Single(s => s.Id == id).Status));
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var refund = await db.Refunds.SingleAsync(r => r.OrderId == booking.OrderId);
+            Assert.Equal(booking.Amount, refund.Amount);
+            Assert.Equal("Approved", refund.Status);
+        }
 
         // Các đơn chat cũ dùng khóa nháp để tìm giỏ thay vì lưu CustomerCartId.
         using (var scope = app.Services.CreateScope())

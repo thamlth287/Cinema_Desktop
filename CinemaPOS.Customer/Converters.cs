@@ -107,13 +107,13 @@ public sealed class SeatBrushConverter : IMultiValueConverter
     private static SolidColorBrush B(string hex) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)); b.Freeze(); return b; }
     private static Color C(string hex) => (Color)ColorConverter.ConvertFromString(hex);
 
-    private static readonly Brush Free = Freeze(new LinearGradientBrush(C("#EB3549"), C("#870B28"), 90)), Sold = B("#252931"), Blocked = B("#636B78");
-    private static readonly Brush Mine = Freeze(new LinearGradientBrush(C("#167FF5"), C("#103BB3"), 50));
+    private static readonly Brush Free = Freeze(new LinearGradientBrush(C("#6850A8"), C("#38276C"), 90)), Sold = B("#252931"), Blocked = B("#636B78");
+    private static readonly Brush Mine = Freeze(new LinearGradientBrush(C("#007D8C"), C("#005367"), 50));
     private static readonly Brush Held = Freeze(new LinearGradientBrush(new GradientStopCollection
     {
         new(C("#53647B"), 0), new(C("#53647B"), 0.5), new(C("#697D95"), 0.5), new(C("#697D95"), 1),
     }) { MappingMode = BrushMappingMode.Absolute, StartPoint = new Point(0, 0), EndPoint = new Point(8.5, 8.5), SpreadMethod = GradientSpreadMethod.Repeat });
-    private static readonly Brush FreeBorder = B("#FF6172"), MineBorder = B("#70E4FF"), HeldBorder = B("#2E4056");
+    private static readonly Brush FreeBorder = B("#A488FA"), MineBorder = B("#85FFF1"), HeldBorder = B("#2E4056");
 
     private static Brush Freeze(Brush b) { b.Freeze(); return b; }
 

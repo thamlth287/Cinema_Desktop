@@ -432,7 +432,19 @@ public class CustomerFlowTests
                 Assert.Equal(System.Windows.Visibility.Collapsed, content.Visibility);
                 main.LogoutLocked = false;
                 Assert.Equal(System.Windows.Visibility.Visible, content.Visibility);
-                _ = new Views.SeatsView { DataContext = new SeatsViewModel(main, 1) };
+                var seats = new Views.SeatsView { DataContext = new SeatsViewModel(main, 1) };
+                var preview = Assert.IsType<AuditoriumPreview>(seats.FindName("Preview"));
+                var seat = new SeatDto(1, "A", 1, "Standard", null, SeatStatus.Available);
+                var map = new AppSeatMapDto(1, 1, "Movie", "2D", "1", DateTime.Now.AddHours(1), true,
+                    null, [seat], [], 0, null, false, null);
+                preview.Map = map;
+                // Keep the pointer over the first seat as each new server status arrives.
+                foreach (var status in new[] { SeatStatus.HeldByMe, SeatStatus.Available, SeatStatus.Held, SeatStatus.Sold })
+                {
+                    preview.HighlightSeat(seat.Id);
+                    preview.Map = map with { Seats = [seat with { Status = status }] };
+                    Assert.Equal(status, preview.Map.Seats.Single().Status);
+                }
                 _ = new Views.CheckoutView { DataContext = new CheckoutViewModel(main, 1, null) };
                 window.Close();
                 loaded.SetResult();

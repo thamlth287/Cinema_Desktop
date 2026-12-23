@@ -90,7 +90,7 @@ public sealed class AuditoriumPreview : Decorator
         if (pointed == id) return;
         if (pointed is int old && seats.TryGetValue(old, out var previous) &&
             Map?.Seats.FirstOrDefault(s => s.Id == old) is { } seat)
-            previous.Body.Material = palette[seat.Status];
+            previous.Body.Material = SeatMaterial(seat.Status);
         pointed = id;
         if (id.HasValue && seats.ContainsKey(id.Value) && Map?.Seats.FirstOrDefault(s => s.Id == id) is { } item)
         {
@@ -99,6 +99,17 @@ public sealed class AuditoriumPreview : Decorator
             Cursor = Cursors.Hand;
         }
         else { ToolTip = null; Cursor = Cursors.Arrow; }
+    }
+
+    // Map has already changed when Hover(null) clears the previous highlight.
+    // The first held seat can introduce a status absent from the old palette.
+    private Material SeatMaterial(SeatStatus status)
+    {
+        if (palette.TryGetValue(status, out var material)) return material;
+        material = new DiffuseMaterial(SeatBrushConverter.For(status));
+        material.Freeze();
+        palette.Add(status, material);
+        return material;
     }
 
     private void UpdateRoom()
@@ -161,13 +172,7 @@ public sealed class AuditoriumPreview : Decorator
         foreach (var s in map.Seats)
         {
             if (!seats.TryGetValue(s.Id, out var chair)) continue;
-            if (!palette.TryGetValue(s.Status, out var material))
-            {
-                material = new DiffuseMaterial(SeatBrushConverter.For(s.Status));
-                material.Freeze();
-                palette[s.Status] = material;
-            }
-            chair.Body.Material = material;
+            chair.Body.Material = SeatMaterial(s.Status);
         }
         if (FocusSeat is { } focus)
         {

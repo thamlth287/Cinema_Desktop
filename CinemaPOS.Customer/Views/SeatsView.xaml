@@ -19,7 +19,12 @@
         <StackPanel Margin="32,24,32,48" MaxWidth="1536">
             <Button Style="{StaticResource WebLink}" ContentTemplate="{StaticResource ReturnIcon}" Content="Lịch chiếu" Margin="0,0,0,12"
                     Command="{Binding DataContext.BackCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
-            <TextBlock Text="Chọn ghế" Style="{StaticResource WebH1}"/>
+            <Border Style="{StaticResource GalaxyBanner}">
+                <StackPanel HorizontalAlignment="Left">
+                    <TextBlock Text="Chọn ghế" Style="{StaticResource WebH1}" Foreground="White"/>
+                    <TextBlock Text="Đối chiếu sơ đồ với góc nhìn trong rạp." Foreground="#DAD5FC" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
             <TextBlock Margin="0,6,0,0" FontSize="15">
                 <Run Text="{Binding Map.MovieTitle, Mode=OneWay}"/> · <Run Text="{Binding Map.Format, Mode=OneWay}"/> · <Run Text="{Binding Map.Room, Mode=OneWay}"/> ·
                 <Run Text="{Binding Map.StartLocal, Mode=OneWay, StringFormat=HH:mm dd/MM/yyyy}"/>
