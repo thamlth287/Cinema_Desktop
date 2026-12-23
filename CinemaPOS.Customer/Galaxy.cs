@@ -31,6 +31,8 @@ public static class Galaxy
         "tram_cuoi_mua_tuyet_trailer.jpg",
     };
 
+    internal static IEnumerable<string> PhotoNames => Photos;
+
     public static readonly Uri Earth = new("pack://application:,,,/CinemaPOS.Customer;component/Assets/Images/Backgrounds/earth-horizon-bg.jpg");
     public static Brush Horizon { get; } = new ImageBrush(new BitmapImage(Earth)) { Stretch = Stretch.UniformToFill };
 

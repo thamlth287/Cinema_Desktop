@@ -42,6 +42,19 @@ public partial class HomeView : UserControl
         FeatureCopy.Margin = compact ? new Thickness(0,16,0,0) : new Thickness(12,0,28,0);
     }
 
+    private void ArrangeQuickCards(object sender, SizeChangedEventArgs e)
+    {
+        if (!e.WidthChanged) return;
+        bool stack = e.NewSize.Width < 1100;
+        BookingWidth.Width = new GridLength(53, GridUnitType.Star);
+        ComboWidth.Width = new GridLength(stack ? 0 : 28, GridUnitType.Star);
+        AssistantWidth.Width = new GridLength(stack ? 0 : 19, GridUnitType.Star);
+        Grid.SetColumn(ComboCard, stack ? 0 : 1);
+        Grid.SetRow(ComboCard, stack ? 1 : 0);
+        Grid.SetColumn(AskCard, stack ? 0 : 2);
+        Grid.SetRow(AskCard, stack ? 2 : 0);
+    }
+
     private void FitColumns(object sender, SizeChangedEventArgs e)
     {
         if (e.WidthChanged && sender is System.Windows.Controls.Primitives.UniformGrid grid)

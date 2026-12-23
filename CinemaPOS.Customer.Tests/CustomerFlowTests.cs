@@ -498,6 +498,22 @@ public class CustomerFlowTests
                     Assert.Equal(status, preview.Map.Seats.Single().Status);
                 }
                 const string poster = "/customer/posters/cuoc_dua_cuoi_cung_trailer.jpg";
+                var images = new ImageUrlConverter();
+                foreach (string file in Galaxy.PhotoNames)
+                {
+                    var path = "/customer/posters/" + file;
+                    var portrait = Galaxy.LocalPhoto(path);
+                    var backdrop = Galaxy.LocalPhoto(path, wide: true);
+                    Assert.NotNull(portrait);
+                    Assert.NotNull(backdrop);
+                    Assert.NotEqual(portrait, backdrop);
+                    foreach (var kind in new[] { "poster", "wide" })
+                    {
+                        var decodedArt = Assert.IsType<System.Windows.Media.Imaging.BitmapImage>(
+                            images.Convert(path, typeof(System.Windows.Media.ImageSource), kind, System.Globalization.CultureInfo.InvariantCulture));
+                        Assert.True(decodedArt.PixelHeight > 0 && decodedArt.PixelWidth > 0, file);
+                    }
+                }
                 var uri = Galaxy.LocalPhoto(poster);
                 Assert.NotNull(uri);
                 var decoded = new System.Windows.Media.Imaging.BitmapImage(uri);
@@ -513,6 +529,8 @@ public class CustomerFlowTests
                 timetable.Movies.Add(new ShowGroup(sample.Title, sample.Format, 1, poster,
                     [new ShowItem(new AppScreeningDto(1, "Hà Đông", "", "Phòng 1", DateTime.Now,
                         DateTime.Now.AddHours(2), 30), "Hà Đông", true)]));
+                var quickCards = Assert.IsType<System.Windows.Controls.Border>(films.FindName("ComboCard"));
+                ((System.Windows.Controls.Grid)quickCards.Parent).Visibility = System.Windows.Visibility.Visible;
                 var schedule = new Views.ScheduleView { DataContext = timetable };
                 var membership = new Views.MemberView();
                 foreach (var (w, h, dpi) in new[] { (1280,720,1d), (1536,864,1.25), (1920,1080,1d) })
@@ -525,6 +543,7 @@ public class CustomerFlowTests
                         page.UpdateLayout();
                         Assert.InRange(page.ActualWidth, 1, screen.Width + 1);
                     }
+                    Assert.Equal(1, System.Windows.Controls.Grid.GetColumn(quickCards));
                     var stage = Assert.IsType<System.Windows.Controls.Grid>(films.FindName("PosterStage"));
                     Assert.InRange(stage.ActualHeight, 290, 330);
                     var bill = Assert.IsType<System.Windows.Controls.Border>(seats.FindName("BillPanel"));
