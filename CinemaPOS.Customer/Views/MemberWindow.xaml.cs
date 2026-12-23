@@ -29,6 +29,12 @@ public partial class MemberWindow : Window
         Closing += (_, e) => e.Cancel = busy;
     }
 
+    internal void EndSession()
+    {
+        busy = false;
+        Close();
+    }
+
     private async void Refresh(object sender, RoutedEventArgs e) => await Send(new("Tải lại"));
 
     private async Task Send(MemberAction request)
@@ -40,6 +46,7 @@ public partial class MemberWindow : Window
         try
         {
             var result = await main.Api.MemberAsync(request);
+            if (!IsVisible || !main.IsMember) return;
             if (!result.Ok || result.Value == null)
             {
                 Status.Text = result.Message ?? "Không thể xử lý. Hãy tải lại.";
@@ -62,7 +69,7 @@ public partial class MemberWindow : Window
         {
             IsEnabled = true;
             busy = false;
-            if (ShowId != null || !main.IsMember) Close();
+            if (IsVisible && (ShowId != null || !main.IsMember)) Close();
         }
     }
 

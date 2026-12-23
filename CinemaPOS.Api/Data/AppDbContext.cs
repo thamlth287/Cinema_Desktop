@@ -16,7 +16,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public IQueryable<Order> CustomerOrders(Guid cart, int? memberId)
     {
         var orders = Orders.AsNoTracking();
-        var cartOrderIds = OnlineBookings.Where(b => !AcceptedTransfers.Any(a => a.ReferenceId == b.OrderId) && (b.CustomerCartId == cart).Select(b => b.OrderId);
+        var cartOrderIds = OnlineBookings.Where(b => b.CustomerCartId == cart).Select(b => b.OrderId);
         var legacyOrderIds = from message in ChatMessages
                              join order in orders on message.DraftKey equals (Guid?)order.IdempotencyKey
                              join booking in OnlineBookings on order.Id equals booking.OrderId

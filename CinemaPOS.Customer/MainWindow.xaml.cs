@@ -11,19 +11,31 @@ public partial class MainWindow : Window
     private void OpenServices(object sender, RoutedEventArgs e)
     {
         HideQuick();
-        ShowServices("Điểm thưởng");
+        ShowServices(unread > 0 ? "Thông báo" : "Điểm thưởng");
     }
 
     internal async void ShowServices(string section, int order = 0, CinemaPOS.Shared.Dtos.MemberAction? action = null)
     {
         if (Main is not { IsMember: true } model) return;
         var dialog = new Views.MemberWindow(model, this, section, order, action);
+        using var registration = model.SessionToken.Register(() => Dispatcher.InvokeAsync(() =>
+        {
+            if (dialog.IsVisible) dialog.EndSession();
+        }));
+        dialog.PreviewKeyDown += (_, _) => idle.Restart();
+        dialog.PreviewMouseDown += (_, _) => idle.Restart();
+        dialog.PreviewMouseWheel += (_, _) => idle.Restart();
+        dialog.PreviewTouchDown += (_, _) => idle.Restart();
         dialog.ShowDialog();
+        nextCheck = DateTime.MinValue;
         if (!model.IsMember) return;
         if (dialog.ShowId is int show) await model.OpenSeatsAsync(show);
         else if (model.Current is ViewModels.TicketsViewModel tickets) await model.RunAsync(tickets.LoadAsync);
     }
 
+    private readonly System.Diagnostics.Stopwatch idle = System.Diagnostics.Stopwatch.StartNew();
+    private DateTime nextCheck;
+    private int unread;
     private WindowState restoreState = WindowState.Normal;
 
     private readonly ResourceDictionary light = new() { Source = new Uri("/CinemaPOS.Customer;component/Light.xaml", UriKind.Relative) };
@@ -101,7 +113,7 @@ public partial class MainWindow : Window
         {
             if (!Quick.IsVisible && Quick.Visibility == Visibility.Visible) HideQuick();
         };
-        var idle = System.Diagnostics.Stopwatch.StartNew();
+
         var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         PreviewKeyDown += (_, _) => idle.Restart();
         PreviewMouseDown += (_, _) => idle.Restart();
@@ -111,6 +123,28 @@ public partial class MainWindow : Window
         {
             if (Main is not { } main) return;
             main.CheckIdle(idle.Elapsed);
+            if (!main.IsMember || main.LogoutLocked)
+            {
+                unread = 0;
+                ServicesButton.Content = "Thành viên";
+                QuickServices.Content = "Dịch vụ thành viên";
+                nextCheck = DateTime.MinValue;
+            }
+            else if (IsEnabled && !main.IsBusy && DateTime.UtcNow >= nextCheck)
+            {
+                nextCheck = DateTime.UtcNow.AddSeconds(30);
+                var session = main.SessionToken;
+                try
+                {
+                    var count = await main.Api.UnreadAsync(session);
+                    if (session.IsCancellationRequested) return;
+                    unread = count;
+                    ServicesButton.Content = count > 0 ? $"Thông báo ({count})" : "Thành viên";
+                    QuickServices.Content = count > 0 ? $"Thông báo ({count})" : "Dịch vụ thành viên";
+                }
+                catch (Exception ex) when (ex is OperationCanceledException or System.Net.Http.HttpRequestException
+                    or Services.CustomerApiException or System.Text.Json.JsonException or System.IO.IOException) { }
+            }
             await main.ReconnectIfNeededAsync();
         };
         Loaded += (_, _) => timer.Start();

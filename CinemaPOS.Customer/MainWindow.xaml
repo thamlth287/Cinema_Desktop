@@ -131,7 +131,7 @@
                                 </Style>
                             </Button.Style>
                         </Button>
-                        <Button Style="{StaticResource GlassButton}" Content="Thành viên" Click="OpenServices" Margin="0,0,10,0"
+                        <Button Style="{StaticResource GlassButton}" x:Name="ServicesButton" Content="Thành viên" Click="OpenServices" Margin="0,0,10,0"
                                 Visibility="{Binding IsMember, Converter={StaticResource BoolToVis}}"/>
                         <Button Style="{StaticResource GlassButton}" Content="Đăng xuất" Command="{Binding LogoutCommand}" Margin="0,0,10,0"
                                 Visibility="{Binding IsMember, Converter={StaticResource BoolToVis}}"/>
@@ -202,7 +202,7 @@
                     <Button Style="{StaticResource WebButton}" Content="Đổi giao diện sáng / tối" Click="ToggleTheme" Margin="0,0,0,8"/>
                     <Button Style="{StaticResource WebButton}" Content="Đăng nhập / Đăng ký" Click="CloseQuick" Command="{Binding AccountCommand}"
                             Visibility="{Binding IsMember, Converter={StaticResource InverseBoolToVis}}" Margin="0,0,0,8"/>
-                    <Button Style="{StaticResource WebButton}" Content="Dịch vụ thành viên" Click="OpenServices" Visibility="{Binding IsMember, Converter={StaticResource BoolToVis}}" Margin="0,0,0,8"/>
+                    <Button Style="{StaticResource WebButton}" x:Name="QuickServices" Content="Dịch vụ thành viên" Click="OpenServices" Visibility="{Binding IsMember, Converter={StaticResource BoolToVis}}" Margin="0,0,0,8"/>
                     <Button Style="{StaticResource WebButton}" Content="Tài khoản" Click="CloseQuick" Command="{Binding MemberProfileCommand}"
                             Visibility="{Binding IsMember, Converter={StaticResource BoolToVis}}" Margin="0,0,0,8"/>
                     <Button Style="{StaticResource WebButton}" Content="Đổi mật khẩu" Click="CloseQuick" Command="{Binding ChangePasswordCommand}"

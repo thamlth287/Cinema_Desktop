@@ -214,11 +214,11 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
                 }
                 else
                 {
-                var benefit = await benefits.ValidateAsync(BenefitCode, 0, CheckoutService.BusinessDateOf(DateTime.UtcNow));
-                if (benefit.BenefitType == BenefitTypes.PPCard) throw new BenefitException("Mã này dành cho nhân viên.");
-                var lines = Tickets.Select(t => new PricedLine("Ticket", t.Line.TicketTypeId, null, 1, t.Price))
-                    .Concat(SelectedCombos.Select(c => new PricedLine("Product", null, c.Product.Id, c.Quantity, c.Product.Price))).ToList();
-                Discount = benefits.Calculate(benefit, lines).Discount;
+                    var benefit = await benefits.ValidateAsync(BenefitCode, 0, CheckoutService.BusinessDateOf(DateTime.UtcNow));
+                    if (benefit.BenefitType == BenefitTypes.PPCard) throw new BenefitException("Mã này dành cho nhân viên.");
+                    var lines = Tickets.Select(t => new PricedLine("Ticket", t.Line.TicketTypeId, null, 1, t.Price))
+                        .Concat(SelectedCombos.Select(c => new PricedLine("Product", null, c.Product.Id, c.Quantity, c.Product.Price))).ToList();
+                    Discount = benefits.Calculate(benefit, lines).Discount;
                 }
             }
             catch (BenefitException ex)

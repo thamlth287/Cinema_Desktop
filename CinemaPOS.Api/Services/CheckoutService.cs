@@ -291,7 +291,7 @@ public class CheckoutService(AppDbContext db, PricingService pricing, BenefitSer
                         Reason = $"Mua hàng đơn {order.OrderCode}", CreatedAtUtc = now,
                     });
                     await db.Members.Where(m => m.Id == member.Id)
-                    .ExecuteUpdateAsync(m => m.SetProperty(x => x.Points, x => x.Points + pts));
+                        .ExecuteUpdateAsync(m => m.SetProperty(x => x.Points, x => x.Points + pts));
                 }
             }
             await db.SaveChangesAsync();

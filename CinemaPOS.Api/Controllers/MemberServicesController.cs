@@ -27,6 +27,14 @@ public sealed class MemberServicesController(AppDbContext db, IConfiguration set
         if (!valid) throw new CheckoutException(message);
     }
 
+    [HttpGet("chua-doc")]
+    public async Task<IActionResult> Unread(CancellationToken ct)
+    {
+        var user = await ChatConversationService.ReadCustomerAsync(HttpContext);
+        if (user?.MemberId is not int id) return Unauthorized();
+        return Ok(await db.Activities.CountAsync(a => a.MemberId == id && a.Kind == "Notice" && a.State == "Chưa đọc", ct));
+    }
+
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Process(MemberAction input, CancellationToken ct)
     {
