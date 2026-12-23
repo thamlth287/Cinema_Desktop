@@ -8,6 +8,22 @@ namespace CinemaPOS.Customer;
 
 public partial class MainWindow : Window
 {
+    private void OpenServices(object sender, RoutedEventArgs e)
+    {
+        HideQuick();
+        ShowServices("Điểm thưởng");
+    }
+
+    internal async void ShowServices(string section, int order = 0, CinemaPOS.Shared.Dtos.MemberAction? action = null)
+    {
+        if (Main is not { IsMember: true } model) return;
+        var dialog = new Views.MemberWindow(model, this, section, order, action);
+        dialog.ShowDialog();
+        if (!model.IsMember) return;
+        if (dialog.ShowId is int show) await model.OpenSeatsAsync(show);
+        else if (model.Current is ViewModels.TicketsViewModel tickets) await model.RunAsync(tickets.LoadAsync);
+    }
+
     private WindowState restoreState = WindowState.Normal;
 
     private readonly ResourceDictionary light = new() { Source = new Uri("/CinemaPOS.Customer;component/Light.xaml", UriKind.Relative) };

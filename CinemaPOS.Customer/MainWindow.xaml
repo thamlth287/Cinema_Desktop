@@ -32,7 +32,7 @@
                     <Button Style="{StaticResource GlassButton}" Content="Menu" Click="OpenCommands" Margin="3"/>
                     <Button Style="{StaticResource GlassButton}" Content="Vé của tôi" Command="{Binding TicketsCommand}" Margin="3"/>
                     <Button Style="{StaticResource GlassButton}" Content="Trợ lý AI" Command="{Binding ToggleChatCommand}" Margin="3"/>
-                    <Button Style="{StaticResource WebPrimary}" Content="Đặt vé ngay" Command="{Binding ScheduleCommand}" Margin="3"/>
+                    <Button Style="{StaticResource WebPrimary}" Content="Lịch chiếu" Command="{Binding ScheduleCommand}" Margin="3"/>
                 </WrapPanel>
             </Border>
             <Border x:Name="FullNav" Padding="24,12" Background="{StaticResource Topbar}" BorderThickness="0,0,0,1" BorderBrush="{StaticResource Divider}">
@@ -48,10 +48,8 @@
                         <Button Style="{StaticResource GlassButton}" ContentTemplate="{StaticResource BackIcon}" Content="Quay lại" FontSize="20" Padding="12,0,12,3" Margin="0,0,14,0"
                                 ToolTip="Quay lại" Command="{Binding BackCommand}"
                                 Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVis}}"/>
-                        <Button Command="{Binding HomeCommand}" Cursor="Hand" VerticalAlignment="Center" ToolTip="Về trang chủ">
-                            <Button.Template>
-                                <ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate>
-                            </Button.Template>
+                        <ContentControl VerticalAlignment="Center">
+
                             <StackPanel Orientation="Horizontal">
                             <Grid Width="42" Height="42" Margin="0,0,10,0">
                                 <Ellipse Width="30" Height="30" Fill="{StaticResource OrbitCore}"/>
@@ -65,7 +63,7 @@
                                 <Run Text="Cinema"/><Run Text="Hub" Foreground="{StaticResource LogoText}"/>
                             </TextBlock>
                             </StackPanel>
-                        </Button>
+                        </ContentControl>
                     </StackPanel>
 
                     <!-- Menu chính: nút của mục đang xem được tô sáng -->
@@ -133,13 +131,13 @@
                                 </Style>
                             </Button.Style>
                         </Button>
-                        <Button Style="{StaticResource GlassButton}" Content="Đổi mật khẩu" Command="{Binding ChangePasswordCommand}" Margin="0,0,10,0"
+                        <Button Style="{StaticResource GlassButton}" Content="Thành viên" Click="OpenServices" Margin="0,0,10,0"
                                 Visibility="{Binding IsMember, Converter={StaticResource BoolToVis}}"/>
                         <Button Style="{StaticResource GlassButton}" Content="Đăng xuất" Command="{Binding LogoutCommand}" Margin="0,0,10,0"
                                 Visibility="{Binding IsMember, Converter={StaticResource BoolToVis}}"/>
                         <Button Style="{StaticResource GlassButton}" ContentTemplate="{StaticResource ChatIcon}" Content="AI"
                                 AutomationProperties.Name="Mở hoặc đóng trợ lý" Command="{Binding ToggleChatCommand}" Margin="0,0,10,0"/>
-                        <Button Style="{StaticResource WebPrimary}" Content="Đặt vé ngay" Padding="20,8" Command="{Binding ScheduleCommand}"/>
+
                     </StackPanel>
                 </Grid>
                 </Viewbox>
@@ -204,6 +202,7 @@
                     <Button Style="{StaticResource WebButton}" Content="Đổi giao diện sáng / tối" Click="ToggleTheme" Margin="0,0,0,8"/>
                     <Button Style="{StaticResource WebButton}" Content="Đăng nhập / Đăng ký" Click="CloseQuick" Command="{Binding AccountCommand}"
                             Visibility="{Binding IsMember, Converter={StaticResource InverseBoolToVis}}" Margin="0,0,0,8"/>
+                    <Button Style="{StaticResource WebButton}" Content="Dịch vụ thành viên" Click="OpenServices" Visibility="{Binding IsMember, Converter={StaticResource BoolToVis}}" Margin="0,0,0,8"/>
                     <Button Style="{StaticResource WebButton}" Content="Tài khoản" Click="CloseQuick" Command="{Binding MemberProfileCommand}"
                             Visibility="{Binding IsMember, Converter={StaticResource BoolToVis}}" Margin="0,0,0,8"/>
                     <Button Style="{StaticResource WebButton}" Content="Đổi mật khẩu" Click="CloseQuick" Command="{Binding ChangePasswordCommand}"

@@ -147,7 +147,7 @@
                     <!-- ========== Ưu đãi + phương thức thanh toán ========== -->
                     <Border Style="{StaticResource GlassPanel}" Margin="0,22,0,0">
                         <StackPanel>
-                            <TextBlock Text="Mã giảm giá / Voucher" Style="{StaticResource WebH3}" FontSize="17"/>
+                            <TextBlock Text="Mã ưu đãi hoặc thẻ quà tặng" Style="{StaticResource WebH3}" FontSize="17"/>
                             <DockPanel Margin="0,10,0,0" MaxWidth="460" HorizontalAlignment="Left">
                                 <Button DockPanel.Dock="Right" Style="{StaticResource WebButton}" Content="Áp dụng" Margin="8,0,0,0" Command="{Binding ApplyCodeCommand}"/>
                                 <TextBox Style="{StaticResource WebInput}" Width="300" Text="{Binding BenefitCode, UpdateSourceTrigger=PropertyChanged}" CharacterCasing="Upper">
@@ -157,7 +157,7 @@
                                 </TextBox>
                             </DockPanel>
 
-                            <TextBlock Text="Phương thức thanh toán (mô phỏng)" Style="{StaticResource WebH3}" FontSize="17" Margin="0,24,0,10"/>
+                            <TextBlock Text="Thanh toán phần còn lại (mô phỏng)" Style="{StaticResource WebH3}" FontSize="17" Margin="0,24,0,10"/>
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton Style="{StaticResource PayOption}" Content="Quét mã QR" IsChecked="{Binding PayByQr}" GroupName="Pay"/>
                                 <RadioButton Style="{StaticResource PayOption}" Content="Thẻ tín dụng" GroupName="Pay"

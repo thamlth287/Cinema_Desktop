@@ -21,10 +21,10 @@ public sealed record DateChoice(DateOnly Date, string Label)
 public sealed record ShowItem(AppScreeningDto Show, string Detail, bool Primary)
 {
     public bool IsSoldOut => !Show.IsDemo && Show.AvailableSeats <= 0;
-    public bool IsLow => CanBook && Show.AvailableSeats <= 10;
-    public bool CanBook => !Show.IsDemo && !IsSoldOut;
+    public bool IsLow => CanBook && !IsSoldOut && Show.AvailableSeats <= 10;
+    public bool CanBook => !Show.IsDemo;
     public string Availability => Show.IsDemo ? "Lịch demo" : IsSoldOut ? "Hết vé" : IsLow ? $"Chỉ còn {Show.AvailableSeats} vé trống" : $"Còn {Show.AvailableSeats} vé trống";
-    public string ActionLabel => Show.IsDemo ? "Chỉ xem" : IsSoldOut ? "Hết vé" : Primary ? "Đặt vé" : "Chọn ghế";
+    public string ActionLabel => Show.IsDemo ? "Chỉ xem" : IsSoldOut ? "Chờ ghế" : Primary ? "Đặt vé" : "Chọn ghế";
 }
 
 /// <summary>Một nút số trang trong thanh phân trang.</summary>

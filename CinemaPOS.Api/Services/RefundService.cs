@@ -68,7 +68,7 @@ public class RefundService(AppDbContext db, IOptions<PosRules> rules)
     public static IQueryable<Order> RefundableOnline(AppDbContext db, DateTime utcNow)
     {
         var cutoff = utcNow.AddMinutes(45);
-        return db.Orders.Where(o => o.Channel != "POS" && o.Status == OrderStatus.Paid && o.NetAmount > 0
+        return db.Orders.Where(o => !db.AcceptedTransfers.Any(a => a.ReferenceId == o.Id) && o.Channel != "POS" && o.Status == OrderStatus.Paid && o.NetAmount > 0
             && db.OnlineBookings.Any(b => b.OrderId == o.Id && b.TicketsCollectedAtUtc == null && b.ProductsCollectedAtUtc == null)
             && !db.Refunds.Any(r => r.OrderId == o.Id && r.Status != "Rejected")
             && o.Tickets.Any() && !o.Tickets.Any(t => t.Status != TicketStatus.Valid || t.CheckedInAtUtc != null
@@ -111,10 +111,13 @@ public class RefundService(AppDbContext db, IOptions<PosRules> rules)
             if (await db.GiftCards.Where(g => g.Code == p.ProviderReference)
                 .ExecuteUpdateAsync(u => u.SetProperty(g => g.Balance, g => g.Balance + p.Amount)) != 1)
                 throw new CheckoutException("Không thể hoàn số dư vào Gift Card gốc.");
-        var points = await db.MemberPointEntries.Where(p => p.OrderId == refund.OrderId && p.Points > 0)
+        await db.Activities.Where(a => a.ReferenceId == refund.OrderId && a.Kind == "Invoice")
+            .ExecuteUpdateAsync(u => u.SetProperty(a => a.State, "Chờ xử lý hoàn tiền").SetProperty(a => a.UpdatedUtc, now));
+        var points = await db.MemberPointEntries.Where(p => p.OrderId == refund.OrderId && (p.Points > 0 || p.Reason == "EXPIRE"))
             .GroupBy(p => p.MemberId).Select(g => new { Member = g.Key, Total = g.Sum(p => p.Points) }).ToListAsync();
         foreach (var p in points)
         {
+            db.Activities.Add(MemberWallet.Notice(p.Member, $"Đã hoàn đơn #{refund.OrderId} · thu hồi {p.Total} điểm."));
             await db.Members.Where(m => m.Id == p.Member).ExecuteUpdateAsync(u => u.SetProperty(m => m.Points, m => m.Points - p.Total));
             db.MemberPointEntries.Add(new() { OrderId = refund.OrderId, MemberId = p.Member, Points = -p.Total,
                 Reason = $"Hoàn tiền #{refund.Id}", CreatedAtUtc = now });

@@ -11,7 +11,7 @@ namespace CinemaPOS.Api.Services;
 public class CheckoutException(string message) : Exception(message);
 
 // POS-16, POS-17, POS-18: kiểm tra giỏ, tính lại giá, nhận thanh toán, phát hành vé
-public class CheckoutService(AppDbContext db, PricingService pricing, BenefitService benefits)
+public class CheckoutService(AppDbContext db, PricingService pricing, BenefitService benefits, IConfiguration? settings = null)
 {
     public Task<CheckoutResultDto> CheckoutAsync(int cinemaId, int terminalId, int employeeId, CheckoutRequest req) =>
         CheckoutAsync(cinemaId, terminalId, employeeId, req, online: false);
@@ -204,6 +204,10 @@ public class CheckoutService(AppDbContext db, PricingService pricing, BenefitSer
 
             foreach (var (code, amount) in giftCards)
             {
+                if (code.StartsWith("GC-", StringComparison.OrdinalIgnoreCase) &&
+                    (!online || member is null || !await db.Activities.AnyAsync(a => a.Kind == "Gift" && a.State == "Đã kích hoạt"
+                        && a.RecipientId == member.Id && db.GiftCards.Any(g => g.Id == a.ReferenceId && g.Code == code))))
+                    throw new CheckoutException("Thẻ không thuộc tài khoản này.");
                 // Chỉ trừ khi thẻ còn hiệu lực và đủ số dư; 0 dòng = không đủ
                 var rows = await db.GiftCards
                     .Where(g => g.Code == code && g.IsActive && g.Balance >= amount
@@ -227,6 +231,10 @@ public class CheckoutService(AppDbContext db, PricingService pricing, BenefitSer
 
             foreach (var (productId, qty) in need.OrderBy(n => n.Key))
             {
+                if (code.StartsWith("GC-", StringComparison.OrdinalIgnoreCase) &&
+                    (!online || member is null || !await db.Activities.AnyAsync(a => a.Kind == "Gift" && a.State == "Đã kích hoạt"
+                        && a.RecipientId == member.Id && db.GiftCards.Any(g => g.Id == a.ReferenceId && g.Code == code))))
+                    throw new CheckoutException("Thẻ không thuộc tài khoản này.");
                 // Chỉ trừ khi còn đủ hàng; 0 dòng bị cập nhật = không đủ hàng
                 var rows = await db.ProductStocks
                     .Where(s => s.CinemaId == cinemaId && s.ProductId == productId && s.Quantity >= qty)
@@ -267,15 +275,24 @@ public class CheckoutService(AppDbContext db, PricingService pricing, BenefitSer
                 });
 
             // Tích điểm: 1 điểm / 10.000 đ thanh toán sau giảm giá
-            if (member is not null && PointsFor(order.NetAmount) is var pts and > 0)
+            if (member is not null)
             {
-                db.MemberPointEntries.Add(new MemberPointEntry
+                var spend = await MemberWallet.Spend(db, member.Id, now);
+                var tier = MemberWallet.Tier(spend, settings);
+                var pts = (int)Math.Floor(order.NetAmount * tier.Factor / 10000m);
+                db.Activities.Add(MemberWallet.Notice(member.Id, $"Đã thanh toán {order.OrderCode} · {order.NetAmount:N0} đ · +{pts} điểm"));
+                if (tier.Name != MemberWallet.Tier(spend - order.NetAmount, settings).Name)
+                    db.Activities.Add(MemberWallet.Notice(member.Id, $"Bạn đã lên hạng {tier.Name}."));
+                if (pts > 0)
                 {
-                    MemberId = member.Id, OrderId = order.Id, Points = pts,
-                    Reason = $"Mua hàng đơn {order.OrderCode}", CreatedAtUtc = now,
-                });
-                await db.Members.Where(m => m.Id == member.Id)
+                    db.MemberPointEntries.Add(new MemberPointEntry
+                    {
+                        MemberId = member.Id, OrderId = order.Id, Points = pts,
+                        Reason = $"Mua hàng đơn {order.OrderCode}", CreatedAtUtc = now,
+                    });
+                    await db.Members.Where(m => m.Id == member.Id)
                     .ExecuteUpdateAsync(m => m.SetProperty(x => x.Points, x => x.Points + pts));
+                }
             }
             await db.SaveChangesAsync();
             await tx.CommitAsync();

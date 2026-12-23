@@ -31,6 +31,7 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
     public string? BenefitCode { get; private set; }
     public decimal Discount { get; private set; }
     public string Method { get; private set; } = PaymentMethods.QR;
+    public decimal GiftAmount { get; private set; }
     public decimal Total => Tickets.Sum(t => t.Price) + SelectedCombos.Sum(c => c.Product.Price * c.Quantity) - Discount;
     public Guid? QuoteKey { get; private set; }
     public string? QuoteToken { get; private set; }
@@ -102,9 +103,13 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
             if (quote.ExpiresAtUtc <= DateTime.UtcNow)
                 return await ConflictCartAsync(showtimeId, "Ghế đã hết thời gian giữ. Vui lòng chọn lại.");
 
+            var payments = new List<PaymentInput>();
+            if (quote.GiftAmount > 0)
+                payments.Add(new(PaymentMethods.GiftCard, quote.GiftAmount, null, quote.BenefitCode));
+            if (quote.Total > quote.GiftAmount)
+                payments.Add(new(quote.Method ?? PaymentMethods.QR, quote.Total - quote.GiftAmount, null, "DEMO-" + reference.Key.ToString("N")));
             var request = new CheckoutRequest(reference.Key, reference.CartId, quote.Tickets, quote.Products,
-                quote.Total == 0 ? [] : [new PaymentInput(quote.Method ?? PaymentMethods.QR, quote.Total, null, "DEMO-" + reference.Key.ToString("N"))],
-                memberId, quote.BenefitCode);
+                payments, memberId, quote.GiftAmount > 0 ? null : quote.BenefitCode);
             try
             {
                 await checkout.CheckoutOnlineAsync(reference.CinemaId, request, quote.FromChat);
@@ -198,11 +203,23 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
             BenefitCode = benefitCode.Trim();
             try
             {
+                if (BenefitCode.StartsWith("GC-", StringComparison.OrdinalIgnoreCase))
+                {
+                    var card = await db.GiftCards.SingleOrDefaultAsync(g => g.Code == BenefitCode && g.IsActive &&
+                        g.Balance > 0 && g.ExpiresAtUtc > DateTime.UtcNow && memberId != null &&
+                        db.Activities.Any(a => a.ReferenceId == g.Id && a.Kind == "Gift" && a.RecipientId == memberId && a.State == "Đã kích hoạt"));
+                    if (card == null) throw new BenefitException("Thẻ không khả dụng.");
+                    GiftAmount = Math.Min(card.Balance, Total);
+                    TicketNote += $" Thẻ quà tặng trả {GiftAmount:N0} đ. Còn lại {Total - GiftAmount:N0} đ.";
+                }
+                else
+                {
                 var benefit = await benefits.ValidateAsync(BenefitCode, 0, CheckoutService.BusinessDateOf(DateTime.UtcNow));
                 if (benefit.BenefitType == BenefitTypes.PPCard) throw new BenefitException("Mã này dành cho nhân viên.");
                 var lines = Tickets.Select(t => new PricedLine("Ticket", t.Line.TicketTypeId, null, 1, t.Price))
                     .Concat(SelectedCombos.Select(c => new PricedLine("Product", null, c.Product.Id, c.Quantity, c.Product.Price))).ToList();
                 Discount = benefits.Calculate(benefit, lines).Discount;
+                }
             }
             catch (BenefitException ex)
             {
@@ -214,7 +231,7 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
         QuoteToken = quoteProtector.Protect(JsonSerializer.Serialize(new Quote(reference, memberId,
             draft is not null && draft.ExpiresAtUtc < expires ? draft.ExpiresAtUtc : expires,
             Tickets.Select(t => t.Line).ToList(),
-            SelectedCombos.Select(c => new CheckoutProductLine(c.Product.Id, c.Quantity)).ToList(), Total, draft is not null, BenefitCode, Method)));
+            SelectedCombos.Select(c => new CheckoutProductLine(c.Product.Id, c.Quantity)).ToList(), Total, draft is not null, BenefitCode, Method, GiftAmount)));
         return Page();
     }
 
@@ -235,7 +252,7 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
     }
 
     private Task<string?> FindBookingCodeAsync(ReceiptReference reference) => db.OnlineBookings
-        .Where(b => b.Order.CinemaId == reference.CinemaId && b.Order.IdempotencyKey == reference.Key)
+        .Where(b => !db.AcceptedTransfers.Any(a => a.ReferenceId == b.OrderId) && b.Order.CinemaId == reference.CinemaId && b.Order.IdempotencyKey == reference.Key)
         .Select(b => (string?)b.BookingCode).SingleOrDefaultAsync(HttpContext.RequestAborted);
 
     private static T? ReadToken<T>(IDataProtector protector, string? token)
@@ -250,5 +267,5 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
     public sealed record ComboLine(ProductDto Product, int Quantity);
     private sealed record ReceiptReference(Guid Key, Guid CartId, int CinemaId, int ShowtimeId);
     private sealed record Quote(ReceiptReference Reference, int? MemberId, DateTime ExpiresAtUtc,
-        List<CheckoutTicketLine> Tickets, List<CheckoutProductLine> Products, decimal Total, bool FromChat = false, string? BenefitCode = null, string? Method = null);
+        List<CheckoutTicketLine> Tickets, List<CheckoutProductLine> Products, decimal Total, bool FromChat = false, string? BenefitCode = null, string? Method = null, decimal GiftAmount = 0);
 }

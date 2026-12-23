@@ -130,6 +130,9 @@ public sealed class CustomerApi
     public Task<ApiResult<AppMessageDto>> ChangePasswordAsync(AppChangePasswordRequest input) =>
         PostAsync<AppMessageDto>("khach/api/app/phien/doi-mat-khau", input);
 
+    public Task<ApiResult<MemberDashboard>> MemberAsync(MemberAction action) =>
+        PostAsync<MemberDashboard>("khach/api/app/thanh-vien", action);
+
     public Task<AppMemberProfileDto> MemberProfileAsync() => GetAsync<AppMemberProfileDto>("khach/api/app/phien/ho-so");
 
     public Task<ApiResult<AppMessageDto>> LogoutAsync() =>

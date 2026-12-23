@@ -274,38 +274,7 @@
                 </Grid>
             </Border>
 
-            <UniformGrid x:Name="Shortcuts" Columns="3" Margin="-6,12,-6,6" SizeChanged="ArrangeCards">
-                <Button Style="{StaticResource OrbitAction}" AutomationProperties.Name="Đặt nhanh theo suất" Command="{Binding DataContext.ScheduleCommand, RelativeSource={RelativeSource AncestorType=Window}}">
-                    <DockPanel>
-                        <Path Stroke="{DynamicResource WebBlue}" StrokeThickness="1.7" Width="24" Height="24" Margin="0,0,16,0"
-                              VerticalAlignment="Center" StrokeLineJoin="Round" Data="M4 5 H20 V21 H4 Z M4 10 H20 M8 3 V7 M16 3 V7 M8 15 H11"/>
-                        <StackPanel>
-                            <TextBlock Text="Đặt nhanh theo suất" FontWeight="SemiBold" FontSize="17" Foreground="{DynamicResource WebHeading}"/>
-                            <TextBlock Text="Lọc theo rạp, giờ và số người" Style="{StaticResource WebMutedText}" Margin="0,5,0,0"/>
-                        </StackPanel>
-                    </DockPanel>
-                </Button>
-                <Button Style="{StaticResource OrbitAction}" AutomationProperties.Name="Combo bắp nước" Command="{Binding AskCommand}" CommandParameter="Gợi ý combo bắp nước phù hợp với số người trong nhóm của mình.">
-                    <DockPanel>
-                        <Path Stroke="{DynamicResource WebBlue}" StrokeThickness="1.7" Width="24" Height="24" Margin="0,0,16,0"
-                              VerticalAlignment="Center" StrokeLineJoin="Round" Data="M3 8 H14 L12 21 H5 Z M6 8 Q3 3 8 4 Q10 0 13 5 M16 8 H22 L20 21 H16 M18 8 L19 3 H22"/>
-                        <StackPanel>
-                            <TextBlock Text="Combo bắp nước" FontWeight="SemiBold" FontSize="17" Foreground="{DynamicResource WebHeading}"/>
-                            <TextBlock Text="Nhờ trợ lý gợi ý theo nhóm" Style="{StaticResource WebMutedText}" Margin="0,5,0,0"/>
-                        </StackPanel>
-                    </DockPanel>
-                </Button>
-                <Button Style="{StaticResource OrbitAction}" AutomationProperties.Name="Trợ lý chọn phim" Command="{Binding TogglePicksCommand}">
-                    <DockPanel>
-                        <Path Stroke="{DynamicResource WebBlue}" StrokeThickness="1.7" Width="24" Height="24" Margin="0,0,16,0"
-                              VerticalAlignment="Center" StrokeLineJoin="Round" Data="M12 2 Q12 11 21 12 Q12 13 12 22 Q11 13 3 12 Q11 11 12 2 Z M19 2 V7 M16.5 4.5 H21.5"/>
-                        <StackPanel>
-                            <TextBlock Text="Trợ lý chọn phim" FontWeight="SemiBold" FontSize="17" Foreground="{DynamicResource WebHeading}"/>
-                            <TextBlock Text="Khám phá theo thể loại và thời lượng" Style="{StaticResource WebMutedText}" Margin="0,5,0,0"/>
-                        </StackPanel>
-                    </DockPanel>
-                </Button>
-            </UniformGrid>
+            <Button Style="{StaticResource WebButton}" Content="Tìm phim theo thể loại và thời lượng" HorizontalAlignment="Left" Margin="0,12,0,8" Command="{Binding TogglePicksCommand}"/>
 
             <Border Style="{StaticResource GlassPanel}" Margin="0,8,0,0" Visibility="{Binding ShowPicks, Converter={StaticResource BoolToVis}}">
                 <StackPanel>

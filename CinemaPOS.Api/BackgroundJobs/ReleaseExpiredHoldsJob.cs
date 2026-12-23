@@ -18,6 +18,7 @@ public class ReleaseExpiredHoldsJob(IServiceScopeFactory scopes, ILogger<Release
                 var now = DateTime.UtcNow;
                 var n = await db.SeatHolds.Where(h => h.ExpiresAtUtc <= now).ExecuteDeleteAsync(ct);
                 if (n > 0) log.LogInformation("Đã giải phóng {Count} ghế hết hạn giữ", n);
+                await CinemaPOS.Api.Services.SeatQueue.Run(db, scope.ServiceProvider.GetRequiredService<IConfiguration>().GetValue("Membership:HoldMinutes", 5), ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

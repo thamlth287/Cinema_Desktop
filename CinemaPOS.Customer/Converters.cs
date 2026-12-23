@@ -105,18 +105,12 @@ public sealed class MoneyConverter : IValueConverter
 public sealed class SeatBrushConverter : IMultiValueConverter
 {
     private static SolidColorBrush B(string hex) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)); b.Freeze(); return b; }
-    private static Color C(string hex) => (Color)ColorConverter.ConvertFromString(hex);
 
     public static readonly Brush Vip = B(GalaxyTokens.Vip), Couple = B(GalaxyTokens.Couple);
-    private static readonly Brush Free = Freeze(new LinearGradientBrush(C(GalaxyTokens.Available), C(GalaxyTokens.AvailableBase), 90)), Sold = B(GalaxyTokens.Sold), Blocked = B(GalaxyTokens.Blocked);
-    private static readonly Brush Mine = Freeze(new LinearGradientBrush(C(GalaxyTokens.Selected), C(GalaxyTokens.SelectedBase), 50));
-    private static readonly Brush Held = Freeze(new LinearGradientBrush(new GradientStopCollection
-    {
-        new(C(GalaxyTokens.Reserved), 0), new(C(GalaxyTokens.Reserved), 0.5), new(C(GalaxyTokens.ReservedStripe), 0.5), new(C(GalaxyTokens.ReservedStripe), 1),
-    }) { MappingMode = BrushMappingMode.Absolute, StartPoint = new Point(0, 0), EndPoint = new Point(8.5, 8.5), SpreadMethod = GradientSpreadMethod.Repeat });
+    private static readonly Brush Free = B(GalaxyTokens.Available), Sold = B(GalaxyTokens.Sold), Blocked = B(GalaxyTokens.Blocked);
+    private static readonly Brush Mine = B(GalaxyTokens.Selected), Held = B(GalaxyTokens.Reserved);
     private static readonly Brush FreeBorder = B(GalaxyTokens.AvailableEdge), MineBorder = B(GalaxyTokens.SelectedEdge), HeldBorder = B(GalaxyTokens.ReservedEdge);
 
-    private static Brush Freeze(Brush b) { b.Freeze(); return b; }
 
     /// <summary>Màu dùng cho ô chú thích (legend) theo cùng bảng màu.</summary>
     public static Brush For(SeatStatus status, string? type = null, bool couple = false) => status switch

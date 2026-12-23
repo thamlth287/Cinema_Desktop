@@ -545,6 +545,28 @@ namespace CinemaPOS.Api.Migrations
                     b.ToTable("Members");
                 });
 
+            modelBuilder.Entity("CinemaPOS.Api.Entities.MemberActivity", b =>
+                {
+                    b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("int");
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    b.Property<int>("MemberId").HasColumnType("int");
+                    b.Property<int?>("RecipientId").HasColumnType("int");
+                    b.Property<int>("ReferenceId").HasColumnType("int");
+                    b.Property<int>("Quantity").HasColumnType("int");
+                    b.Property<string>("Kind").IsRequired().HasMaxLength(24).HasColumnType("nvarchar(24)");
+                    b.Property<string>("State").IsRequired().HasMaxLength(32).HasColumnType("nvarchar(32)");
+                    b.Property<string>("Details").IsRequired().HasColumnType("nvarchar(max)");
+                    b.Property<string>("SecretHash").HasColumnType("nvarchar(max)");
+                    b.Property<Guid>("Token").HasColumnType("uniqueidentifier");
+                    b.Property<DateTime>("CreatedUtc").HasColumnType("datetime2");
+                    b.Property<DateTime?>("UntilUtc").HasColumnType("datetime2");
+                    b.Property<DateTime?>("UpdatedUtc").HasColumnType("datetime2");
+                    b.HasKey("Id");
+                    b.HasIndex("MemberId", "Kind");
+                    b.HasIndex("Kind", "State", "ReferenceId");
+                    b.ToTable("Activities");
+                });
+
             modelBuilder.Entity("CinemaPOS.Api.Entities.MemberPointEntry", b =>
                 {
                     b.Property<int>("Id")

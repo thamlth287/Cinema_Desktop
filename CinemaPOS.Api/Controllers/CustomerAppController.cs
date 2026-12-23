@@ -415,9 +415,15 @@ public sealed class CustomerAppController(AppDbContext db, IAntiforgery antiforg
             .Include(o => o.Tickets).ThenInclude(t => t.Seats).AsSplitQuery().SingleOrDefaultAsync(o => o.Id == orderId, ct);
         if (order is null) return NotFound();
 
-        var bookingCode = await db.OnlineBookings.Where(b => b.OrderId == orderId)
+        // Authorize again when fetching a potentially rotated pickup code.
+        var ownedOrders = db.CustomerOrders(customer.Cart, customer.MemberId);
+        var bookingCode = await db.OnlineBookings.Where(b => b.OrderId == orderId &&
+                ownedOrders.Any(owned => owned.Id == b.OrderId))
             .Select(b => b.BookingCode).SingleOrDefaultAsync(ct);
+        if (order.Channel != "POS" && bookingCode == null) return NotFound();
         var receipt = await checkout.ToResultAsync(order);
+        if (order.MemberId != customer.MemberId)
+            receipt = receipt with { MemberName = null, MemberPoints = 0, PointsEarned = 0, BenefitName = null, Payments = [] };
         return Ok(new AppReceiptDto(order.Tickets.Select(t => t.ShowtimeId).FirstOrDefault(), bookingCode ?? "",
             order.Status == OrderStatus.Refunded, receipt with
             {

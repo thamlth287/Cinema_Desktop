@@ -29,11 +29,6 @@ public partial class HomeView : UserControl
         Tabs.Margin = compact ? new Thickness(0, 0, 0, 10) : new Thickness(0, 0, 16, 0);
     }
 
-    private void ArrangeCards(object sender, SizeChangedEventArgs e)
-    {
-        if (e.WidthChanged) Shortcuts.Columns = e.NewSize.Width < 850 ? 1 : 3;
-    }
-
     private void ArrangeFeature(object sender, SizeChangedEventArgs e)
     {
         if (!e.WidthChanged) return;

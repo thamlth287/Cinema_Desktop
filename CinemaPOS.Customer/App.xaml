@@ -29,7 +29,7 @@
         <SolidColorBrush x:Key="ControlBar" Color="#ED06122A"/>
         <SolidColorBrush x:Key="ControlDot" Color="#80FFFFFF"/>
         <SolidColorBrush x:Key="ControlActive" Color="#97ECFF"/>
-        <SolidColorBrush x:Key="FeatureCopy" Color="#DAD5FC"/>
+        <SolidColorBrush x:Key="FeatureCopy" Color="#D3E4FA"/>
         <SolidColorBrush x:Key="FeatureLine" Color="#38BDF8"/>
         <SolidColorBrush x:Key="HeaderCopy" Color="#DCEAFA"/>
         <SolidColorBrush x:Key="HeaderCaption" Color="#B9D3EC"/>
@@ -52,7 +52,7 @@
         <SolidColorBrush x:Key="CardGlass" Color="#990B1B44"/>
         <SolidColorBrush x:Key="Starlight" Color="#38BDF8"/>
         <SolidColorBrush x:Key="VipSeatBorder" Color="#85ABFF"/>
-        <SolidColorBrush x:Key="CoupleSeatBorder" Color="#D3A5FF"/>
+        <SolidColorBrush x:Key="CoupleSeatBorder" Color="#83BAD7"/>
         <SolidColorBrush x:Key="Hover" Color="#163B65"/>
         <SolidColorBrush x:Key="ErrorPanel" Color="#4D172B"/>
         <!-- Surfaces and accents shared by browsing, seats and checkout. -->

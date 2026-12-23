@@ -5,15 +5,18 @@ namespace CinemaPOS.Api.Data;
 
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
+    public IQueryable<MemberActivity> AcceptedTransfers =>
+        Activities.Where(a => a.Kind == "Transfer" && a.State == "Đã nhận");
+
     public IQueryable<OnlineBooking> CustomerBookings(Guid cart, int? memberId) =>
-        OnlineBookings.Where(b => b.CustomerCartId == cart
+        OnlineBookings.Where(b => !AcceptedTransfers.Any(a => a.ReferenceId == b.OrderId) && (b.CustomerCartId == cart
             || (memberId != null && b.Order.MemberId == memberId)
-            || (b.CustomerCartId == null && ChatMessages.Any(m => m.CartId == cart && m.DraftKey == b.Order.IdempotencyKey)));
+            || (b.CustomerCartId == null && ChatMessages.Any(m => m.CartId == cart && m.DraftKey == b.Order.IdempotencyKey))));
 
     public IQueryable<Order> CustomerOrders(Guid cart, int? memberId)
     {
         var orders = Orders.AsNoTracking();
-        var cartOrderIds = OnlineBookings.Where(b => b.CustomerCartId == cart).Select(b => b.OrderId);
+        var cartOrderIds = OnlineBookings.Where(b => !AcceptedTransfers.Any(a => a.ReferenceId == b.OrderId) && (b.CustomerCartId == cart).Select(b => b.OrderId);
         var legacyOrderIds = from message in ChatMessages
                              join order in orders on message.DraftKey equals (Guid?)order.IdempotencyKey
                              join booking in OnlineBookings on order.Id equals booking.OrderId
@@ -25,7 +28,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         var memberOrderIds = orders.Where(o => o.MemberId == id).Select(o => o.Id);
         var customerOrderIds = memberOrderIds.Concat(guestOrders.Select(o => o.Id));
-        return orders.Where(o => customerOrderIds.Contains(o.Id));
+        return orders.Where(o => (customerOrderIds.Contains(o.Id) && !AcceptedTransfers.Any(a => a.ReferenceId == o.Id))
+            || AcceptedTransfers.Any(a => a.ReferenceId == o.Id && a.RecipientId == id));
     }
 
     public DbSet<Region> Regions => Set<Region>();
@@ -55,6 +59,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<PosCommand> PosCommands => Set<PosCommand>();
     public DbSet<Member> Members => Set<Member>();
+    public DbSet<MemberActivity> Activities => Set<MemberActivity>();
     public DbSet<MemberPointEntry> MemberPointEntries => Set<MemberPointEntry>();
     public DbSet<BenefitCode> BenefitCodes => Set<BenefitCode>();
     public DbSet<BenefitUse> BenefitUses => Set<BenefitUse>();
@@ -179,6 +184,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             b.Entity<BenefitCode>().Property(prop).HasPrecision(18, 2);
         b.Entity<BenefitUse>().Property(u => u.DiscountAmount).HasPrecision(18, 0);
         b.Entity<BenefitUse>().HasIndex(u => new { u.BenefitCodeId, u.BusinessDate });
+        b.Entity<MemberActivity>().HasIndex(a => new { a.MemberId, a.Kind });
+        b.Entity<MemberActivity>().HasIndex(a => new { a.Kind, a.State, a.ReferenceId });
+        b.Entity<MemberActivity>().Property(a => a.Kind).HasMaxLength(24);
+        b.Entity<MemberActivity>().Property(a => a.State).HasMaxLength(32);
         b.Entity<GiftCard>().HasIndex(g => g.Code).IsUnique();
         b.Entity<GiftCard>().Property(g => g.Balance).HasPrecision(18, 0);
         b.Entity<GiftCard>().Property(g => g.InitialValue).HasPrecision(18, 0);

@@ -22,13 +22,20 @@ public partial class SeatsView : UserControl
         Preview.MapChanged += UpdateSummary;
         Loaded += (_, _) =>
         {
-            if ((RenderCapability.Tier >> 16) == 0 || SystemParameters.HighContrast)
-                SetPlan(true);
+            SetPlan(true);
             UpdateSummary();
         };
         Unloaded += (_, _) => { generation++; requests.Clear(); };
         DataContextChanged += (_, _) => { generation++; requests.Clear(); };
         PreviewKeyDown += HandleKeys;
+    }
+
+    private void WaitForSeats(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is SeatsViewModel { Map: { } map } vm && Window.GetWindow(this) is MainWindow window &&
+            MessageBox.Show(window, $"Chờ {vm.GroupSize} ghế liền nhau cho {map.MovieTitle} lúc {map.StartLocal:HH:mm dd/MM}?",
+                "Danh sách chờ", MessageBoxButton.OKCancel) == MessageBoxResult.OK)
+            window.ShowServices("Danh sách chờ", action: new("Chờ ghế", map.ShowtimeId, Quantity: vm.GroupSize));
     }
 
     private void Reflow(object sender, SizeChangedEventArgs e)
