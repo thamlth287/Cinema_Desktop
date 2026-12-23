@@ -21,7 +21,7 @@ internal static class MovieAtmosphere
 
     public static DrawingBrush Draw(AppMovieDto movie, FilmMood mood)
     {
-        var background = new System.Windows.Media.Imaging.BitmapImage(Galaxy.LocalPhoto(movie.Poster) ?? Galaxy.Earth);
+        var background = new System.Windows.Media.Imaging.BitmapImage(Galaxy.LocalPhoto(movie.Poster, wide: true) ?? Galaxy.Earth);
         var art = new DrawingGroup();
         using (var dc = art.Open())
         {

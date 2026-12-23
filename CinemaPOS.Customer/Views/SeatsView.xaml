@@ -15,7 +15,13 @@
 
     <ScrollViewer local:SmoothScroll.Enabled="True" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24,12,24,20" MaxWidth="1536">
-            <TextBlock Text="01   Suất chiếu      ›      02   CHỌN GHẾ      ›      03   Bắp nước      ›      04   Thanh toán" TextWrapping="Wrap" Foreground="{DynamicResource WebBlue}" Margin="0,0,0,10"/>
+            <WrapPanel Margin="0,0,0,8">
+                <TextBlock Text="●   01   Suất chiếu     ›" Foreground="{DynamicResource WebBlue}" VerticalAlignment="Center"/>
+                <Border Background="{StaticResource Fog}" BorderBrush="{StaticResource Starlight}" BorderThickness="1" CornerRadius="8" Margin="12,0" Padding="10,5">
+                    <TextBlock Text="02   Chọn ghế" FontWeight="Bold" Foreground="{DynamicResource WebText}"/>
+                </Border>
+                <TextBlock Text="›     03   Bắp nước     ›     04   Thanh toán" Foreground="{DynamicResource WebMuted}" VerticalAlignment="Center"/>
+            </WrapPanel>
 
             <TextBlock Margin="0,2,0,0" FontWeight="SemiBold" FontSize="20" TextWrapping="Wrap">
                 <Run Text="{Binding Map.MovieTitle, Mode=OneWay}"/> · <Run Text="{Binding Map.Format, Mode=OneWay}"/> · <Run Text="{Binding Map.Room, Mode=OneWay}"/> ·
@@ -123,17 +129,18 @@
                                                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                                             <ItemsControl.ItemTemplate>
                                                                 <DataTemplate>
-                                                                    <Button Width="40" Height="35" Content="{Binding Label}" FontSize="14" FontWeight="SemiBold"
+                                                                    <Button Width="34" Height="30" Content="{Binding Label}" FontSize="12" FontWeight="SemiBold"
                                                                             ToolTip="{Binding Tooltip}" IsEnabled="{Binding CanClick}"
                                                                             ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding Tooltip}"
                                                                             MouseEnter="HighlightNumber" MouseLeave="ClearHighlight"
                                                                             Click="PressNumber">
                                                                         <Button.Style>
                                                                             <Style TargetType="Button">
-                                                                                <Setter Property="Margin" Value="3"/>
+                                                                                <Setter Property="Cursor" Value="Hand"/>
+                                                                                <Setter Property="Margin" Value="3,2"/>
                                                                                 <Style.Triggers>
-                                                                                    <DataTrigger Binding="{Binding Seat.Number}" Value="4"><Setter Property="Margin" Value="17,3,3,3"/></DataTrigger>
-                                                                                    <DataTrigger Binding="{Binding Seat.Number}" Value="10"><Setter Property="Margin" Value="17,3,3,3"/></DataTrigger>
+                                                                                    <DataTrigger Binding="{Binding Seat.Number}" Value="4"><Setter Property="Margin" Value="18,2,3,2"/></DataTrigger>
+                                                                                    <DataTrigger Binding="{Binding Seat.Number}" Value="10"><Setter Property="Margin" Value="18,2,3,2"/></DataTrigger>
                                                                                     <DataTrigger Binding="{Binding IsCouple}" Value="True"><Setter Property="Margin" Value="1,3"/></DataTrigger>
                                                                                 </Style.Triggers>
                                                                             </Style>
@@ -158,6 +165,8 @@
                                                                                             <Grid>
                                                                                             <Border x:Name="VipLine" Height="2" Background="{StaticResource Amber}" VerticalAlignment="Top" Margin="7,1" Visibility="Collapsed"/>
                                                                                             <Path x:Name="Unavailable" Stroke="White" StrokeThickness="1.5" Opacity=".65" Data="M 0,24 L 32,0" Stretch="Fill" Margin="4" Visibility="Collapsed"/>
+                                                                                            <Border VerticalAlignment="Bottom" Height="2" CornerRadius="1" Background="{StaticResource Hairline}" Margin="3,0,3,1"/>
+                                                                                            <Rectangle x:Name="LockEdge" Visibility="Collapsed" RadiusX="4" RadiusY="4" Stroke="{StaticResource RadioLine}" StrokeDashArray="2,2"/>
                                                                                             <TextBlock x:Name="Marker" FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Bottom" Foreground="White" Margin="0,0,2,0"/>
                                                                                             <ContentPresenter x:Name="SeatNumber" TextElement.Foreground="White" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                                                                         </Grid>
@@ -172,7 +181,13 @@
                                                                                         <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource CoupleSeatBorder}"/>
                                                                                     </DataTrigger>
                                                                                     <DataTrigger Binding="{Binding Seat.Status}" Value="Held">
-                                                                                        <Setter TargetName="Marker" Property="Text" Value="Ⅱ"/>
+                                                                                        <Setter TargetName="Marker" Property="FontFamily" Value="Segoe MDL2 Assets"/>
+                                                                                        <Setter TargetName="Marker" Property="Text" Value="&#xE72E;"/>
+                                                                                        <Setter TargetName="Marker" Property="Foreground" Value="{StaticResource Amber}"/>
+                                                                                    </DataTrigger>
+                                                                                    <DataTrigger Binding="{Binding Seat.Status}" Value="Blocked">
+                                                                                        <Setter TargetName="LockEdge" Property="Visibility" Value="Visible"/>
+                                                                                        <Setter TargetName="Marker" Property="Text" Value="×"/>
                                                                                     </DataTrigger>
                                                                                     <DataTrigger Binding="{Binding Seat.Status}" Value="Sold">
                                                                                         <Setter TargetName="Unavailable" Property="Visibility" Value="Visible"/>
@@ -193,11 +208,6 @@
                                                                                 </ControlTemplate.Triggers>
                                                                             </ControlTemplate>
                                                                         </Button.Template>
-                                                                        <Button.Style>
-                                                                            <Style TargetType="Button">
-                                                                                <Setter Property="Cursor" Value="Hand"/>
-                                                                            </Style>
-                                                                        </Button.Style>
                                                                     </Button>
                                                                 </DataTemplate>
                                                             </ItemsControl.ItemTemplate>

@@ -74,16 +74,18 @@ public sealed class ImageUrlConverter : IValueConverter
     public object? Convert(object? value, Type t, object p, CultureInfo c)
     {
         if (value is not string path || !path.StartsWith('/')) return null;
-        if (Cache.TryGetValue(path, out var cached)) return cached;
+        bool wide = p as string == "wide";
+        string key = wide ? "wide:" + path : path;
+        if (Cache.TryGetValue(key, out var cached)) return cached;
         try
         {
             var image = new BitmapImage();
             image.BeginInit();
-            image.UriSource = Galaxy.LocalPhoto(path) ?? new Uri(App.Api.Absolute(path));
-            image.DecodePixelWidth = 960;
+            image.UriSource = Galaxy.LocalPhoto(path, wide) ?? new Uri(App.Api.Absolute(path));
+            image.DecodePixelWidth = wide ? 1200 : 720;
             image.CacheOption = BitmapCacheOption.OnLoad;
             image.EndInit();
-            return Cache[path] = image;
+            return Cache[key] = image;
         }
         catch (Exception ex) when (ex is UriFormatException or IOException or NotSupportedException) { return null; }
     }

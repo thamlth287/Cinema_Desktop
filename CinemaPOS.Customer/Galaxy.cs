@@ -34,12 +34,13 @@ public static class Galaxy
     public static readonly Uri Earth = new("pack://application:,,,/CinemaPOS.Customer;component/Assets/Images/Backgrounds/earth-horizon-bg.jpg");
     public static Brush Horizon { get; } = new ImageBrush(new BitmapImage(Earth)) { Stretch = Stretch.UniformToFill };
 
-    public static Uri? LocalPhoto(string? path)
+    public static Uri? LocalPhoto(string? path, bool wide = false)
     {
         if (string.IsNullOrWhiteSpace(path)) return null;
         var name = System.IO.Path.GetFileName(path.Split('?')[0]);
+        var folder = wide ? "Backdrops" : "Movies";
         return Photos.Contains(name)
-            ? new Uri($"pack://application:,,,/CinemaPOS.Customer;component/Assets/Images/Movies/{name.ToLowerInvariant()}")
+            ? new Uri($"pack://application:,,,/CinemaPOS.Customer;component/Assets/Images/{folder}/{name.ToLowerInvariant()}")
             : null;
     }
 }

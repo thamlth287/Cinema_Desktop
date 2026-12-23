@@ -749,7 +749,7 @@
         <DataTemplate x:Key="ShowTileTemplate">
             <Button IsEnabled="{Binding CanBook}" CommandParameter="{Binding Show}" ToolTip="{Binding Detail}"
                     Command="{Binding DataContext.PickCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                    Margin="0,0,10,10" Padding="12,8" Cursor="Hand" Width="146"
+                    Margin="0,0,10,10" Padding="12,8" Cursor="Hand" Width="137"
                     AutomationProperties.Name="{Binding ActionLabel}">
                 <Button.Template>
                     <ControlTemplate TargetType="Button">
@@ -763,9 +763,12 @@
                     </ControlTemplate>
                 </Button.Template>
                 <StackPanel>
-                    <TextBlock Text="{Binding Show.StartLocal, StringFormat=HH:mm}" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource WebText}"/>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding Show.StartLocal, StringFormat=HH:mm}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource WebText}"/>
+                        <TextBlock Text="{Binding Show.EndLocal, StringFormat=' – {0:HH:mm}'}" FontSize="12" Foreground="{DynamicResource WebMuted}" VerticalAlignment="Center"/>
+                    </StackPanel>
                     <TextBlock Text="{Binding Show.Room}" TextTrimming="CharacterEllipsis" Style="{StaticResource WebMutedText}"/>
-                    <TextBlock Text="{Binding Availability}" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,0">
+                    <TextBlock x:Name="Availability" Text="{Binding Availability}" FontSize="12" FontWeight="SemiBold" Margin="0,4,0,0">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Setter Property="Foreground" Value="{DynamicResource WebOk}"/>
@@ -780,6 +783,7 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
+                    <Border Height="3" CornerRadius="1.5" Background="{Binding Foreground, ElementName=Availability}" Margin="0,6,0,0"/>
                 </StackPanel>
             </Button>
         </DataTemplate>

@@ -42,32 +42,17 @@ public partial class HomeView : UserControl
         FeatureCopy.Margin = compact ? new Thickness(0,16,0,0) : new Thickness(12,0,28,0);
     }
 
-    private void ScrollBack(object sender, RoutedEventArgs e) => ScrollShelf(sender, -1);
-    private void ScrollForward(object sender, RoutedEventArgs e) => ScrollShelf(sender, 1);
-
-    private static void ScrollShelf(object sender, int direction)
+    private void FitColumns(object sender, SizeChangedEventArgs e)
     {
-        if (sender is not Button { Tag: ScrollViewer shelf }) return;
-        const double step = 321; // 300 DIP poster plus horizontal margins
-        double from = shelf.HorizontalOffset;
-        double destination = Math.Clamp(from + direction * step * Math.Max(1, Math.Floor(shelf.ViewportWidth / step)), 0, shelf.ScrollableWidth);
-        if (shelf.Tag is EventHandler previous) CompositionTarget.Rendering -= previous;
-        if (!SystemParameters.ClientAreaAnimation)
-        {
-            shelf.ScrollToHorizontalOffset(destination);
-            return;
-        }
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        void Render(object? source, EventArgs args)
-        {
-            double t = Math.Min(1, watch.Elapsed.TotalMilliseconds / 340);
-            if (shelf.IsLoaded) shelf.ScrollToHorizontalOffset(from + (destination - from) * (1 - Math.Pow(1 - t, 3)));
-            if (t < 1 && shelf.IsLoaded) return;
-            CompositionTarget.Rendering -= Render;
-            shelf.Tag = null;
-        }
-        shelf.Tag = (EventHandler)Render;
-        CompositionTarget.Rendering += Render;
+        if (e.WidthChanged && sender is System.Windows.Controls.Primitives.UniformGrid grid)
+            grid.Columns = e.NewSize.Width >= 1280 ? 4 : e.NewSize.Width >= 820 ? 3 : e.NewSize.Width >= 510 ? 2 : 1;
     }
 
+    private void FitPoster(object sender, SizeChangedEventArgs e)
+    {
+        var poster = (Border)sender;
+        if (e.WidthChanged && e.NewSize.Width > 0)
+            poster.Height = e.NewSize.Width * 1.5;
+        poster.Clip = new RectangleGeometry(new Rect(e.NewSize), 12, 12);
+    }
 }

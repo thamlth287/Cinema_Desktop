@@ -80,7 +80,7 @@
                                         Command="{Binding DataContext.MovieCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
-                                            <Border Width="126" Height="189" CornerRadius="12" Background="{DynamicResource Soft}" ClipToBounds="True">
+                                            <Border Width="148" Height="222" CornerRadius="12" Background="{DynamicResource Soft}" ClipToBounds="True">
                                                 <Grid ClipToBounds="True">
                                                     <TextBlock Text="Ảnh đang cập nhật" Foreground="{DynamicResource WebMuted}"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
