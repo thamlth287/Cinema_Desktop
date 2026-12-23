@@ -41,7 +41,7 @@
         </Style>
     </UserControl.Resources>
     <ScrollViewer local:SmoothScroll.Enabled="True" x:Name="Scroller" VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="24,22,24,48" MaxWidth="960">
+        <StackPanel Margin="32,24,32,48" MaxWidth="960">
             <Button Style="{StaticResource WebLink}" Content="← Tất cả phim" Margin="0,0,0,12"
                     Command="{Binding DataContext.HomeCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
 
@@ -56,7 +56,7 @@
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
                                     <StackPanel>
-                                        <Border x:Name="Play" Width="78" Height="78" CornerRadius="39" Background="#101D39" HorizontalAlignment="Center">
+                                        <Border x:Name="Play" Width="78" Height="78" CornerRadius="39" Background="{StaticResource Surface}" HorizontalAlignment="Center">
                                             <TextBlock Text="▶" FontSize="30" Foreground="#16232D" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,0,0,2"/>
                                         </Border>
                                         <TextBlock Text="Xem trailer" Foreground="White" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0"/>
@@ -137,7 +137,7 @@
                 <StackPanel>
                     <TextBlock Text="Đánh giá của khán giả" Style="{StaticResource WebH2}" Margin="0,0,0,10"/>
 
-                    <Border Background="#172B51" CornerRadius="14" Padding="16,12" Margin="0,0,0,14"
+                    <Border Background="{StaticResource SurfaceRaised}" CornerRadius="14" Padding="16,12" Margin="0,0,0,14"
                             Visibility="{Binding Detail.SummaryOverall, Converter={StaticResource NullToVis}}">
                         <StackPanel>
                             <TextBlock Text="Tóm tắt đánh giá" Style="{StaticResource WebH3}"/>
@@ -201,7 +201,7 @@
                     <!-- Phân trang đánh giá: "1 - 10 / 39 đánh giá" và « ‹ 1 2 3 › » -->
                     <StackPanel HorizontalAlignment="Left" Margin="0,20,0,0" Visibility="{Binding TotalReviews, Converter={StaticResource CountToVis}}">
                         <TextBlock Text="{Binding ReviewRange}" Style="{StaticResource WebMutedText}" FontSize="14" HorizontalAlignment="Center" Margin="0,0,0,8"/>
-                        <Border CornerRadius="6" BorderBrush="#34527A" BorderThickness="1" Background="#101D39" ClipToBounds="True"
+                        <Border CornerRadius="6" BorderBrush="#34527A" BorderThickness="1" Background="{StaticResource Surface}" ClipToBounds="True"
                                 Visibility="{Binding HasReviewPages, Converter={StaticResource BoolToVis}}">
                             <StackPanel Orientation="Horizontal">
                                 <Button Style="{StaticResource PagerButton}" Content="«" ToolTip="Trang đầu" Command="{Binding FirstReviewsCommand}" IsEnabled="{Binding CanPrevReviews}"/>

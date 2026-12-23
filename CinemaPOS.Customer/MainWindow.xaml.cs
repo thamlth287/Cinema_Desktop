@@ -11,6 +11,24 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         FitToScreen();
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
+            {
+                ToggleQuick();
+                e.Handled = true;
+            }
+            else if (Quick.IsVisible && e.Key == Key.Escape)
+            {
+                HideQuick();
+                e.Handled = true;
+            }
+        };
+        DataContextChanged += (_, _) => HideQuick();
+        Quick.IsVisibleChanged += (_, _) =>
+        {
+            if (!Quick.IsVisible && Quick.Visibility == Visibility.Visible) HideQuick();
+        };
         var idle = System.Diagnostics.Stopwatch.StartNew();
         var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         PreviewKeyDown += (_, _) => idle.Restart();
@@ -29,6 +47,31 @@ public partial class MainWindow : Window
         InputBindings.Add(new KeyBinding(new RelayKey(() => SetFullScreen(WindowStyle != WindowStyle.None)), Key.F11, ModifierKeys.None));
         // Esc: đóng lớp phủ đang mở (trailer, tài khoản, xác nhận)
         InputBindings.Add(new KeyBinding(new RelayKey(() => Main?.CloseOverlay()), Key.Escape, ModifierKeys.None));
+    }
+
+    private IInputElement? previousFocus;
+
+    private void OpenCommands(object sender, RoutedEventArgs e) => ToggleQuick();
+    private void CloseQuick(object sender, RoutedEventArgs e) => HideQuick();
+    private void DismissQuick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource == Quick) HideQuick();
+    }
+
+    private void ToggleQuick()
+    {
+        if (Quick.IsVisible) { HideQuick(); return; }
+        if (Main is not { Overlay: null, IsBusy: false, LogoutLocked: false }) return;
+        previousFocus = Keyboard.FocusedElement;
+        Quick.Visibility = Visibility.Visible;
+        FirstQuick.Focus();
+    }
+
+    private void HideQuick()
+    {
+        Quick.Visibility = Visibility.Collapsed;
+        if (previousFocus is UIElement { IsVisible: true } target) target.Focus();
+        previousFocus = null;
     }
 
     private ViewModels.MainViewModel? Main => DataContext as ViewModels.MainViewModel;

@@ -225,7 +225,7 @@ public static class SmoothScroll
 
     private static void OnWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
     {
-        if (e.Handled || sender is not ScrollViewer viewer || System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.None) return;
+        if (!SystemParameters.ClientAreaAnimation || e.Handled || sender is not ScrollViewer viewer || System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.None) return;
         if (!ReachesViewer(e.OriginalSource as DependencyObject, viewer) || viewer.ScrollableHeight <= 0) return;
 
         var state = States.GetOrCreateValue(viewer);

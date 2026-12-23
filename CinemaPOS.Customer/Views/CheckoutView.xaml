@@ -11,7 +11,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Bd" Background="#101D39" BorderBrush="#34527A" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,10,0">
+                        <Border x:Name="Bd" Background="{StaticResource Surface}" BorderBrush="#34527A" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,10,0">
                             <StackPanel Orientation="Horizontal">
                                 <Grid Width="18" Height="18" VerticalAlignment="Center">
                                     <Ellipse Stroke="#9AB3C9" StrokeThickness="1.5"/>
@@ -44,7 +44,7 @@
     </UserControl.Resources>
 
     <ScrollViewer local:SmoothScroll.Enabled="True" VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="24,22,24,48" MaxWidth="1200">
+        <StackPanel Margin="32,24,32,48" MaxWidth="1200">
             <Button Style="{StaticResource WebLink}" Content="← Đổi ghế / loại vé" Margin="0,0,0,12" Command="{Binding SeatsCommand}"/>
             <TextBlock Text="Thanh toán" Style="{StaticResource WebH1}"/>
             <TextBlock Text="{Binding Countdown}" Foreground="{StaticResource WebWarn}" FontWeight="Bold" Margin="0,8,0,0"
@@ -62,7 +62,7 @@
 
                 <StackPanel IsEnabled="{Binding PendingConfirmation, Converter={x:Static local:InvertBool.Instance}}">
                     <!-- ========== Thêm combo ========== -->
-                    <Border Style="{StaticResource GlassPanel}" Background="#F0101A33">
+                    <Border Style="{StaticResource GlassPanel}">
                         <StackPanel>
                             <TextBlock Text="Bắp &amp; nước" Style="{StaticResource WebH2}" Margin="0,0,0,4"/>
                             <TextBlock Text="Chọn bắp và nước theo sở thích (không bắt buộc)." Style="{StaticResource WebMutedText}" FontSize="14"/>
@@ -124,7 +124,7 @@
                                                             Visibility="{Binding SoldOut, Converter={StaticResource InverseBoolToVis}}">
                                                     <Button Style="{StaticResource StepButton}" Content="−" ToolTip="Giảm số lượng"
                                                             Command="{Binding DataContext.DecreaseCommand, ElementName=Root}" CommandParameter="{Binding}"/>
-                                                    <Border Width="52" Height="38" Margin="5,0" CornerRadius="8" Background="#101D39" BorderBrush="#34527A" BorderThickness="1">
+                                                    <Border Width="52" Height="38" Margin="5,0" CornerRadius="8" Background="{StaticResource Surface}" BorderBrush="#34527A" BorderThickness="1">
                                                         <TextBlock Text="{Binding Quantity}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
                                                     <Button Style="{StaticResource StepButton}" Content="+" ToolTip="Tăng số lượng"
@@ -141,7 +141,7 @@
                     </Border>
 
                     <!-- ========== Ưu đãi + phương thức thanh toán ========== -->
-                    <Border Style="{StaticResource GlassPanel}" Background="#F0101A33" Margin="0,22,0,0">
+                    <Border Style="{StaticResource GlassPanel}" Margin="0,22,0,0">
                         <StackPanel>
                             <TextBlock Text="Mã giảm giá / Voucher" Style="{StaticResource WebH3}" FontSize="17"/>
                             <DockPanel Margin="0,10,0,0" MaxWidth="460" HorizontalAlignment="Left">
@@ -165,7 +165,7 @@
                 </StackPanel>
 
                 <!-- ========== Hóa đơn ========== -->
-                <Border x:Name="Summary" Grid.Column="1" Style="{StaticResource GlassPanel}" Background="#F0101A33" Margin="24,0,0,0" VerticalAlignment="Top">
+                <Border x:Name="Summary" Grid.Column="1" Style="{StaticResource GlassPanel}" Margin="24,0,0,0" VerticalAlignment="Top">
                     <StackPanel>
                         <TextBlock Text="Hóa đơn" Style="{StaticResource WebH2}" Margin="0,0,0,10"/>
                         <ItemsControl ItemsSource="{Binding Tickets}">

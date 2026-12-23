@@ -41,6 +41,10 @@ public sealed class AuditoriumPreview : Decorator
     private string? layout;
     private int? pointed;
 
+    public event Action<int>? SeatPressed;
+    public event Action? MapChanged;
+    public bool Inspecting { get; set; }
+
     public AuditoriumPreview()
     {
         view.Camera = camera;
@@ -70,7 +74,8 @@ public sealed class AuditoriumPreview : Decorator
             var hit = VisualTreeHelper.HitTest(view, e.GetPosition(view)) as RayMeshGeometry3DHitTestResult;
             if (hit == null || !hits.TryGetValue(hit.ModelHit, out int id)) return;
             Hover(null);
-            Visit(id);
+            if (Inspecting) Visit(id);
+            else SeatPressed?.Invoke(id);
             e.Handled = true;
         };
     }
@@ -85,7 +90,7 @@ public sealed class AuditoriumPreview : Decorator
         if (id.HasValue && Map?.Seats.FirstOrDefault(s => s.Id == id) is { } item)
         {
             seats[item.Id].Body.Material = light;
-            ToolTip = new SeatItem(item).Label + " · Xem từ ghế này";
+            ToolTip = Inspecting ? $"{item.Row}{item.Number} · Xem từ ghế này" : new SeatItem(item).Tooltip;
             Cursor = Cursors.Hand;
         }
         else { ToolTip = null; Cursor = Cursors.Arrow; }
@@ -94,6 +99,7 @@ public sealed class AuditoriumPreview : Decorator
     private void UpdateRoom()
     {
         Hover(null);
+        MapChanged?.Invoke();
         if (Map is not { } map || map.Seats.Count == 0)
         {
             room.Children.Clear();
@@ -191,7 +197,7 @@ public sealed class AuditoriumPreview : Decorator
     private void Move(Point3D eye, Vector3D direction, double fov, bool animate)
     {
         direction.Normalize();
-        var time = new Duration(TimeSpan.FromMilliseconds(animate && SystemParameters.ClientAreaAnimation ? 760 : 0));
+        var time = new Duration(TimeSpan.FromMilliseconds(animate && SystemParameters.ClientAreaAnimation ? (FocusSeat == null ? 320 : 440) : 0));
         var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
         camera.BeginAnimation(ProjectionCamera.PositionProperty, new Point3DAnimation(camera.Position, eye, time) { EasingFunction = ease });
         camera.BeginAnimation(ProjectionCamera.LookDirectionProperty, new Vector3DAnimation(camera.LookDirection, direction, time) { EasingFunction = ease });

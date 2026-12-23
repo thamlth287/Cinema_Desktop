@@ -61,6 +61,7 @@ public sealed class PosterWall : Decorator
 
     private void SelectSlide()
     {
+        if ((RenderCapability.Tier >> 16) == 0 || SystemParameters.HighContrast) return;
         if (Slide is not { } slide || DataContext is not HomeViewModel home || home.Slides.Count == 0) return;
         if (!films.SequenceEqual(home.Slides))
         {
@@ -89,7 +90,7 @@ public sealed class PosterWall : Decorator
         double start = (double)GetValue(PositionProperty);
         SetValue(PositionProperty, (double)target);
         BeginAnimation(PositionProperty, SystemParameters.ClientAreaAnimation
-            ? new DoubleAnimation(start, target, TimeSpan.FromMilliseconds(530))
+            ? new DoubleAnimation(start, target, TimeSpan.FromMilliseconds(420))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
                 FillBehavior = FillBehavior.Stop

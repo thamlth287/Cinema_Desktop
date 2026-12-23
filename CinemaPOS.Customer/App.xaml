@@ -6,7 +6,25 @@
              xmlns:local="clr-namespace:CinemaPOS.Customer">
     <!-- Không dùng StartupUri: cửa sổ được tạo trong App.xaml.cs sau khi đọc cấu hình -->
     <Application.Resources>
-        <!-- CinemaHub Galaxy -->
+        <!-- Surfaces and accents shared by browsing, seats and checkout. -->
+        <Color x:Key="Midnight">#070C19</Color>
+        <Color x:Key="Slate">#101929</Color>
+        <Color x:Key="Raised">#192740</Color>
+        <SolidColorBrush x:Key="Surface" Color="{StaticResource Slate}"/>
+        <SolidColorBrush x:Key="SurfaceRaised" Color="{StaticResource Raised}"/>
+        <SolidColorBrush x:Key="Edge" Color="#293953"/>
+        <SolidColorBrush x:Key="Ice" Color="#95CBFF"/>
+        <CornerRadius x:Key="PanelRadius">16</CornerRadius>
+        <Thickness x:Key="PanelPadding">24,20</Thickness>
+        <Style x:Key="{x:Static SystemParameters.FocusVisualStyleKey}">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Border BorderBrush="#A6E6FF" BorderThickness="2" CornerRadius="10" Margin="-3" IsHitTestVisible="False"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Color x:Key="NavyColor">#F1F6FF</Color>
         <SolidColorBrush x:Key="Navy" Color="#F1F6FF"/>
         <SolidColorBrush x:Key="Blue" Color="#95D3FF"/>
@@ -15,9 +33,9 @@
         <SolidColorBrush x:Key="Line" Color="#34527A"/>
         <SolidColorBrush x:Key="Muted" Color="#B4C7E6"/>
         <RadialGradientBrush x:Key="Page" Center="0.05,0.12" GradientOrigin="0.05,0.12" RadiusX="1" RadiusY="1">
-            <GradientStop Offset="0" Color="#123887"/>
-            <GradientStop Offset="0.54" Color="#091534"/>
-            <GradientStop Offset="1" Color="#040717"/>
+            <GradientStop Offset="0" Color="#122747"/>
+            <GradientStop Offset="0.54" Color="#0A1223"/>
+            <GradientStop Offset="1" Color="#060A14"/>
         </RadialGradientBrush>
         <SolidColorBrush x:Key="Danger" Color="#FF8293"/>
         <LinearGradientBrush x:Key="HeaderBrush" StartPoint="0,0" EndPoint="1,1">
@@ -103,18 +121,18 @@
             <Setter Property="Foreground" Value="#EDF6FF"/>
             <Setter Property="Padding" Value="8,6"/>
             <Setter Property="FontSize" Value="14"/>
-            <Setter Property="BorderBrush" Value="#34527A"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
         </Style>
         <Style TargetType="PasswordBox">
             <Setter Property="Background" Value="#0A142C"/>
             <Setter Property="Foreground" Value="#EDF6FF"/>
             <Setter Property="Padding" Value="8,6"/>
             <Setter Property="FontSize" Value="14"/>
-            <Setter Property="BorderBrush" Value="#34527A"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
         </Style>
 
         <SolidColorBrush x:Key="WebBlue" Color="#95D3FF"/>
-        <SolidColorBrush x:Key="WebBlueDark" Color="#EB2144"/>
+        <SolidColorBrush x:Key="WebBlueDark" Color="#B41738"/>
         <SolidColorBrush x:Key="WebHeading" Color="#F1F6FF"/>
         <SolidColorBrush x:Key="WebTitle" Color="#F1F6FF"/>
         <SolidColorBrush x:Key="WebText" Color="#F1F6FF"/>
@@ -142,8 +160,8 @@
             <GradientStop Color="#0AFFFFFF" Offset="1"/>
         </LinearGradientBrush>
         <LinearGradientBrush x:Key="LoginBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#FF3853" Offset="0"/>
-            <GradientStop Color="#BE0D3C" Offset="1"/>
+            <GradientStop Color="#D41D41" Offset="0"/>
+            <GradientStop Color="#B41136" Offset="1"/>
         </LinearGradientBrush>
         <LinearGradientBrush x:Key="FilmShadeBrush" StartPoint="0,1" EndPoint="0,0">
             <GradientStop Color="#E809151E" Offset="0"/>
@@ -173,7 +191,7 @@
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="Padding" Value="16,8"/>
-            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="MinHeight" Value="44"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -230,11 +248,11 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Background" Value="#101D39"/>
             <Setter Property="Foreground" Value="{StaticResource WebBlue}"/>
-            <Setter Property="BorderBrush" Value="#34527A"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
             <Setter Property="FontSize" Value="13.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Padding" Value="14,7"/>
-            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="MinHeight" Value="44"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -331,7 +349,7 @@
             <Setter Property="FontSize" Value="13.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Padding" Value="14,7"/>
-            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="MinHeight" Value="44"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -342,6 +360,9 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{StaticResource WebBlueDark}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.78"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Bd" Property="Opacity" Value="0.5"/>
@@ -368,11 +389,11 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Background" Value="#101D39"/>
             <Setter Property="Foreground" Value="{StaticResource WebBlue}"/>
-            <Setter Property="BorderBrush" Value="#34527A"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
             <Setter Property="FontSize" Value="13.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Padding" Value="14,7"/>
-            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="MinHeight" Value="44"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -414,26 +435,14 @@
             </Setter>
         </Style>
 
-        <!-- Thẻ phim / combo: xanh đêm, bo 16, đổ bóng nhẹ -->
         <Style x:Key="GlassCard" TargetType="Border">
-            <Setter Property="Background" Value="#E6101B36"/>
-            <Setter Property="BorderBrush" Value="#4169A0"/>
+            <Setter Property="Background" Value="{StaticResource Surface}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="16"/>
-            <!-- Không dùng DropShadowEffect: hiệu ứng mờ phải vẽ lại mỗi khung hình khi cuộn, làm trang bị giật.
-                 Viền dưới đậm hơn thay cho bóng đổ. -->
-            <Setter Property="BorderThickness" Value="1,1,1,2"/>
-            <Setter Property="BorderBrush" Value="{StaticResource CardEdgeBrush}"/>
+            <Setter Property="CornerRadius" Value="{StaticResource PanelRadius}"/>
         </Style>
-        <!-- Khối nội dung (panel) của các trang con -->
-        <Style x:Key="GlassPanel" TargetType="Border">
-            <Setter Property="Background" Value="#F0101A33"/>
-            <Setter Property="BorderBrush" Value="#5480BE"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="20"/>
-            <Setter Property="Padding" Value="22,18"/>
-            <Setter Property="BorderThickness" Value="1,1,1,2"/>
-            <Setter Property="BorderBrush" Value="{StaticResource PanelEdgeBrush}"/>
+        <Style x:Key="GlassPanel" TargetType="Border" BasedOn="{StaticResource GlassCard}">
+            <Setter Property="Padding" Value="{StaticResource PanelPadding}"/>
         </Style>
         <Style x:Key="WebH1" TargetType="TextBlock">
             <Setter Property="FontSize" Value="34"/>
@@ -460,8 +469,8 @@
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
         <Style x:Key="WebFilterPanel" TargetType="Border">
-            <Setter Property="Background" Value="#E6101B36"/>
-            <Setter Property="BorderBrush" Value="#34527A"/>
+            <Setter Property="Background" Value="{StaticResource Surface}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="16"/>
             <Setter Property="Padding" Value="20,16"/>
@@ -473,7 +482,7 @@
         </Style>
         <Style x:Key="WebSelect" TargetType="ComboBox">
             <Setter Property="Background" Value="#101D39"/>
-            <Setter Property="BorderBrush" Value="#34527A"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
             <Setter Property="Foreground" Value="{StaticResource WebText}"/>
             <Setter Property="MaxDropDownHeight" Value="280"/>
             <Setter Property="ItemContainerStyle">
@@ -544,7 +553,7 @@
         <Style x:Key="WebInput" TargetType="TextBox">
             <Setter Property="Padding" Value="10,7"/>
             <Setter Property="FontSize" Value="14"/>
-            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="MinHeight" Value="44"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="Foreground" Value="{StaticResource WebText}"/>
             <Setter Property="Template">

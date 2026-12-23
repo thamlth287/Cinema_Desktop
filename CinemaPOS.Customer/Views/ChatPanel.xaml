@@ -12,7 +12,7 @@
         <ItemsPanelTemplate x:Key="Wrap"><WrapPanel/></ItemsPanelTemplate>
     </UserControl.Resources>
 
-    <Border Background="#101D39" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0">
+    <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0">
         <DockPanel>
             <!-- Đầu khung -->
             <Border DockPanel.Dock="Top" Background="{StaticResource HeaderBrush}" Padding="14,10">
