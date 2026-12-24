@@ -186,9 +186,25 @@ public static class DatePickerPast
     public static readonly DependencyProperty BlockProperty = DependencyProperty.RegisterAttached("Block", typeof(bool), typeof(DatePickerPast),
         new PropertyMetadata(false, (d, e) =>
         {
-            if (d is DatePicker picker && e.NewValue is true)
+            if (d is not DatePicker picker) return;
+            picker.PreviewMouseLeftButtonDown -= OpenFromText;
+            if (e.NewValue is true)
+            {
                 picker.BlackoutDates.Add(new CalendarDateRange(DateTime.MinValue, DateTime.UtcNow.AddHours(7).Date.AddDays(-1)));
+                picker.PreviewMouseLeftButtonDown += OpenFromText;
+            }
         }));
+    private static void OpenFromText(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (sender is DatePicker picker && !picker.IsDropDownOpen &&
+            picker.Template.FindName("PART_TextBox", picker) is TextBox text && text.IsMouseOver)
+        {
+            picker.Focus();
+            picker.SetCurrentValue(DatePicker.IsDropDownOpenProperty, true);
+            e.Handled = true;
+        }
+    }
+
     public static bool GetBlock(DependencyObject d) => (bool)d.GetValue(BlockProperty);
     public static void SetBlock(DependencyObject d, bool value) => d.SetValue(BlockProperty, value);
 }

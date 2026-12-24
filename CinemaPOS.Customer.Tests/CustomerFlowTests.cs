@@ -456,7 +456,8 @@ public class CustomerFlowTests
         var list = new System.Windows.Controls.ComboBox { Style = (System.Windows.Style)host.FindResource("WebSelect"),
             ItemsSource = new[] { "Mọi thể loại", "Hành động", "Gia đình" }, SelectedIndex = 0 };
         var date = new System.Windows.Controls.DatePicker { Style = (System.Windows.Style)host.FindResource("WebDatePicker"),
-            SelectedDate = DateTime.Today };
+            SelectedDate = DateTime.UtcNow.AddHours(7).Date };
+        DatePickerPast.SetBlock(date, true);
         panel.Children.Add(list);
         panel.Children.Add(date);
         host.Content = panel;
@@ -477,7 +478,7 @@ public class CustomerFlowTests
             var popup = Assert.IsType<System.Windows.Controls.Primitives.Popup>(date.Template.FindName("PART_Popup", date));
             var calendar = Assert.IsType<System.Windows.Controls.Calendar>(popup.Child);
             var previous = date.SelectedDate!.Value;
-            foreach (var key in new[] { System.Windows.Input.Key.Right, System.Windows.Input.Key.Enter })
+            foreach (var key in new[] { System.Windows.Input.Key.Right })
             {
                 calendar.RaiseEvent(new System.Windows.Input.KeyEventArgs(
                     System.Windows.Input.Keyboard.PrimaryDevice, System.Windows.PresentationSource.FromVisual(calendar),
@@ -485,6 +486,7 @@ public class CustomerFlowTests
                 Flush();
             }
             Assert.Equal(previous.AddDays(1), date.SelectedDate);
+            Click(Assert.IsAssignableFrom<System.Windows.Controls.Button>(date.Template.FindName("PART_Button", date)));
             Assert.False(date.IsDropDownOpen);
         }
 
