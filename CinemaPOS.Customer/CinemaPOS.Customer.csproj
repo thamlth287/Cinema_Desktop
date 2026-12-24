@@ -7,6 +7,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <AssemblyTitle>CinemaHub - App khách</AssemblyTitle>
   </PropertyGroup>
 
