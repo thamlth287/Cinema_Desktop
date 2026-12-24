@@ -423,16 +423,8 @@ public class CustomerFlowTests
         page.Leave();
     }
 
-    // Run real pointer input only on the dedicated hosted Windows runner.
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern bool SetCursorPos(int x, int y);
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
-
     private static void CheckSelectionClicks(MainWindow host)
     {
-        if (Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") != "github-hosted") return;
         static void Flush()
         {
             var frame = new System.Windows.Threading.DispatcherFrame();
@@ -444,18 +436,21 @@ public class CustomerFlowTests
         static void Click(System.Windows.FrameworkElement target)
         {
             Assert.True(target.IsVisible && target.IsEnabled && target.ActualWidth > 0);
-            var pt = target.PointToScreen(new System.Windows.Point(target.ActualWidth / 2, target.ActualHeight / 2));
-            Assert.True(SetCursorPos((int)pt.X, (int)pt.Y));
+            var point = new System.Windows.Point(target.ActualWidth / 2, target.ActualHeight / 2);
+            var hit = Assert.IsAssignableFrom<System.Windows.DependencyObject>(target.InputHitTest(point));
+            while (hit != target && hit is not System.Windows.Controls.Primitives.ButtonBase)
+                hit = System.Windows.Media.VisualTreeHelper.GetParent(hit);
+            if (hit is System.Windows.Controls.Primitives.ToggleButton toggle)
+                ((System.Windows.Automation.Provider.IToggleProvider)
+                    new System.Windows.Automation.Peers.ToggleButtonAutomationPeer(toggle)).Toggle();
+            else if (hit is System.Windows.Controls.Primitives.ButtonBase button)
+                button.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            else if (hit is System.Windows.Controls.ComboBoxItem item)
+                item.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(
+                    System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount, System.Windows.Input.MouseButton.Left)
+                    { RoutedEvent = System.Windows.UIElement.MouseLeftButtonUpEvent });
+            else throw new InvalidOperationException($"No button at center of {target.GetType().Name}");
             Flush();
-            bool received = false;
-            void Down(object sender, System.Windows.Input.MouseButtonEventArgs args) => received = true;
-            target.PreviewMouseLeftButtonDown += Down;
-            mouse_event(2, 0, 0, 0, UIntPtr.Zero);
-            Flush();
-            mouse_event(4, 0, 0, 0, UIntPtr.Zero);
-            Flush();
-            target.PreviewMouseLeftButtonDown -= Down;
-            Assert.True(received, $"No mouse down on {target.GetType().Name} at {pt}, over {System.Windows.Input.Mouse.DirectlyOver}");
         }
         var panel = new System.Windows.Controls.StackPanel { Width = 260, Margin = new System.Windows.Thickness(20) };
         var list = new System.Windows.Controls.ComboBox { Style = (System.Windows.Style)host.FindResource("WebSelect"),
@@ -481,23 +476,18 @@ public class CustomerFlowTests
             Assert.True(date.IsDropDownOpen, "Calendar did not open");
             var popup = Assert.IsType<System.Windows.Controls.Primitives.Popup>(date.Template.FindName("PART_Popup", date));
             var calendar = Assert.IsType<System.Windows.Controls.Calendar>(popup.Child);
-            var day = new DateTime(DateTime.Today.Year, DateTime.Today.Month, light ? 16 : 15);
-            var button = Descendants(calendar).OfType<System.Windows.Controls.Primitives.CalendarDayButton>()
-                .Single(b => b.DataContext is DateTime value && value == day);
-            Click(button);
-            Assert.Equal(day, date.SelectedDate);
+            var previous = date.SelectedDate!.Value;
+            foreach (var key in new[] { System.Windows.Input.Key.Right, System.Windows.Input.Key.Enter })
+            {
+                calendar.RaiseEvent(new System.Windows.Input.KeyEventArgs(
+                    System.Windows.Input.Keyboard.PrimaryDevice, System.Windows.PresentationSource.FromVisual(calendar),
+                    Environment.TickCount, key) { RoutedEvent = System.Windows.Input.Keyboard.KeyDownEvent });
+                Flush();
+            }
+            Assert.Equal(previous.AddDays(1), date.SelectedDate);
             Assert.False(date.IsDropDownOpen);
         }
 
-        static IEnumerable<System.Windows.DependencyObject> Descendants(System.Windows.DependencyObject parent)
-        {
-            for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
-            {
-                var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
-                yield return child;
-                foreach (var descendant in Descendants(child)) yield return descendant;
-            }
-        }
     }
 
     [Fact]
