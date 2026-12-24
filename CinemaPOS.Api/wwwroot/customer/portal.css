@@ -2847,3 +2847,6 @@ a.assistant-card-action[href*="draft="] {
     body.customer-portal .topbar .session { max-width: 10ch; }
     .customer-portal :is(#main, #schedule-title, #phim, #tai-khoan) { scroll-margin-top: 10px; }
 }
+
+.wallet-options { display:flex; flex-wrap:wrap; gap:.6rem; margin-block:.75rem; }
+.wallet-options .button { white-space:normal; overflow-wrap:anywhere; }

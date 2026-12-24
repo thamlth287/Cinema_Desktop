@@ -37,6 +37,16 @@ public partial class SeatsView : UserControl
                 $"Chờ {vm.GroupSize} ghế liền nhau cho {map.MovieTitle} lúc {map.StartLocal:HH:mm dd/MM}?", Quantity: vm.GroupSize));
     }
 
+    private void ArrangeSummary(object sender, SizeChangedEventArgs e)
+    {
+        if (!e.WidthChanged) return;
+        bool stack = e.NewSize.Width < 1070;
+        SummaryWidth.Width = new GridLength(stack ? 0 : 352);
+        Grid.SetColumn(BillPanel, stack ? 0 : 1);
+        Grid.SetRow(BillPanel, stack ? 1 : 0);
+        BillPanel.Margin = stack ? new Thickness(0,14,0,0) : new Thickness(14,0,0,0);
+    }
+
     private void Reflow(object sender, SizeChangedEventArgs e)
     {
         if (!e.WidthChanged) return;

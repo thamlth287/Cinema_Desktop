@@ -2,7 +2,7 @@ name: Desktop Release
 on:
   pull_request:
   push:
-    branches: [main, develop, v4, v5, v6]
+    branches: [main, develop, v4, v5, v6, v7]
 permissions:
   contents: read
 jobs:

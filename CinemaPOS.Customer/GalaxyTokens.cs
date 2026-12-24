@@ -5,13 +5,20 @@ namespace CinemaPOS.Customer;
 internal static class GalaxyTokens
 {
     public static readonly Color Shadow = Color.FromArgb(210, 3, 7, 18);
-    public static Color Accent(FilmMood mood) => Color.FromRgb(108, 173, 245);
+    public static Color Accent(FilmMood mood) => mood switch
+    {
+        FilmMood.Action => Color.FromRgb(231, 148, 97),
+        FilmMood.Family => Color.FromRgb(94, 203, 183),
+        FilmMood.Suspense => Color.FromRgb(126, 135, 185),
+        FilmMood.Romance => Color.FromRgb(223, 147, 165),
+        _ => Color.FromRgb(108, 173, 245)
+    };
 
-    public const string Available = "#365375", AvailableBase = "#104267", AvailableEdge = "#577392";
-    public const string Selected = "#155ED6", SelectedBase = "#007092", SelectedEdge = "#A2F6FF";
-    public const string Reserved = "#4A5270", ReservedStripe = "#59617D", ReservedEdge = "#ABBDDA";
-    public const string Vip = "#244579", Couple = "#245D76";
-    public const string Sold = "#252E3C", Blocked = "#161D28";
+    public const string Available = "#18375D", AvailableBase = "#185681", AvailableEdge = "#609ACB";
+    public const string Selected = "#38BDF8", SelectedBase = "#007092", SelectedEdge = "#A2F6FF";
+    public const string Reserved = "#573719", ReservedStripe = "#59617D", ReservedEdge = "#D8B37B";
+    public const string Vip = "#244579", Couple = "#373476";
+    public const string Sold = "#334258", Blocked = "#15243B";
     public const string Corn = "#FFDE96", Caramel = "#F6B969", Peach = "#FFD5C1", Copper = "#D68D84";
     public const string Lime = "#E9E8B2", Olive = "#A4BE92", Ice = "#E8F1FB", Mist = "#B9D0EA";
 }

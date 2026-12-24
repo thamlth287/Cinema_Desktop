@@ -32,6 +32,28 @@ public class CustomerFlowTests
         token, null, PaymentMethods.QR, null, DateTime.UtcNow.AddMinutes(5));
 
     [Fact]
+    public async Task WalletSelectionRequotesAndCanBeRemoved()
+    {
+        var main = Main();
+        responses.Add(Session(true));
+        await main.Api.RefreshSessionAsync();
+        main.IsMember = true;
+        var checkout = new CheckoutViewModel(main, 1, null);
+        var initial = Quote("initial") with { Wallet = [new("TVTEST", "Ưu đãi")] };
+        responses.Add(initial);
+        await checkout.LoadAsync();
+        responses.Add(initial with { BenefitCode = "TVTEST", Total = 75, Discount = 25 });
+        await checkout.UseWalletCommand.ExecuteAsync(Assert.Single(checkout.Wallet));
+        Assert.Contains("TVTEST", responses.Bodies.Last());
+        Assert.Equal(75m, checkout.Total);
+        responses.Add(initial);
+        await checkout.RemoveCodeCommand.ExecuteAsync(null);
+        Assert.DoesNotContain("TVTEST", responses.Bodies.Last());
+        Assert.Equal(100m, checkout.Total);
+        checkout.Leave();
+    }
+
+    [Fact]
     public async Task IdleSessionWarnsThenLogsOut()
     {
         var main = Main();
@@ -401,6 +423,82 @@ public class CustomerFlowTests
         page.Leave();
     }
 
+    private static void CheckSelectionClicks(MainWindow host)
+    {
+        static void Flush()
+        {
+            var frame = new System.Windows.Threading.DispatcherFrame();
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
+            timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; };
+            timer.Start();
+            System.Windows.Threading.Dispatcher.PushFrame(frame);
+        }
+        static void Click(System.Windows.FrameworkElement target)
+        {
+            Assert.True(target.IsVisible && target.IsEnabled && target.ActualWidth > 0);
+            var point = new System.Windows.Point(target.ActualWidth / 2, target.ActualHeight / 2);
+            var hit = Assert.IsAssignableFrom<System.Windows.DependencyObject>(target.InputHitTest(point));
+            while (hit != target && hit is not System.Windows.Controls.Primitives.ButtonBase)
+                hit = System.Windows.Media.VisualTreeHelper.GetParent(hit);
+            if (hit is System.Windows.Controls.Primitives.ToggleButton toggle)
+                ((System.Windows.Automation.Provider.IToggleProvider)
+                    new System.Windows.Automation.Peers.ToggleButtonAutomationPeer(toggle)).Toggle();
+            else if (hit is System.Windows.Controls.Primitives.ButtonBase button)
+                button.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            else if (hit is System.Windows.Controls.ComboBoxItem item)
+                item.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(
+                    System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount, System.Windows.Input.MouseButton.Left)
+                    { RoutedEvent = System.Windows.UIElement.MouseLeftButtonUpEvent });
+            else throw new InvalidOperationException($"No button at center of {target.GetType().Name}");
+            Flush();
+        }
+        var panel = new System.Windows.Controls.StackPanel { Width = 260, Margin = new System.Windows.Thickness(20) };
+        var list = new System.Windows.Controls.ComboBox { Style = (System.Windows.Style)host.FindResource("WebSelect"),
+            ItemsSource = new[] { "Mọi thể loại", "Hành động", "Gia đình" }, SelectedIndex = 0 };
+        var date = new System.Windows.Controls.DatePicker { Style = (System.Windows.Style)host.FindResource("WebDatePicker"),
+            SelectedDate = DateTime.UtcNow.AddHours(7).Date };
+        DatePickerPast.SetBlock(date, true);
+        panel.Children.Add(list);
+        panel.Children.Add(date);
+        host.Content = panel;
+        host.Show();
+        host.Activate();
+        foreach (bool light in new[] { false, true })
+        {
+            host.ApplyTheme(light);
+            Flush();
+            var field = Assert.IsType<System.Windows.Controls.Border>(list.Template.FindName("Field", list));
+            var box = Assert.IsType<System.Windows.Controls.Border>(date.Template.FindName("Box", date));
+            foreach (var fill in new[] { field.Background, box.Background })
+            {
+                var color = Assert.IsType<System.Windows.Media.SolidColorBrush>(fill).Color;
+                Assert.True(light ? color.R > 160 : color.R < 80);
+            }
+            Click(list);
+            Assert.True(list.IsDropDownOpen, "ComboBox did not open");
+            int index = light ? 2 : 1;
+            Click(Assert.IsType<System.Windows.Controls.ComboBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(index)));
+            Assert.Equal(index, list.SelectedIndex);
+            Assert.False(list.IsDropDownOpen);
+            Click(Assert.IsAssignableFrom<System.Windows.Controls.Button>(date.Template.FindName("PART_Button", date)));
+            Assert.True(date.IsDropDownOpen, "Calendar did not open");
+            var popup = Assert.IsType<System.Windows.Controls.Primitives.Popup>(date.Template.FindName("PART_Popup", date));
+            var calendar = Assert.IsType<System.Windows.Controls.Calendar>(popup.Child);
+            var previous = date.SelectedDate!.Value;
+            foreach (var key in new[] { System.Windows.Input.Key.Right })
+            {
+                calendar.RaiseEvent(new System.Windows.Input.KeyEventArgs(
+                    System.Windows.Input.Keyboard.PrimaryDevice, System.Windows.PresentationSource.FromVisual(calendar),
+                    Environment.TickCount, key) { RoutedEvent = System.Windows.Input.Keyboard.KeyDownEvent });
+                Flush();
+            }
+            Assert.Equal(previous.AddDays(1), date.SelectedDate);
+            Click(Assert.IsAssignableFrom<System.Windows.Controls.Button>(date.Template.FindName("PART_Button", date)));
+            Assert.False(date.IsDropDownOpen);
+        }
+
+    }
+
     [Fact]
     public async Task CustomerViewsLoadWithApplicationResources()
     {
@@ -412,6 +510,15 @@ public class CustomerFlowTests
                 var app = new App();
                 app.InitializeComponent();
                 var window = new MainWindow { DataContext = Main() };
+                var darkSurface = ((System.Windows.Media.SolidColorBrush)window.FindResource("Surface")).Color;
+                var darkText = ((System.Windows.Media.SolidColorBrush)window.FindResource("HeaderTitle")).Color;
+                window.ApplyTheme(true);
+                Assert.NotEqual(darkSurface, ((System.Windows.Media.SolidColorBrush)window.FindResource("Surface")).Color);
+                Assert.NotEqual(darkText, ((System.Windows.Media.SolidColorBrush)window.FindResource("HeaderTitle")).Color);
+                Assert.Equal(System.Windows.Visibility.Visible, ((System.Windows.Controls.Grid)window.FindName("NightSky")).Visibility);
+                window.ApplyTheme(false);
+                Assert.Equal(darkSurface, ((System.Windows.Media.SolidColorBrush)window.FindResource("Surface")).Color);
+                Assert.Equal(darkText, ((System.Windows.Media.SolidColorBrush)window.FindResource("HeaderTitle")).Color);
                 var root = Assert.IsType<System.Windows.Controls.Grid>(window.Content);
                 var content = Assert.IsType<System.Windows.Controls.Grid>(root.Children[1]);
                 var main = (MainViewModel)window.DataContext;
@@ -475,7 +582,65 @@ public class CustomerFlowTests
                     preview.Map = map with { Seats = [seat with { Status = status }] };
                     Assert.Equal(status, preview.Map.Seats.Single().Status);
                 }
+                const string poster = "/customer/posters/cuoc_dua_cuoi_cung_trailer.jpg";
+                var images = new ImageUrlConverter();
+                foreach (string file in Galaxy.PhotoNames)
+                {
+                    var path = "/customer/posters/" + file;
+                    var portrait = Galaxy.LocalPhoto(path);
+                    var backdrop = Galaxy.LocalPhoto(path, wide: true);
+                    Assert.NotNull(portrait);
+                    Assert.NotNull(backdrop);
+                    Assert.NotEqual(portrait, backdrop);
+                    foreach (var kind in new[] { "poster", "wide" })
+                    {
+                        var decodedArt = Assert.IsType<System.Windows.Media.Imaging.BitmapImage>(
+                            images.Convert(path, typeof(System.Windows.Media.ImageSource), kind, System.Globalization.CultureInfo.InvariantCulture));
+                        Assert.True(decodedArt.PixelHeight > 0 && decodedArt.PixelWidth > 0, file);
+                        if (kind == "wide") Assert.True(decodedArt.PixelWidth > decodedArt.PixelHeight, file);
+                    }
+                }
+                var background = new System.Windows.Media.Imaging.BitmapImage(Galaxy.Earth);
+                Assert.True(background.PixelWidth >= 1500 && background.PixelHeight >= 1000);
+                var uri = Galaxy.LocalPhoto(poster);
+                Assert.NotNull(uri);
+                var decoded = new System.Windows.Media.Imaging.BitmapImage(uri);
+                Assert.True(decoded.PixelWidth >= 600);
+                var sample = new AppMovieDto(1, "Cuộc Đua Cuối Cùng", "Hành động", "T16", 120, "IMAX",
+                    "Một cuộc đua dưới ánh đèn đêm.", poster, true, DateTime.Now.AddHours(1), null, 0);
+                var home = new HomeViewModel(main);
+                home.Slides.Add(new HeroSlide(sample, 0));
+                home.Hero = home.Slides[0];
+                home.Shelves.Add(new MovieShelf("Đang chiếu", [sample]));
+                var films = new Views.HomeView { DataContext = home };
+                var timetable = new ScheduleViewModel(main);
+                timetable.Movies.Add(new ShowGroup(sample.Title, sample.Format, 1, poster,
+                    [new ShowItem(new AppScreeningDto(1, "Hà Đông", "", "Phòng 1", DateTime.Now,
+                        DateTime.Now.AddHours(2), 30), "Hà Đông", true)]));
+                var quickCards = Assert.IsType<System.Windows.Controls.Border>(films.FindName("ComboCard"));
+                ((System.Windows.Controls.Grid)quickCards.Parent).Visibility = System.Windows.Visibility.Visible;
+                var schedule = new Views.ScheduleView { DataContext = timetable };
+                var membership = new Views.MemberView();
+                foreach (var (w, h, dpi) in new[] { (1280,720,1d), (1536,864,1.25), (1920,1080,1d) })
+                {
+                    var screen = new System.Windows.Size(w / dpi, h / dpi);
+                    foreach (var page in new System.Windows.Controls.UserControl[] { films, schedule, membership, seats })
+                    {
+                        page.Measure(screen);
+                        page.Arrange(new System.Windows.Rect(screen));
+                        page.UpdateLayout();
+                        Assert.InRange(page.ActualWidth, 1, screen.Width + 1);
+                    }
+                    Assert.Equal(1, System.Windows.Controls.Grid.GetColumn(quickCards));
+                    var stage = Assert.IsType<System.Windows.Controls.Grid>(films.FindName("PosterStage"));
+                    Assert.True(stage.ActualWidth > 0);
+                    Assert.InRange(stage.ActualHeight, stage.ActualWidth * 9 / 16 - 2, stage.ActualWidth * 9 / 16 + 2);
+                    var bill = Assert.IsType<System.Windows.Controls.Border>(seats.FindName("BillPanel"));
+                    Assert.Equal(1, System.Windows.Controls.Grid.GetColumn(bill));
+                }
+                _ = new Views.ReceiptView();
                 _ = new Views.CheckoutView { DataContext = new CheckoutViewModel(main, 1, null) };
+                CheckSelectionClicks(window);
                 window.Close();
                 loaded.SetResult();
             }
@@ -483,7 +648,7 @@ public class CustomerFlowTests
         }) { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        await loaded.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        await loaded.Task.WaitAsync(TimeSpan.FromSeconds(30));
     }
 
     [Fact]

@@ -7,8 +7,8 @@
         <StackPanel Margin="32,24,32,48" MaxWidth="1360">
             <Border Style="{StaticResource GalaxyBanner}">
                 <StackPanel HorizontalAlignment="Left">
-                    <TextBlock Text="Lịch chiếu" Style="{StaticResource WebH1}" Foreground="White"/>
-                    <TextBlock Text="Chọn ngày và rạp để tìm suất phù hợp." Foreground="{StaticResource FeatureCopy}" Margin="0,4,0,0"/>
+                    <TextBlock Text="Lịch chiếu" Style="{StaticResource WebH1}" Foreground="{DynamicResource WebTitle}"/>
+                    <TextBlock Text="Chọn ngày và rạp để tìm suất phù hợp." Foreground="{DynamicResource FeatureCopy}" Margin="0,4,0,0"/>
                 </StackPanel>
             </Border>
 
@@ -17,14 +17,14 @@
                     <StackPanel Margin="0,0,12,0">
                         <TextBlock x:Name="DateLabel" Text="Ngày chiếu" Style="{StaticResource WebFieldLabel}"/>
                         <DatePicker AutomationProperties.LabeledBy="{Binding ElementName=DateLabel}" Style="{StaticResource WebDatePicker}" Language="vi-VN" local:DatePickerPast.Block="True"
-                                    Width="184" Height="44" FontSize="15"
+                                    Width="162" Height="44" FontSize="15"
                                     SelectedDate="{Binding PickedDate, Mode=TwoWay}" DisplayDate="{Binding Today, Mode=OneTime}"/>
                     </StackPanel>
                     <StackPanel Margin="0,0,12,0">
                         <TextBlock x:Name="CinemaLabel" Text="Rạp" Style="{StaticResource WebFieldLabel}"/>
                         <ComboBox Style="{StaticResource WebSelect}" AutomationProperties.LabeledBy="{Binding ElementName=CinemaLabel}"
                                   ItemsSource="{Binding Cinemas}" SelectedItem="{Binding SelectedCinema, Mode=TwoWay}"
-                                  TextSearch.TextPath="Name" Width="288" Height="44" FontSize="15">
+                                  TextSearch.TextPath="Name" Width="218" Height="44" FontSize="15">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate>
                                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
@@ -32,25 +32,33 @@
                             </ComboBox.ItemTemplate>
                         </ComboBox>
                     </StackPanel>
-                    <Button Style="{StaticResource WebPrimary}" Content="Xem suất chiếu" VerticalAlignment="Bottom" Height="44"
+                    <StackPanel Margin="0,0,10,0">
+                        <TextBlock Text="Khung giờ" Style="{StaticResource WebFieldLabel}"/>
+                        <ComboBox Style="{StaticResource WebSelect}" AutomationProperties.Name="Khung giờ" Width="158" Height="44"
+                          ItemsSource="{Binding Windows}" SelectedItem="{Binding Window}"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,10,0">
+                        <TextBlock Text="Định dạng phim" Style="{StaticResource WebFieldLabel}"/>
+                        <ComboBox Style="{StaticResource WebSelect}" AutomationProperties.Name="Định dạng phim" Width="140" Height="44"
+                          ItemsSource="{Binding Formats}" SelectedItem="{Binding Format}"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,10,0">
+                        <TextBlock Text="Số người" Style="{StaticResource WebFieldLabel}"/>
+                        <ComboBox Style="{StaticResource WebSelect}" AutomationProperties.Name="Số người" Width="118" Height="44"
+                          ItemsSource="{Binding PartyOptions}" SelectedIndex="{Binding Party}"/>
+                    </StackPanel>
+                    <Button Style="{StaticResource WebPrimary}" Content="Xem suất" VerticalAlignment="Bottom" Height="44"
                             Command="{Binding ShowCommand}"/>
+                    <Button Style="{StaticResource WebLink}" Content="Xóa bộ lọc" Command="{Binding ClearFiltersCommand}" Margin="10,0,0,0" VerticalAlignment="Bottom"/>
                 </WrapPanel>
             </Border>
 
-            <WrapPanel Margin="0,22,0,10">
+            <WrapPanel Margin="0,10,0,6">
                 <TextBlock Text="{Binding ShownDate.Label}" Style="{StaticResource WebH2}" Margin="0,0,16,0"/>
                 <TextBlock Text="{Binding ResultSummary}" Foreground="{DynamicResource WebBlue}" FontWeight="SemiBold"
                            VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
             </WrapPanel>
-            <WrapPanel>
-                <ComboBox Style="{StaticResource WebSelect}" AutomationProperties.Name="Khung giờ" Width="208" Height="44"
-                          ItemsSource="{Binding Windows}" SelectedItem="{Binding Window}" Margin="0,0,10,8"/>
-                <ComboBox Style="{StaticResource WebSelect}" AutomationProperties.Name="Định dạng phim" Width="186" Height="44"
-                          ItemsSource="{Binding Formats}" SelectedItem="{Binding Format}" Margin="0,0,10,8"/>
-                <ComboBox Style="{StaticResource WebSelect}" AutomationProperties.Name="Số người" Width="160" Height="44"
-                          ItemsSource="{Binding PartyOptions}" SelectedIndex="{Binding Party}" Margin="0,0,10,8"/>
-                <Button Style="{StaticResource WebButton}" Content="Xóa bộ lọc" Command="{Binding ClearFiltersCommand}" Margin="0,0,0,8"/>
-            </WrapPanel>
+
             <TextBlock Text="Giờ Việt Nam · Số vé trống khi tải lịch có thể thay đổi. Kiểm tra ghế liền nhau trên sơ đồ."
                        Style="{StaticResource WebMutedText}" Margin="0,0,0,20"/>
 
@@ -63,22 +71,23 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Border Style="{StaticResource GlassPanel}" Padding="18,18,6,6" Margin="0,0,0,20">
-                            <Grid>
+                            <Grid SizeChanged="ArrangeMovie">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="2*" MaxWidth="260"/>
+                                    <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="5*"/>
                                 </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                                 <Button VerticalAlignment="Top" Cursor="Hand" Margin="0,0,22,12" ToolTip="{Binding Title, StringFormat='Chi tiết {0}'}"
                                         Command="{Binding DataContext.MovieCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
-                                            <Border Height="135" CornerRadius="13" Background="{DynamicResource Soft}" ClipToBounds="True">
+                                            <Border Width="232" Height="130.5" CornerRadius="12" Background="{DynamicResource Soft}" ClipToBounds="True">
                                                 <Grid ClipToBounds="True">
                                                     <TextBlock Text="Ảnh đang cập nhật" Foreground="{DynamicResource WebMuted}"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     <Border CornerRadius="13">
                                                         <Border.Background>
-                                                            <ImageBrush ImageSource="{Binding Poster, Converter={StaticResource ImageUrl}}" Stretch="UniformToFill"/>
+                                                            <ImageBrush ImageSource="{Binding Poster, Converter={StaticResource ImageUrl}, ConverterParameter=wide}" Stretch="UniformToFill"/>
                                                         </Border.Background>
                                                     </Border>
                                                 </Grid>
@@ -88,10 +97,26 @@
                                 </Button>
                                 <StackPanel Grid.Column="1">
                                     <Button Style="{StaticResource WebLink}" Command="{Binding DataContext.MovieCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
-                                        <TextBlock Text="{Binding Title}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource WebHeading}"/>
+                                        <TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource WebHeading}"/>
                                     </Button>
                                     <TextBlock Text="{Binding Subtitle}" Style="{StaticResource WebMutedText}" Margin="0,2,0,12"/>
-                                    <ItemsControl ItemsSource="{Binding Shows}" ItemTemplate="{StaticResource ShowTileTemplate}">
+                                    <ItemsControl ItemTemplate="{StaticResource ShowTileTemplate}">
+                                        <ItemsControl.Resources>
+                                            <CollectionViewSource x:Key="ByVenue" Source="{Binding Shows}">
+                                                <CollectionViewSource.GroupDescriptions>
+                                                    <PropertyGroupDescription PropertyName="Show.Cinema"/>
+                                                </CollectionViewSource.GroupDescriptions>
+                                            </CollectionViewSource>
+                                        </ItemsControl.Resources>
+                                        <ItemsControl.ItemsSource><Binding Source="{StaticResource ByVenue}"/></ItemsControl.ItemsSource>
+                                        <ItemsControl.GroupStyle>
+                                            <GroupStyle>
+                                                <GroupStyle.Panel><ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate></GroupStyle.Panel>
+                                                <GroupStyle.HeaderTemplate><DataTemplate>
+                                                    <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource WebBlue}" Margin="0,4,0,8"/>
+                                                </DataTemplate></GroupStyle.HeaderTemplate>
+                                            </GroupStyle>
+                                        </ItemsControl.GroupStyle>
                                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                     </ItemsControl>
                                 </StackPanel>

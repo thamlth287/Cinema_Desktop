@@ -10,16 +10,13 @@ public record AppMovieDto(int Id, string Title, string Genre, string AgeRating, 
 
 public record AppReviewDto(int Id, int Rating, string Content, bool IsSpoiler, DateTime CreatedAtLocal);
 
-public record AppMyReviewDto(int Id, int Rating, string Content, string Status, bool IsSpoiler, DateTime CreatedAtLocal);
-
 public record AppCinemaDto(int Id, string Name);
 
 public record AppScreeningDto(int Id, string Cinema, string Address, string Room, DateTime StartLocal, DateTime EndLocal,
     int AvailableSeats, string Movie = "", int MovieId = 0, string Format = "", bool IsDemo = false);
 
 public record AppMovieDetailDto(AppMovieDto Movie, string? SummaryOverall, List<string> SummaryPros, List<string> SummaryCons,
-    List<AppReviewDto> Reviews, bool CanReview, DateOnly Date, List<AppScreeningDto> Screenings, string? SummaryNote = null,
-    AppMyReviewDto? MyReview = null);
+    List<AppReviewDto> Reviews, bool CanReview, DateOnly Date, List<AppScreeningDto> Screenings, string? SummaryNote = null);
 
 /// <summary>Một loại vé có thể chọn cho ghế (cặp ghế đôi): Adult, U22, Children hoặc Couple, Couple U22, kèm giá thật.</summary>
 public record AppTicketChoiceDto(string Code, string Name, decimal Price, bool RequiresIdCheck);
@@ -41,17 +38,14 @@ public record AppQuoteRequest(int ShowtimeId, Dictionary<int, int>? Quantities, 
 
 public record AppQuoteDto(int ShowtimeId, List<AppBillLineDto> Tickets, List<AppComboLineDto> Combos, List<ProductDto> AvailableCombos,
     decimal Discount, decimal Total, string? QuoteToken, string? Error, string Method, string? BenefitCode, DateTime? HoldExpiresUtc,
-    string TicketNote = "", string? RecoveryId = null);
+    string TicketNote = "", string? RecoveryId = null, List<WalletOption>? Wallet = null, decimal GiftAmount = 0);
+
+public record WalletOption(string Code, string Label);
 
 public record AppConfirmRequest(int ShowtimeId, string QuoteToken);
 
-public record AppQrPaymentRequest(int ShowtimeId, string QuoteToken);
-
-public record AppQrPaymentDto(string Code, string PayUrl, decimal Amount, DateTime ExpiresAtUtc);
-
-public record AppQrPaymentStatusDto(string Status, AppReceiptDto? Receipt = null, string? Error = null);
-
-public record AppReceiptDto(int ShowtimeId, string BookingCode, bool IsRefunded, CheckoutResultDto? Receipt, string? OrderStatus = null);
+public record AppReceiptDto(int ShowtimeId, string BookingCode, bool IsRefunded, CheckoutResultDto? Receipt, string? OrderStatus = null,
+    bool HasProducts = false, DateTime? ProductsCollectedLocal = null, Dictionary<string, DateTime?>? GateTimes = null);
 
 public record AppMemberProfileDto(string Code, string FullName, string Phone, string? Email);
 

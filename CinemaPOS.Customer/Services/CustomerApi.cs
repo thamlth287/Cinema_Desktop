@@ -170,6 +170,9 @@ public sealed class CustomerApi
 
     // ===== Ghế, thanh toán, vé =====
 
+    public Task<List<ProductDto>> QuickCombosAsync(int showtimeId) =>
+        GetAsync<List<ProductDto>>($"khach/api/app/suat/{showtimeId}/combo");
+
     public async Task<AppSeatMapDto> SeatsAsync(int showtimeId)
     {
         await EnsureSessionAsync();

@@ -132,6 +132,16 @@
                         </section>
                         <section class="panel cart-section">
                             <label for="benefit">Mã ưu đãi hoặc thẻ quà tặng</label>
+                            @if (Model.Wallet is { Count: > 0 })
+                            {
+                                <div class="wallet-options">
+                                    @foreach (var option in Model.Wallet)
+                                    {
+                                        <button type="button" class="button" data-wallet="@option.Code">@option.Label</button>
+                                    }
+                                    <button class="button" type="button" data-wallet="">Bỏ mã</button>
+                                </div>
+                            }
                             <input id="benefit" name="benefitCode" value="@Model.BenefitCode" maxlength="64">
                             <label for="method">Phương thức thanh toán mô phỏng</label>
                             <select id="method" name="method"><option value="QR">Quét QR</option><option value="Credit" selected="@(Model.Method == "Credit")">Thẻ</option></select>

@@ -1,70 +1,48 @@
-using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace CinemaPOS.Customer;
 
-// One immutable vector background shared by the feature panel and page banners.
 public static class Galaxy
 {
-    public static Brush Horizon { get; } = CreateHorizon();
-
-    private static DrawingBrush CreateHorizon()
+    private static readonly HashSet<string> Photos = new(StringComparer.OrdinalIgnoreCase)
     {
-        var art = new DrawingGroup();
-        var bounds = new Rect(0, 0, 1440, 440);
-        using (var sky = art.Open())
-        {
-            sky.PushClip(new RectangleGeometry(bounds));
-            sky.DrawRectangle(new LinearGradientBrush(Color.FromRgb(3, 7, 18), Color.FromRgb(11, 27, 68), 12), null, bounds);
-            var glow = new RadialGradientBrush(Color.FromArgb(155, 21, 96, 219), Colors.Transparent);
-            sky.DrawEllipse(glow, null, new Point(1050, 295), 660, 340);
+        "ban_nhac_ben_kia_cau_trailer.jpg",
+        "bay_dieu_qua_thung_lung_trailer.jpg",
+        "bay_phut_truoc_binh_minh_trailer.jpg",
+        "bep_nho_ngay_mua_trailer.jpg",
+        "biet_doi_ngan_ha_trailer.jpg",
+        "chu_nghia_huong_lac.jpg",
+        "chuyen_xe_qua_deo_may_trailer.jpg",
+        "cuoc_dua_cuoi_cung_trailer.jpg",
+        "dem_khong_ngu_trailer.jpg",
+        "duong_dua_dom_dom_trailer.jpg",
+        "hanh_tinh_bap_rang_trailer.jpg",
+        "ho_so_can_gac_so_bay_trailer.jpg",
+        "mat_ma_rung_suong_trailer.jpg",
+        "mua_gio_tren_san_thuong_trailer.jpg",
+        "mua_he_o_pho_co_trailer.jpg",
+        "nguoi_gac_den_cuoi_dao_trailer.jpg",
+        "nhung_nguoi_tin_loai_bo_biet_bay_trailer.jpg",
+        "quan_mi_mo_luc_nua_dem_trailer.jpg",
+        "tan_so_sao_bang_trailer.jpg",
+        "thanh_pho_duoi_mat_ho_trailer.jpg",
+        "tiem_anh_cuoi_hem_trailer.jpg",
+        "tram_cuoi_mua_tuyet_trailer.jpg",
+    };
 
-            var random = new Random(41);
-            for (int i = 0; i < 220; i++)
-            {
-                double x = 480 + random.NextDouble() * 960, y = random.NextDouble() * 440;
-                double radius = i % 17 == 0 ? 1.45 : .65;
-                sky.DrawEllipse(i % 17 == 0 ? Brushes.Lavender : Brushes.SteelBlue, null, new Point(x, y), radius, radius);
-            }
+    internal static IEnumerable<string> PhotoNames => Photos;
 
-            // Sparse orbital paths and two spiral arms, drawn once rather than per frame.
-            sky.PushTransform(new RotateTransform(-21, 1190, 90));
-            var center = new Point(1190, 90);
-            var orbit = new Pen(new SolidColorBrush(Color.FromArgb(75, 100, 201, 255)), 1);
-            sky.DrawEllipse(null, orbit, center, 395, 106);
-            sky.DrawEllipse(null, orbit, center, 425, 115);
-            for (int i = 0; i < 360; i++)
-            {
-                double r = random.NextDouble() * 304;
-                double angle = r * .015 + i % 2 * Math.PI + random.NextDouble() * .7;
-                double size = random.NextDouble() * 1.3;
-                sky.DrawEllipse(i % 4 == 0 ? Brushes.LightCyan : Brushes.CornflowerBlue, null,
-                    new Point(center.X + Math.Cos(angle) * r, center.Y + Math.Sin(angle) * r * .36), size, size);
-            }
-            sky.DrawEllipse(new RadialGradientBrush(Colors.LightCyan, Colors.Transparent), null, center, 78, 22);
-            sky.Pop();
+    public static readonly Uri Earth = new("pack://application:,,,/CinemaPOS.Customer;component/Assets/Images/Backgrounds/earth-soft-bg.jpg");
+    public static Brush Horizon { get; } = new ImageBrush(new BitmapImage(Earth)) { Stretch = Stretch.UniformToFill };
 
-            // A thin sunlit rim around the dark side of the planet.
-            var planet = new RadialGradientBrush();
-            planet.GradientStops.Add(new(Color.FromRgb(3, 7, 18), 0));
-            planet.GradientStops.Add(new(Color.FromRgb(6, 13, 36), .81));
-            planet.GradientStops.Add(new(Color.FromRgb(11, 52, 127), .95));
-            planet.GradientStops.Add(new(Color.FromRgb(38, 151, 241), .99));
-            planet.GradientStops.Add(new(Color.FromRgb(182, 241, 255), 1));
-            sky.DrawEllipse(planet, null, new Point(1120, 1185), 1000, 895);
-            var sunrise = new RadialGradientBrush(Color.FromArgb(205, 154, 220, 255), Colors.Transparent);
-            sky.DrawEllipse(sunrise, null, new Point(1130, 290), 205, 22);
-            var shade = new LinearGradientBrush();
-            shade.StartPoint = new Point(0, 0);
-            shade.EndPoint = new Point(1, 0);
-            shade.GradientStops.Add(new(Color.FromRgb(3, 7, 18), 0));
-            shade.GradientStops.Add(new(Color.FromArgb(245, 6, 13, 36), .34));
-            shade.GradientStops.Add(new(Color.FromArgb(0, 6, 13, 36), .68));
-            sky.DrawRectangle(shade, null, bounds);
-            sky.Pop();
-        }
-        var brush = new DrawingBrush(art) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = bounds, Stretch = Stretch.Fill };
-        brush.Freeze();
-        return brush;
+    public static Uri? LocalPhoto(string? path, bool wide = false)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return null;
+        var name = System.IO.Path.GetFileName(path.Split('?')[0]);
+        var folder = wide ? "Backdrops" : "Movies";
+        return Photos.Contains(name)
+            ? new Uri($"pack://application:,,,/CinemaPOS.Customer;component/Assets/Images/{folder}/{name.ToLowerInvariant()}")
+            : null;
     }
 }

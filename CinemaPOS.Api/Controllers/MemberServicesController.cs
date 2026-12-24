@@ -257,20 +257,25 @@ public sealed class MemberServicesController(AppDbContext db, IConfiguration set
         var rows = new List<MemberRow>();
         var activities = await db.Activities.AsNoTracking().Where(a => a.MemberId == m.Id || a.RecipientId == m.Id)
             .OrderByDescending(a => a.Id).ToListAsync();
+        // Older reward events store the issued code before the first space.
+        var codes = activities.Where(a => a.Kind == "Reward" && a.MemberId == m.Id)
+            .Select(a => a.Details.Split(' ')[0]).Distinct().ToArray();
+        var vouchers = await db.BenefitCodes.AsNoTracking().Where(b => codes.Contains(b.Code))
+            .ToDictionaryAsync(b => b.Code);
         var unread = activities.Count(a => a.Kind == "Notice" && a.State == "Chưa đọc");
         var summary = $"{m.FullName}   ·   {tier.Name}   ·   {m.Points:N0} điểm   ·   {unread} tin chưa đọc";
         var soon = lots.Where(l => l.End <= now.AddDays(30)).Sum(l => l.Left);
         rows.Add(new(0, "Điểm thưởng", $"Chi tiêu 12 tháng · {spend:N0} đ",
             $"Bạc ×1   ·   Vàng ×1,5   ·   Kim cương ×2\n" +
-            (tier.Gap > 0 ? $"Còn {tier.Gap:N0} đ để lên hạng. " : "") + $"{soon} điểm hết hạn trong 30 ngày.", []));
+            (tier.Gap > 0 ? $"Còn {tier.Gap:N0} đ để lên hạng. " : "") + $"{soon} điểm hết hạn trong 30 ngày.", [], "Hạng thành viên"));
         foreach (var reward in Rewards)
             rows.Add(new(reward.Key, "Điểm thưởng", $"Voucher {reward.Value:N0} đ", $"{reward.Key} điểm · dùng một lần trong 30 ngày",
-                m.Points >= reward.Key ? ["Đổi điểm"] : []));
-        if (unread > 0) rows.Add(new(0, "Thông báo", $"{unread} tin chưa đọc", "", ["Đọc tất cả"]));
-        rows.Add(new(0, "Thẻ quà tặng", "Nhận thẻ", "Nhập mã kích hoạt do người gửi cung cấp.", ["Kích hoạt"]));
+                m.Points >= reward.Key ? ["Đổi điểm"] : [], "Đổi điểm lấy ưu đãi"));
+        if (unread > 0) rows.Add(new(0, "Thông báo", $"{unread} tin chưa đọc", "", ["Đọc tất cả"], "Hộp thư"));
+        rows.Add(new(0, "Thẻ quà tặng", "Nhận thẻ", "Nhập mã kích hoạt do người gửi cung cấp.", ["Kích hoạt"], "Kích hoạt thẻ"));
         if (env.IsDevelopment() || settings.GetValue<bool>("Membership:DemoPayments"))
             foreach (var amount in Values)
-                rows.Add(new(amount, "Thẻ quà tặng", $"{amount:N0} đ", "Thanh toán mô phỏng · hạn 12 tháng", ["Mua thẻ"]));
+                rows.Add(new(amount, "Thẻ quà tặng", $"{amount:N0} đ", "Thanh toán mô phỏng · hạn 12 tháng", ["Mua thẻ"], "Chọn mệnh giá gửi tặng"));
         rows.Add(new(0, "Hỗ trợ", "Gửi yêu cầu", "Theo dõi phản hồi ngay tại đây.", ["Hỗ trợ", "Đồ thất lạc"]));
         foreach (var a in activities)
         {
@@ -282,7 +287,7 @@ public sealed class MemberServicesController(AppDbContext db, IConfiguration set
             switch (a.Kind)
             {
                 case "Notice" when state != "Ẩn":
-                    rows.Add(new(a.Id, "Thông báo", state, body, state == "Chưa đọc" ? ["Đã đọc", "Ẩn"] : ["Ẩn"]));
+                    rows.Add(new(a.Id, "Thông báo", state, body, state == "Chưa đọc" ? ["Đã đọc", "Ẩn"] : ["Ẩn"], state == "Chưa đọc" ? "Chưa đọc" : "Đã đọc"));
                     break;
                 case "Wait":
                     rows.Add(new(a.Id, "Danh sách chờ", state, body, state == "Đang giữ" ? ["Nhận ghế", "Hủy chờ"] :
@@ -293,11 +298,17 @@ public sealed class MemberServicesController(AppDbContext db, IConfiguration set
                         a.MemberId == m.Id ? ["Hủy chuyển"] : ["Nhận vé", "Từ chối"]));
                     break;
                 case "Gift":
+                    string? giftCode = null, giftLabel = null;
                     if (a.RecipientId == m.Id && a.State == "Đã kích hoạt")
                     {
                         var card = await db.GiftCards.AsNoTracking().SingleAsync(g => g.Id == a.ReferenceId);
                         state = !card.IsActive ? "Đã khóa" : card.ExpiresAtUtc <= now ? "Hết hạn" : card.Balance == 0 ? "Đã dùng hết" : $"{card.Balance:N0} đ";
-                        body = card.Code + " · nhập ở bước thanh toán\n" + body;
+                        if (card.IsActive && card.ExpiresAtUtc > now && card.Balance > 0)
+                        {
+                            giftCode = card.Code;
+                            giftLabel = $"Thẻ quà tặng · {card.Balance:N0} đ · {card.Code[^4..]}";
+                        }
+                        body = card.Code + " · thẻ quà tặng\n" + body;
                         var uses = await (from p in db.Payments join o in db.Orders on p.OrderId equals o.Id
                             where p.ProviderReference == card.Code && p.Method == "GiftCard"
                             select new { o.OrderCode, p.Amount, p.CreatedAtUtc, o.Status }).ToListAsync();
@@ -305,9 +316,23 @@ public sealed class MemberServicesController(AppDbContext db, IConfiguration set
                             body += $"\n{Local(use.CreatedAtUtc)} · {use.OrderCode} · −{use.Amount:N0} đ" +
                                 (use.Status == OrderStatus.Refunded ? $" · hoàn +{use.Amount:N0} đ" : "");
                     }
-                    rows.Add(new(a.Id, "Thẻ quà tặng", state, body, []));
+                    rows.Add(new(a.Id, "Thẻ quà tặng", state, body, [], a.RecipientId == m.Id ? "Thẻ đã nhận" : "Thẻ đã gửi", giftCode, giftLabel));
                     break;
-                case "Reward": rows.Add(new(a.Id, "Điểm thưởng", state, body, [])); break;
+                case "Reward" when a.MemberId == m.Id:
+                    var issued = a.Details.Split(' ')[0];
+                    string? label = null;
+                    if (!vouchers.TryGetValue(issued, out var voucher)) state = "Ngừng sử dụng";
+                    else if (voucher.MaxUses is int limit && voucher.UsedCount >= limit) state = "Đã dùng";
+                    else if (!voucher.IsActive || now < voucher.ValidFromUtc) state = "Tạm khóa";
+                    else if (now > voucher.ValidToUtc) state = "Hết hạn";
+                    else
+                    {
+                        state = $"Giảm {voucher.Value:N0} đ";
+                        label = $"{state} · hạn {Local(voucher.ValidToUtc)} · {issued[^4..]}";
+                    }
+                    rows.Add(new(a.Id, "Điểm thưởng", state, body, [], label == null ? "Mã đã dùng hoặc không còn hiệu lực" : "Mã có thể dùng",
+                        label == null ? null : issued, label));
+                    break;
                 case "Invoice": rows.Add(new(a.Id, "Hóa đơn", state, body, [])); break;
                 case "Case":
                     foreach (var reply in activities.Where(r => r.Kind == "Reply" && r.ReferenceId == a.Id).Reverse())
@@ -318,9 +343,9 @@ public sealed class MemberServicesController(AppDbContext db, IConfiguration set
             }
         }
         foreach (var lot in lots)
-            rows.Add(new(0, "Điểm thưởng", $"{lot.Left} điểm còn lại", $"Hạn {Local(lot.End)}", []));
+            rows.Add(new(0, "Điểm thưởng", $"{lot.Left} điểm còn lại", $"Hạn {Local(lot.End)}", [], "Hạn sử dụng điểm"));
         foreach (var e in await db.MemberPointEntries.Where(e => e.MemberId == m.Id).OrderByDescending(e => e.Id).ToListAsync())
-            rows.Add(new(e.Id, "Điểm thưởng", $"{e.Points:+0;-0;0} điểm · {e.Reason}", Local(e.CreatedAtUtc), []));
+            rows.Add(new(e.Id, "Điểm thưởng", $"{e.Points:+0;-0;0} điểm · {e.Reason}", Local(e.CreatedAtUtc), [], "Lịch sử điểm"));
         var orders = await db.Orders.AsNoTracking().Include(o => o.Items).Include(o => o.Tickets).AsSplitQuery()
             .Where(o => o.MemberId == m.Id && o.Status == OrderStatus.Paid).OrderByDescending(o => o.Id).ToListAsync();
         foreach (var order in orders)

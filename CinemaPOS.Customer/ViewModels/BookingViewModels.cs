@@ -94,6 +94,7 @@ public sealed partial class SeatsViewModel : PageViewModel
     private void Apply(AppSeatMapDto value)
     {
         Map = value;
+        OnPropertyChanged(nameof(SelectedLabels));
         Rows.Clear();
         foreach (var row in value.Seats.GroupBy(s => s.Row).OrderBy(g => g.Key))
             Rows.Add(new SeatRow(row.Key, row.OrderBy(s => s.Number).Select(s => new SeatItem(s)).ToList()));
@@ -165,10 +166,17 @@ public sealed partial class SeatsViewModel : PageViewModel
         }
     }
 
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(EstimatedTotal))]
+    private ProductDto? quickCombo;
+    public decimal EstimatedTotal => Total + (QuickCombo?.Price ?? 0);
+    public string SelectedLabels => string.Join(", ", Map?.Seats.Where(s => s.Status == SeatStatus.HeldByMe)
+        .Select(s => $"{s.Row}{s.Number}") ?? []);
+    partial void OnTotalChanged(decimal value) => OnPropertyChanged(nameof(EstimatedTotal));
+
     private bool CanContinue() => !Busy && CanCheckout && Map?.HoldExpiresUtc > Api.UtcNow;
 
     [RelayCommand(CanExecute = nameof(CanContinue))]
-    private Task ContinueAsync() => CanContinue() ? Main.OpenCheckoutAsync(showtimeId) : Task.CompletedTask;
+    private Task ContinueAsync() => CanContinue() ? Main.OpenCheckoutAsync(showtimeId, combo: QuickCombo) : Task.CompletedTask;
 
     [RelayCommand] private Task RefreshSeatsAsync() => Main.RunAsync(LoadAsync);
     public int[] GroupSizes { get; } = [1, 2, 3, 4, 5, 6];
@@ -232,8 +240,9 @@ public sealed partial class CheckoutViewModel : PageViewModel
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private DateTime? holdExpires;
 
-    public CheckoutViewModel(MainViewModel main, int showtimeId, Guid? draft) : base(main)
+    public CheckoutViewModel(MainViewModel main, int showtimeId, Guid? draft, ProductDto? combo = null) : base(main)
     {
+        if (combo != null && draft == null) Combos.Add(new ComboItem(combo, 1));
         this.showtimeId = showtimeId;
         this.draft = draft;
         timer.Tick += (_, _) => Tick();
@@ -292,8 +301,29 @@ public sealed partial class CheckoutViewModel : PageViewModel
         if (!applying && !PendingConfirmation) InvalidateQuote();
     }
 
+    public ObservableCollection<WalletOption> Wallet { get; } = [];
+    [ObservableProperty] private string? walletStatus;
+    [ObservableProperty] private decimal giftAmount;
+
     public override Task LoadAsync() => completedReceipt is null
         ? RequoteAsync() : Main.OpenReceiptAsync(completedReceipt, push: false);
+
+    [RelayCommand]
+    private Task UseWalletAsync(WalletOption row)
+    {
+        if (PendingConfirmation || !Main.IsMember || !Wallet.Contains(row))
+            return Task.CompletedTask;
+        BenefitCode = row.Code;
+        return Main.RunAsync(RequoteAsync);
+    }
+
+    [RelayCommand]
+    private Task RemoveCodeAsync()
+    {
+        if (PendingConfirmation) return Task.CompletedTask;
+        BenefitCode = "";
+        return Main.RunAsync(RequoteAsync);
+    }
 
     private async Task RequoteAsync()
     {
@@ -336,7 +366,13 @@ public sealed partial class CheckoutViewModel : PageViewModel
         Combos.Clear();
         foreach (var p in quote.AvailableCombos) Combos.Add(new ComboItem(p, chosen.GetValueOrDefault(p.Id)));
         Discount = quote.Discount;
-        Total = quote.Total;
+        Wallet.Clear();
+        if (Main.IsMember && quote.Wallet != null)
+            foreach (var option in quote.Wallet) Wallet.Add(option);
+        WalletStatus = !Main.IsMember ? null : Wallet.Count == 0 ? "Bạn chưa có mã khả dụng."
+            : "Chọn một mã để tính lại đơn vé và bắp nước.";
+        GiftAmount = quote.GiftAmount;
+        Total = quote.Total - GiftAmount;
         TicketNote = string.IsNullOrEmpty(quote.TicketNote) ? null : quote.TicketNote;
         Error = quote.Error ?? (quote.Tickets.Count == 0 ? "Bạn chưa giữ ghế nào cho suất này (hoặc ghế đã hết thời gian giữ)." : null);
         quoteToken = quote.QuoteToken;
@@ -515,6 +551,8 @@ public sealed partial class CheckoutViewModel : PageViewModel
 }
 
 /// <summary>Biên nhận: mã nhận vé + QR để quét tại quầy POS (Ticket / Scan Online Ticket), vé và hóa đơn.</summary>
+public sealed record GatePass(string Seat, string State, BitmapImage? Image);
+
 public sealed class ReceiptViewModel(MainViewModel main, AppReceiptDto receipt) : PageViewModel(main)
 {
     public AppReceiptDto Receipt { get; } = receipt;
@@ -523,6 +561,15 @@ public sealed class ReceiptViewModel(MainViewModel main, AppReceiptDto receipt) 
         Tickets[0].StartAtLocal > Api.UtcNow.AddHours(7).AddMinutes(45) && Lines.Count == 1;
     public BitmapImage? QrImage { get; } = receipt.IsRefunded || string.IsNullOrWhiteSpace(receipt.BookingCode)
         ? null : Qr.Create(receipt.BookingCode);
+    public string PickupTitle => Receipt.HasProducts ? "MÃ QUẦY BẮP NƯỚC" : "MÃ NHẬN VÉ";
+    public string PickupHint => Receipt.ProductsCollectedLocal is DateTime collected
+        ? $"Đã nhận bắp nước lúc {collected:HH:mm dd/MM}"
+        : Receipt.HasProducts ? "Đưa mã đơn này tại quầy để nhận bắp nước." : "Xuất trình mã đơn này tại quầy nhận vé.";
+    public List<GatePass> GatePasses { get; } = receipt.IsRefunded || receipt.GateTimes == null ? [] :
+        (receipt.Receipt?.Tickets ?? []).Where(t => receipt.GateTimes.ContainsKey(t.TicketCode))
+            .Select(t => receipt.GateTimes[t.TicketCode] is DateTime time
+                ? new GatePass(t.Seats, $"Đã soát lúc {time:HH:mm dd/MM}", null)
+                : new GatePass(t.Seats, "Chưa soát vé", Qr.Create(t.TicketCode))).ToList();
     public List<IssuedTicketDto> Tickets => Receipt.Receipt?.Tickets ?? [];
     public List<ReceiptLineDto> Lines => Receipt.Receipt?.Lines ?? [];
     public IEnumerable<PaymentLineDto> Payments => (Receipt.Receipt?.Payments ?? []).Select(p => p with

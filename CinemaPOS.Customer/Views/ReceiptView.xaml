@@ -4,28 +4,49 @@
              xmlns:local="clr-namespace:CinemaPOS.Customer"
              x:Name="Root">
     <ScrollViewer local:SmoothScroll.Enabled="True" VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="32,24,32,48" MaxWidth="1140">
+        <StackPanel x:Name="TicketSheet" Margin="32,24,32,48" MaxWidth="1140">
             <Border Style="{StaticResource GalaxyBanner}">
                 <StackPanel>
-                    <TextBlock Text="{Binding Title}" Style="{StaticResource WebH1}" Foreground="White"/>
-                    <TextBlock Text="{Binding Status}" Foreground="{StaticResource FeatureCopy}" Margin="0,4,0,0"/>
+                    <TextBlock Text="{Binding Title}" Style="{StaticResource WebH1}" Foreground="{DynamicResource WebTitle}"/>
+                    <TextBlock Text="{Binding Status}" Foreground="{DynamicResource FeatureCopy}" Margin="0,4,0,0"/>
                 </StackPanel>
             </Border>
 
+            <WrapPanel Visibility="{Binding QrImage, Converter={StaticResource NullToVis}}">
+                <Button Style="{StaticResource WebButton}" Click="SaveTicket" Content="Tải ảnh vé" Margin="0,0,10,8"/>
+                <Button Style="{StaticResource WebButton}" Click="SaveCalendar" Content="Thêm vào lịch" Margin="0,0,10,8"/>
+                <Button Style="{StaticResource WebButton}" Click="RefreshTicket" Content="Cập nhật trạng thái" Margin="0,0,10,8"/>
+                <Button Style="{StaticResource WebButton}" Command="{Binding DataContext.HomeCommand, RelativeSource={RelativeSource AncestorType=Window}}" Content="Về trang chủ" Margin="0,0,0,8"/>
+            </WrapPanel>
             <DockPanel SizeChanged="ArrangeReceipt">
             <!-- Mã nhận vé + QR -->
             <Border x:Name="Stub" DockPanel.Dock="Right" VerticalAlignment="Top" Width="306" Margin="24,20,0,0" Style="{StaticResource GlassPanel}" Padding="18,24"
                     Visibility="{Binding QrImage, Converter={StaticResource NullToVis}}">
                 <StackPanel>
+                    <ItemsControl ItemsSource="{Binding GatePasses}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,0,18">
+                                    <TextBlock Text="{Binding Seat, StringFormat='SOÁT VÉ  ·  GHẾ {0}'}" HorizontalAlignment="Center" FontWeight="Bold" TextWrapping="Wrap"/>
+                                    <Border Background="White" CornerRadius="10" Padding="10" HorizontalAlignment="Center" Margin="0,8"
+                                            Visibility="{Binding Image, Converter={StaticResource NullToVis}}">
+                                        <Image Source="{Binding Image}" Width="210" Height="210" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                                    </Border>
+                                    <TextBlock Text="{Binding State}" HorizontalAlignment="Center" Style="{StaticResource WebMutedText}"/>
+                                    <Line X2="220" StrokeDashArray="4,4" Stroke="{DynamicResource WebMuted}" HorizontalAlignment="Center" Margin="0,14,0,0"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <Border Background="White" CornerRadius="16" Padding="10" HorizontalAlignment="Center" Margin="0,0,0,10"
                             BorderBrush="{DynamicResource WebBorder}" BorderThickness="1">
                         <Image Source="{Binding QrImage}" Width="210" Height="210" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
                     </Border>
                     <Line X2="220" StrokeDashArray="4,4" Stroke="{DynamicResource WebMuted}" HorizontalAlignment="Center" Margin="0,8,0,16"/>
-                    <TextBlock Text="MÃ NHẬN VÉ" HorizontalAlignment="Center" Style="{StaticResource WebMutedText}"/>
+                    <TextBlock Text="{Binding PickupTitle}" HorizontalAlignment="Center" Style="{StaticResource WebMutedText}"/>
                     <TextBlock Text="{Binding Receipt.BookingCode}" HorizontalAlignment="Center" FontSize="30" FontWeight="Bold"
                                Foreground="{DynamicResource WebTitle}" FontFamily="Consolas"/>
-                    <TextBlock Text="Đưa mã QR này cho nhân viên quầy hoặc máy quét để nhận vé." HorizontalAlignment="Center"
+                    <TextBlock Text="{Binding PickupHint}" TextWrapping="Wrap" HorizontalAlignment="Center"
                                Style="{StaticResource WebMutedText}" Margin="0,4,0,0"/>
                 </StackPanel>
             </Border>
@@ -36,12 +57,12 @@
             <ItemsControl ItemsSource="{Binding Tickets}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Style="{StaticResource GlassPanel}" Margin="0,0,0,12" Padding="20,14" BorderBrush="{StaticResource CardStripe}" BorderThickness="5,1,1,1">
+                        <Border Style="{StaticResource GlassPanel}" Margin="0,0,0,12" Padding="20,14" BorderBrush="{DynamicResource CardStripe}" BorderThickness="5,1,1,1">
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding Price, Converter={StaticResource Money}}" FontWeight="SemiBold" VerticalAlignment="Center"
                                            Margin="12,0,0,0"/>
                                 <Line DockPanel.Dock="Right" X1="0" X2="0" Y1="0" Y2="1" Stretch="Fill"
-                                      Stroke="{StaticResource TearLine}" StrokeDashArray="3,4" Margin="14,0,4,0"/>
+                                      Stroke="{DynamicResource TearLine}" StrokeDashArray="3,4" Margin="14,0,4,0"/>
                                 <StackPanel>
                                     <TextBlock FontWeight="SemiBold" FontSize="16" Foreground="{DynamicResource WebHeading}">
                                         <Run Text="{Binding MovieTitle, Mode=OneWay}"/> · <Run Text="{Binding Format, Mode=OneWay}"/>

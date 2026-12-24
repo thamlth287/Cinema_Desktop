@@ -31,6 +31,7 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
     public string? BenefitCode { get; private set; }
     public decimal Discount { get; private set; }
     public string Method { get; private set; } = PaymentMethods.QR;
+    public List<WalletOption>? Wallet { get; private set; }
     public decimal GiftAmount { get; private set; }
     public decimal Total => Tickets.Sum(t => t.Price) + SelectedCombos.Sum(c => c.Product.Price * c.Quantity) - Discount;
     public Guid? QuoteKey { get; private set; }
@@ -155,6 +156,7 @@ public sealed class CustomerCheckoutModel(AppDbContext db, SeatHoldService holds
             return Page();
         }
 
+        if (memberId is int owner) Wallet = await MemberWallet.Options(db, owner, DateTime.UtcNow);
         var priceList = await pricing.GetPriceListAsync(cinema, showtimeId);
         var seats = Map.Seats.Where(s => s.Status == SeatStatus.HeldByMe);
         if (draft is not null && (draft.ExpiresAtUtc <= DateTime.UtcNow
