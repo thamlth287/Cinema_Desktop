@@ -423,6 +423,72 @@ public class CustomerFlowTests
         page.Leave();
     }
 
+    // Run real pointer input only on the dedicated hosted Windows runner.
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetCursorPos(int x, int y);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+
+    private static void CheckSelectionClicks(MainWindow host)
+    {
+        if (Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") != "github-hosted") return;
+        static void Flush() => System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(
+            System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() => { }));
+        static void Click(System.Windows.FrameworkElement target)
+        {
+            Assert.True(target.IsVisible && target.IsEnabled && target.ActualWidth > 0);
+            var pt = target.PointToScreen(new System.Windows.Point(target.ActualWidth / 2, target.ActualHeight / 2));
+            Assert.True(SetCursorPos((int)pt.X, (int)pt.Y));
+            Flush();
+            mouse_event(2, 0, 0, 0, UIntPtr.Zero);
+            Flush();
+            mouse_event(4, 0, 0, 0, UIntPtr.Zero);
+            Flush();
+        }
+        var panel = new System.Windows.Controls.StackPanel { Width = 260, Margin = new System.Windows.Thickness(20) };
+        var list = new System.Windows.Controls.ComboBox { Style = (System.Windows.Style)host.FindResource("WebSelect"),
+            ItemsSource = new[] { "Mọi thể loại", "Hành động", "Gia đình" }, SelectedIndex = 0 };
+        var date = new System.Windows.Controls.DatePicker { Style = (System.Windows.Style)host.FindResource("WebDatePicker"),
+            SelectedDate = DateTime.Today };
+        panel.Children.Add(list);
+        panel.Children.Add(date);
+        host.Content = panel;
+        host.Show();
+        host.Activate();
+        foreach (bool light in new[] { false, true })
+        {
+            host.ApplyTheme(light);
+            Flush();
+            Click(list);
+            Assert.True(list.IsDropDownOpen, "ComboBox did not open");
+            int index = light ? 2 : 1;
+            Click(Assert.IsType<System.Windows.Controls.ComboBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(index)));
+            Assert.Equal(index, list.SelectedIndex);
+            Assert.False(list.IsDropDownOpen);
+            Click(Assert.IsAssignableFrom<System.Windows.Controls.Button>(date.Template.FindName("PART_Button", date)));
+            Assert.True(date.IsDropDownOpen, "Calendar did not open");
+            var popup = Assert.IsType<System.Windows.Controls.Primitives.Popup>(date.Template.FindName("PART_Popup", date));
+            var calendar = Assert.IsType<System.Windows.Controls.Calendar>(popup.Child);
+            var day = new DateTime(DateTime.Today.Year, DateTime.Today.Month, light ? 16 : 15);
+            var button = Descendants(calendar).OfType<System.Windows.Controls.Primitives.CalendarDayButton>()
+                .Single(b => b.DataContext is DateTime value && value == day);
+            Click(button);
+            Assert.Equal(day, date.SelectedDate);
+            Assert.False(date.IsDropDownOpen);
+        }
+
+        static IEnumerable<System.Windows.DependencyObject> Descendants(System.Windows.DependencyObject parent)
+        {
+            for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
+                yield return child;
+                foreach (var descendant in Descendants(child)) yield return descendant;
+            }
+        }
+    }
+
     [Fact]
     public async Task CustomerViewsLoadWithApplicationResources()
     {
@@ -564,6 +630,7 @@ public class CustomerFlowTests
                 }
                 _ = new Views.ReceiptView();
                 _ = new Views.CheckoutView { DataContext = new CheckoutViewModel(main, 1, null) };
+                CheckSelectionClicks(window);
                 window.Close();
                 loaded.SetResult();
             }

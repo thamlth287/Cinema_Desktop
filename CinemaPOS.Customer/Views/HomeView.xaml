@@ -287,20 +287,40 @@
                     <StackPanel>
                         <TextBlock Text="Đặt vé nhanh" Style="{StaticResource WebH3}" FontSize="15"/>
                         <WrapPanel Margin="0,10,0,6">
-                            <ComboBox AutomationProperties.Name="Ngày chiếu" Tag="Chọn ngày" Style="{StaticResource WebSelect}" Width="158" Margin="0,0,10,8"
+                            <Grid Margin="0,0,10,8">
+                                <ComboBox AutomationProperties.Name="Ngày chiếu" Style="{StaticResource WebSelect}" Width="158"
                                       ItemsSource="{Binding QuickDays}" SelectedItem="{Binding QuickDay}">
                                 <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Date, StringFormat={}{0:dd/MM/yyyy}}"/></DataTemplate></ComboBox.ItemTemplate>
                             </ComboBox>
-                            <ComboBox AutomationProperties.Name="Phim" Tag="Chọn phim" Style="{StaticResource WebSelect}" Width="228" Margin="0,0,10,8"
+                                <TextBlock Text="Chọn ngày" IsHitTestVisible="False" Margin="13,0,34,0"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource WebMuted}"
+                                           Visibility="{Binding QuickDay, Converter={StaticResource NullToVis}, ConverterParameter=invert}"/>
+                            </Grid>
+                            <Grid Margin="0,0,10,8">
+                                <ComboBox AutomationProperties.Name="Phim" Style="{StaticResource WebSelect}" Width="228"
                                       ItemsSource="{Binding QuickMovies}" SelectedItem="{Binding QuickMovie}"/>
-                            <ComboBox AutomationProperties.Name="Rạp" Tag="Chọn rạp" Style="{StaticResource WebSelect}" Width="228" Margin="0,0,10,8"
+                                <TextBlock Text="Chọn phim" IsHitTestVisible="False" Margin="13,0,34,0"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource WebMuted}"
+                                           Visibility="{Binding QuickMovie, Converter={StaticResource NullToVis}, ConverterParameter=invert}"/>
+                            </Grid>
+                            <Grid Margin="0,0,10,8">
+                                <ComboBox AutomationProperties.Name="Rạp" Style="{StaticResource WebSelect}" Width="228"
                                       ItemsSource="{Binding QuickCinemas}" SelectedItem="{Binding QuickCinema}"/>
-                            <ComboBox AutomationProperties.Name="Suất chiếu" Tag="Chọn suất" Style="{StaticResource WebSelect}" Width="158" Margin="0,0,10,8"
+                                <TextBlock Text="Chọn rạp" IsHitTestVisible="False" Margin="13,0,34,0"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource WebMuted}"
+                                           Visibility="{Binding QuickCinema, Converter={StaticResource NullToVis}, ConverterParameter=invert}"/>
+                            </Grid>
+                            <Grid Margin="0,0,10,8">
+                                <ComboBox AutomationProperties.Name="Suất chiếu" Style="{StaticResource WebSelect}" Width="158"
                                       ItemsSource="{Binding QuickShows}" SelectedItem="{Binding QuickShow}">
                                 <ComboBox.ItemTemplate><DataTemplate>
                                     <TextBlock><Run Text="{Binding StartLocal, Mode=OneWay, StringFormat={}{0:HH:mm}}"/> · <Run Text="{Binding Room, Mode=OneWay}"/></TextBlock>
                                 </DataTemplate></ComboBox.ItemTemplate>
                             </ComboBox>
+                                <TextBlock Text="Chọn suất" IsHitTestVisible="False" Margin="13,0,34,0"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource WebMuted}"
+                                           Visibility="{Binding QuickShow, Converter={StaticResource NullToVis}, ConverterParameter=invert}"/>
+                            </Grid>
                         </WrapPanel>
                         <TextBlock Text="{Binding QuickHint}" Style="{StaticResource WebMutedText}" TextWrapping="Wrap" MaxWidth="650" HorizontalAlignment="Left"/>
                     </StackPanel>
@@ -310,11 +330,16 @@
                         <TextBlock Text="Combo bắp nước" Style="{StaticResource WebH3}" FontSize="15"/>
                         <DockPanel Margin="0,12,0,10">
                             <Button DockPanel.Dock="Right" Content="Bỏ" Visibility="{Binding QuickProduct, Converter={StaticResource NullToVis}}" ToolTip="Bỏ combo" Style="{StaticResource WebButton}" Command="{Binding RemoveComboCommand}" Margin="6,0,0,0"/>
-                            <ComboBox Tag="Chọn combo" AutomationProperties.Name="Combo tại rạp" ItemsSource="{Binding QuickCombos}" SelectedItem="{Binding QuickProduct}" Style="{StaticResource WebSelect}">
+                            <Grid>
+                                <ComboBox AutomationProperties.Name="Combo tại rạp" ItemsSource="{Binding QuickCombos}" SelectedItem="{Binding QuickProduct}" Style="{StaticResource WebSelect}">
                                 <ComboBox.ItemTemplate><DataTemplate>
                                     <TextBlock><Run Text="{Binding Name, Mode=OneWay}"/> · <Run Text="{Binding Price, Mode=OneWay, Converter={StaticResource Money}}"/></TextBlock>
                                 </DataTemplate></ComboBox.ItemTemplate>
                             </ComboBox>
+                                <TextBlock Text="Chọn combo" IsHitTestVisible="False" Margin="13,0,34,0"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource WebMuted}"
+                                           Visibility="{Binding QuickProduct, Converter={StaticResource NullToVis}, ConverterParameter=invert}"/>
+                            </Grid>
                         </DockPanel>
                         <TextBlock Text="{Binding ComboHint}" Style="{StaticResource WebMutedText}" TextWrapping="Wrap"/>
                     </StackPanel>
