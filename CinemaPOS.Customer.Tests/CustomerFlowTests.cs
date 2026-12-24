@@ -433,18 +433,29 @@ public class CustomerFlowTests
     private static void CheckSelectionClicks(MainWindow host)
     {
         if (Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") != "github-hosted") return;
-        static void Flush() => System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(
-            System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() => { }));
+        static void Flush()
+        {
+            var frame = new System.Windows.Threading.DispatcherFrame();
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
+            timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; };
+            timer.Start();
+            System.Windows.Threading.Dispatcher.PushFrame(frame);
+        }
         static void Click(System.Windows.FrameworkElement target)
         {
             Assert.True(target.IsVisible && target.IsEnabled && target.ActualWidth > 0);
             var pt = target.PointToScreen(new System.Windows.Point(target.ActualWidth / 2, target.ActualHeight / 2));
             Assert.True(SetCursorPos((int)pt.X, (int)pt.Y));
             Flush();
+            bool received = false;
+            void Down(object sender, System.Windows.Input.MouseButtonEventArgs args) => received = true;
+            target.PreviewMouseLeftButtonDown += Down;
             mouse_event(2, 0, 0, 0, UIntPtr.Zero);
             Flush();
             mouse_event(4, 0, 0, 0, UIntPtr.Zero);
             Flush();
+            target.PreviewMouseLeftButtonDown -= Down;
+            Assert.True(received, $"No mouse down on {target.GetType().Name} at {pt}, over {System.Windows.Input.Mouse.DirectlyOver}");
         }
         var panel = new System.Windows.Controls.StackPanel { Width = 260, Margin = new System.Windows.Thickness(20) };
         var list = new System.Windows.Controls.ComboBox { Style = (System.Windows.Style)host.FindResource("WebSelect"),
