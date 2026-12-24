@@ -1,7 +1,7 @@
 name: Customer UI
 on:
   push:
-    branches: [v8, v9, v10, v11, v12]
+    branches: [v8, v9, v10, v11, v12, v13]
 permissions:
   contents: read
 jobs:

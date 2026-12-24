@@ -467,6 +467,13 @@ public class CustomerFlowTests
         {
             host.ApplyTheme(light);
             Flush();
+            var field = Assert.IsType<System.Windows.Controls.Border>(list.Template.FindName("Field", list));
+            var box = Assert.IsType<System.Windows.Controls.Border>(date.Template.FindName("Box", date));
+            foreach (var fill in new[] { field.Background, box.Background })
+            {
+                var color = Assert.IsType<System.Windows.Media.SolidColorBrush>(fill).Color;
+                Assert.True(light ? color.R > 160 : color.R < 80);
+            }
             Click(list);
             Assert.True(list.IsDropDownOpen, "ComboBox did not open");
             int index = light ? 2 : 1;
